@@ -55,3 +55,7 @@ Found by using it: the Settings password change must do a full page load (stores
 NOT done: the Tauri shell (`desktop/`: transport over the Unix socket, tray, notifications, autostart, "service not running" page);
 a Persian/RTL pass; Network page visual review by a human; the UI was only checked in Chromium.
 Known gap: `/assets/<missing>` returns index.html with 200 (SPA fallback is too wide for asset paths).
+
+Fix after part 3: on desktop the Traffic rows were stacked (230 px high) because the mobile `grid-cols-[1fr_auto]` was undone by
+`md:grid-cols-none`, which beat the `md:[grid-template-columns:...]` utility. Now the two-column grid is `max-md:` only. Measured:
+1360 px = 54 px rows / 6 columns, 800 px = same, 390 px = 100 px cards / 2 columns. Lesson: re-measure desktop after every mobile change.

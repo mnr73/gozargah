@@ -226,7 +226,7 @@ const whyChain = computed(() => {
                 :key="r.id"
                 type="button"
                 :aria-pressed="selectedId === r.id"
-                class="grid w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-0 border-b border-line-soft px-4 py-3 text-start md:grid-cols-none md:gap-3 md:px-6 md:py-2 md:[grid-template-columns:minmax(170px,1.1fr)_minmax(220px,1.7fr)_92px_118px_92px_178px] hover:bg-card"
+                class="grid w-full max-md:grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-0 border-b border-line-soft px-4 py-3 text-start md:gap-3 md:px-6 md:py-2 md:[grid-template-columns:minmax(170px,1.1fr)_minmax(220px,1.7fr)_92px_118px_92px_178px] hover:bg-card"
                 :class="selectedId === r.id && drawer ? 'bg-accent-soft' : ''"
                 @click="open(r)"
             >
