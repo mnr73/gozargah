@@ -52,10 +52,10 @@ onUnmounted(() => live.stop());
 </script>
 
 <template>
-    <div class="flex min-h-screen flex-col md:flex-row">
+    <div class="flex min-h-screen flex-col md:h-screen md:flex-row md:overflow-hidden">
         <nav
             aria-label="Main"
-            class="flex shrink-0 flex-col gap-0.5 border-b border-line bg-sidebar px-2.5 py-2 md:w-[232px] md:items-stretch md:border-e md:border-b-0 md:py-3.5"
+            class="flex shrink-0 flex-col gap-0.5 border-b border-line bg-sidebar px-2.5 py-2 md:w-[232px] md:items-stretch md:overflow-y-auto md:border-e md:border-b-0 md:py-3.5"
         >
             <div class="flex shrink-0 items-center gap-2.5 px-2 md:pt-1 md:pb-3.5">
                 <div class="grid size-7 place-items-center rounded-[7px] bg-accent text-accent-ink">
@@ -109,7 +109,7 @@ onUnmounted(() => live.stop());
             </div>
         </nav>
 
-        <main class="flex min-w-0 flex-1 flex-col">
+        <main class="flex min-w-0 flex-1 flex-col md:min-h-0">
             <ConnectionBanner />
             <div class="flex flex-wrap items-center gap-3 border-b border-line px-4 md:px-6 py-2">
                 <span class="inline-flex items-center gap-2 text-xs text-soft">
@@ -125,7 +125,9 @@ onUnmounted(() => live.stop());
                 </span>
                 <div class="ms-auto"><ProfileSwitcher /></div>
             </div>
-            <RouterView />
+            <div class="min-h-0 flex-1 md:overflow-y-auto" data-scroll-area>
+                <RouterView />
+            </div>
         </main>
     </div>
 </template>
