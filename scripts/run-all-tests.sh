@@ -13,6 +13,9 @@ echo "## e2e: bypass list";           mkdir -p "$T/d"; GZG_LOG_DIR="$T/d" run by
 echo "## e2e: phase 2 DNS/DoH/leak/kill switch"; mkdir -p "$T/e"; GZG_LOG_DIR="$T/e" run dns scripts/netns-lab.sh crates/gozargahd/tests/e2e-dns.sh
 echo "## e2e: DoH through the proxy";  mkdir -p "$T/f"; GZG_LOG_DIR="$T/f" run dnsproxy scripts/netns-lab.sh crates/gozargahd/tests/e2e-dns-proxy.sh
 echo "## e2e: network changes";        mkdir -p "$T/g"; GZG_LOG_DIR="$T/g" run netchange scripts/netns-lab.sh crates/gozargahd/tests/e2e-netchange.sh
+echo "## e2e: emergency restore script";  mkdir -p "$T/r1"; GZG_LOG_DIR="$T/r1" RESTORE="$PWD/scripts/restore-network.sh" run restore scripts/netns-lab.sh crates/gozargahd/tests/e2e-restore.sh
+echo "## e2e: existing flows survive enable/disable"; mkdir -p "$T/r2"; GZG_LOG_DIR="$T/r2" run existing scripts/netns-lab.sh crates/gozargahd/tests/e2e-existing-flows.sh
+echo "## e2e: inbound services unaffected"; mkdir -p "$T/r3"; GZG_LOG_DIR="$T/r3" run inbound scripts/netns-lab.sh crates/gozargahd/tests/e2e-inbound.sh
 echo "## phase-0 spike tests (regression, output is checked)"
 spike() { n=$1; shift; mkdir -p "$T/$n"; GZG_LOG_DIR="$T/$n" timeout 60 scripts/netns-lab.sh spike/tests/$n.sh </dev/null >"$T/$n.out" 2>&1
   for want in "$@"; do grep -qF -- "$want" "$T/$n.out" || { echo "FAIL  $n: missing [$want]"; bad=$((bad+1)); return; }; done; echo "PASS  $n"; }

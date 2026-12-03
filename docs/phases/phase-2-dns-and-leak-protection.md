@@ -72,3 +72,19 @@
 - **`rustls` با `ring`** (نه aws-lc، نه hickory): هیچ crateٔ جدید غیر از `rustls`/`tokio-rustls`/`rustls-pki-types` اضافه نشد؛ DNS wire را خودمان نوشتیم (کوچک، تست‌شده، بدون وابستگی).
 - گواهی DoH **همیشه** تأیید می‌شود؛ گزینهٔ «insecure» عمداً وجود ندارد (برای سرور خصوصی `ca_file`).
 - وضعیت هر محافظت از **قانون موجود در nft** خوانده می‌شود، نه از `Settings`. اگر کسی قانون را دستی پاک کند UI «ABSENT» نشان می‌دهد و daemon ظرف ~۵ ثانیه ترمیم می‌کند.
+
+
+## Pre-host-test hardening (found while preparing the real-machine test)
+Three issues found by reading the host and measuring in the lab; all fixed with a regression test each.
+- **Enabling capture reset every open TCP connection** (ssh, downloads) when conntrack was not already tracking it.
+  Measured in the lab with an A/B (conntrack active vs not). Fix: a `ctinit` chain that references `ct`, so tracking starts
+  when the table loads, plus "only a bare SYN starts a captured flow" and `ct mark` to keep a captured flow captured.
+  Test: `e2e-existing-flows.sh`. Limitation (pinned by the test): connections that were captured end at our relay, so
+  `disable` closes them promptly; they are not handed back to the direct path.
+- **Traffic to an address of this machine** (own LAN IP, docker gateway) is never captured: `fib daddr type local return`.
+- **IPv6 Block no longer blocks ULA `fc00::/7`**, which never leaves the LAN.
+- Inbound services (replies of ssh / web / published docker ports) are not captured: `e2e-inbound.sh` (20/20 exchanges).
+- `scripts/restore-network.sh` (copied to `~/gozargah-restore.sh`) undoes a SIGKILL-ed daemon with kill switch on, leaves
+  foreign nft tables and ip rules byte-identical, and is idempotent: `e2e-restore.sh`.
+- `scripts/host-test.sh`: the guided real-machine test (dead-man timer, snapshot diff, trap cleanup, `--dry-run`).
+  **NOT yet run on the host.**

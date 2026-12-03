@@ -46,7 +46,7 @@ pub fn render_ruleset(s: &Settings) -> String {
     let dns_skip = if dns { "    th dport 53 return\n" } else { "" };
 
     let mut out = format!(
-        "table inet {TABLE}\ndelete table inet {TABLE}\ntable inet {TABLE} {{\n  chain out {{\n    type route hook output priority mangle; policy accept;\n    meta mark {byp} return\n    ip daddr 127.0.0.0/8 return\n{lan_return}{dns_skip}    meta l4proto {{ tcp, udp }} meta mark set {cap}\n  }}\n  chain pre {{\n    type filter hook prerouting priority mangle; policy accept;\n    meta mark {cap} meta l4proto {{ tcp, udp }} tproxy ip to :{port}\n  }}\n",
+        "table inet {TABLE}\ndelete table inet {TABLE}\ntable inet {TABLE} {{\n  chain ctinit {{\n    type filter hook output priority raw; policy accept;\n    ct state invalid return\n  }}\n  chain out {{\n    type route hook output priority mangle; policy accept;\n    meta mark {byp} return\n    ip daddr 127.0.0.0/8 return\n    fib daddr type local return\n{lan_return}{dns_skip}    ct mark {cap} meta mark set {cap} return\n    ct state != new return\n    meta l4proto tcp tcp flags & (syn | ack) != syn return\n    meta l4proto {{ tcp, udp }} meta mark set {cap} ct mark set {cap}\n  }}\n  chain pre {{\n    type filter hook prerouting priority mangle; policy accept;\n    meta mark {cap} meta l4proto {{ tcp, udp }} tproxy ip to :{port}\n  }}\n",
         port = s.listen_port,
     );
 
@@ -82,7 +82,7 @@ pub fn render_ruleset(s: &Settings) -> String {
 
     if s.ipv6 == Ipv6Mode::Block {
         out.push_str(&format!(
-            "  chain out6 {{\n    type filter hook output priority filter; policy accept;\n    meta mark {byp} return\n    oifname \"lo\" return\n    meta nfproto ipv6 ip6 daddr {{ fe80::/10, ff02::/16 }} return\n    meta nfproto ipv6 counter reject with icmpx type admin-prohibited comment \"{C_V6}\"\n  }}\n"
+            "  chain out6 {{\n    type filter hook output priority filter; policy accept;\n    meta mark {byp} return\n    oifname \"lo\" return\n    meta nfproto ipv6 ip6 daddr {{ fe80::/10, fc00::/7, ff02::/16 }} return\n    meta nfproto ipv6 counter reject with icmpx type admin-prohibited comment \"{C_V6}\"\n  }}\n"
         ));
     }
     out.push_str("}\n");
@@ -402,6 +402,62 @@ mod tests {
         assert!(t.contains("192.168.0.0/16"));
         // the bypass return must come before the capture mark, or our own sockets loop
         assert!(t.find("0x475a return").unwrap() < t.find("mark set 0x4741").unwrap());
+    }
+
+    #[test]
+    fn conntrack_is_activated_by_the_ruleset_itself() {
+        // Without conntrack already tracking a flow, enabling capture resets it (measured in the lab, spike test 17).
+        // A rule that merely mentions `ct` makes the kernel track flows from the moment the table loads.
+        let t = render_ruleset(&s());
+        assert!(t.contains("chain ctinit"));
+        let (ct, out) = (
+            t.find("chain ctinit").unwrap(),
+            t.find("chain out {").unwrap(),
+        );
+        assert!(ct < out && t[ct..out].contains("ct state"));
+    }
+
+    #[test]
+    fn capture_applies_to_new_flows_only_so_existing_connections_survive_enable() {
+        let t = render_ruleset(&s());
+        let out = &t[t.find("chain out {").unwrap()..t.find("chain pre").unwrap()];
+        let cont = out
+            .find("ct mark 0x4741 meta mark set 0x4741 return")
+            .expect("continuing captured flows");
+        let skip = out
+            .find("ct state != new return")
+            .expect("pre-existing flows are left alone");
+        let mark = out
+            .find("meta mark set 0x4741 ct mark set 0x4741")
+            .expect("new flows are marked in the packet AND the conntrack entry");
+        assert!(
+            cont < skip && skip < mark,
+            "order matters: continue captured, skip old, then mark new"
+        );
+        // a flow conntrack never saw (it started before the table loaded) looks "new" on its first packet; a real new
+        // TCP connection starts with a bare SYN, anything else is the middle of an existing one
+        let syn = out
+            .find("tcp flags & (syn | ack) != syn return")
+            .expect("only a bare SYN starts a captured TCP flow");
+        assert!(skip < syn && syn < mark);
+        assert!(out.find("th dport 53 return").unwrap() < cont);
+    }
+
+    #[test]
+    fn host_local_and_private_v6_destinations_are_never_captured_or_blocked() {
+        let t = render_ruleset(&s());
+        let out = &t[t.find("chain out {").unwrap()..t.find("chain pre").unwrap()];
+        assert!(out.contains("fib daddr type local return"));
+        assert!(
+            out.find("fib daddr type local return").unwrap() < out.find("mark set 0x4741").unwrap()
+        );
+        let v6 = &t[t.find("chain out6").unwrap()..];
+        assert!(
+            v6.contains("fe80::/10, fc00::/7, ff02::/16"),
+            "ULA must stay reachable: {v6}"
+        );
+        let blocked_pos = v6.find("gzg-v6").unwrap();
+        assert!(v6.find("fc00::/7").unwrap() < blocked_pos);
     }
 
     #[test]
