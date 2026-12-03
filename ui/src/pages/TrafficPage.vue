@@ -1,0 +1,418 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+
+import { onKeyStroke, useClipboard } from "@vueuse/core";
+
+import AppIcon from "@/components/AppIcon.vue";
+import Btn from "@/components/Btn.vue";
+import Dot from "@/components/Dot.vue";
+import Drawer from "@/components/Drawer.vue";
+import Empty from "@/components/Empty.vue";
+import PageHeader from "@/components/PageHeader.vue";
+import RouteBadge from "@/components/RouteBadge.vue";
+import TextInput from "@/components/TextInput.vue";
+
+import { IconCopy, IconPause, IconPlay, IconSearch, IconTraffic } from "@/icons";
+import { bytes, duration, exeName, plural } from "@/modules/format";
+import { counts, routeOf } from "@/modules/summary";
+import {
+    type RouteFilter,
+    connectionJson,
+    destination,
+    filterConnections,
+} from "@/modules/traffic";
+import { ApiError, api } from "@/modules/transport";
+import type { Action, Connection, ConnectionDetail } from "@/modules/types";
+import { useLiveStore } from "@/stores/live";
+
+const live = useLiveStore();
+const search = ref("");
+const filter = ref<RouteFilter>("all");
+const selectedId = ref<number | null>(null);
+const detail = ref<ConnectionDetail | null>(null);
+const drawer = ref(false);
+const toast = ref<{ text: string; ruleId?: string } | null>(null);
+const saving = ref("");
+const error = ref("");
+const { copy } = useClipboard();
+let searchInput: HTMLInputElement | null = null;
+
+const c = computed(() => counts(live.conns));
+const rows = computed(() =>
+    filterConnections(live.conns, filter.value, search.value).slice(0, 300),
+);
+const total = computed(() => live.conns.length);
+
+const filters = computed<{ id: RouteFilter; label: string; count: number; dot: string }[]>(() => [
+    { id: "all", label: "All", count: total.value, dot: "bg-muted" },
+    {
+        id: "proxy",
+        label: "Via proxy",
+        count: live.conns.filter((x) => routeOf(x) === "proxy").length,
+        dot: "bg-proxy",
+    },
+    {
+        id: "direct",
+        label: "Direct",
+        count: live.conns.filter((x) => routeOf(x) === "direct").length,
+        dot: "bg-direct",
+    },
+    {
+        id: "block",
+        label: "Blocked",
+        count: live.conns.filter((x) => routeOf(x) === "block").length,
+        dot: "bg-block-solid",
+    },
+]);
+
+onKeyStroke("/", (e) => {
+    const t = e.target as HTMLElement;
+    if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") return;
+    e.preventDefault();
+    searchInput?.focus();
+});
+
+function bindSearch(el: unknown) {
+    const root = (el as { $el?: HTMLElement } | null)?.$el;
+    searchInput = root?.querySelector("input") ?? null;
+}
+
+async function open(conn: Connection) {
+    selectedId.value = conn.id;
+    drawer.value = true;
+    detail.value = null;
+    error.value = "";
+    try {
+        detail.value = await api<ConnectionDetail>("GET", `/connections/${conn.id}`);
+    } catch (e) {
+        error.value =
+            e instanceof ApiError && e.status === 404
+                ? "This connection is too old to be in the table any more."
+                : "Could not load the details.";
+    }
+}
+
+const selected = computed(
+    () => live.conns.find((x) => x.id === selectedId.value) ?? detail.value?.connection ?? null,
+);
+
+async function makeRule(action: Action, label: string) {
+    if (!selected.value) return;
+    saving.value = label;
+    error.value = "";
+    try {
+        const r = await api<{ id: string }>("POST", `/rules/from-connection/${selected.value.id}`, {
+            action,
+            match_on: selected.value.exe ? ["app", "domain"] : ["domain"],
+        });
+        toast.value = {
+            text: `Rule created: ${label} for ${exeName(selected.value.exe)} → ${destination(selected.value)}`,
+            ruleId: r.id,
+        };
+    } catch (e) {
+        error.value = e instanceof ApiError ? e.message : "Could not create the rule";
+    } finally {
+        saving.value = "";
+    }
+}
+
+async function undo() {
+    const id = toast.value?.ruleId;
+    toast.value = null;
+    if (id) await api("DELETE", `/rules/${id}`).catch(() => {});
+}
+
+const traceText: Record<string, (t: Record<string, unknown>) => string> = {
+    bypass: (t) => `Process is on the bypass list (${t.glob}): direct, rules not consulted`,
+    lan_bypass: (t) => `Destination is in the LAN range ${t.cidr}: direct`,
+    rule_matched: (t) => `Rule ${t.rule_id} (priority ${t.priority}) matched`,
+    rule_skipped: (t) => `Rule ${t.rule_id} skipped: ${t.why}`,
+    default_action: () => "No rule matched: the profile's default action applied",
+    proxy_down: (t) => `Proxy ${t.proxy_id} is down: BLOCKED instead of going direct`,
+};
+const steps = computed(() =>
+    (selected.value?.trace ?? []).map((t) => {
+        const step = t as unknown as Record<string, unknown>;
+        return traceText[String(step.step)]?.(step) ?? String(step.step);
+    }),
+);
+const matchedRule = computed(() => selected.value?.rule_id ?? null);
+const whyChain = computed(() => {
+    const s = selected.value;
+    if (!s) return [];
+    return [
+        { text: exeName(s.exe), mono: true },
+        { text: matchedRule.value ? `rule ${matchedRule.value}` : "default action" },
+        { route: s.action },
+        { text: destination(s) },
+    ];
+});
+</script>
+
+<template>
+    <PageHeader title="Traffic Monitor">
+        <template #meta>
+            <span class="inline-flex items-center gap-1.5 text-xs text-soft">
+                <Dot :tone="live.paused ? 'warn' : 'ok'" :pulse="!live.paused" />
+                {{ live.paused ? "Paused" : "Live" }} · {{ plural(c.active, "active connection") }}
+            </span>
+        </template>
+        <TextInput
+            :ref="bindSearch"
+            v-model="search"
+            :icon="IconSearch"
+            placeholder="Search app, domain, IP, port…"
+            class="w-[280px] max-w-full"
+        >
+            <template #end>
+                <span
+                    class="rounded border border-[#3a4046] px-1.5 font-mono text-[11px] text-muted"
+                    >/</span
+                >
+            </template>
+        </TextInput>
+    </PageHeader>
+
+    <div class="flex flex-wrap items-center gap-1.5 border-b border-line px-6 py-2.5">
+        <button
+            v-for="f in filters"
+            :key="f.id"
+            type="button"
+            :aria-pressed="filter === f.id"
+            class="inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium"
+            :class="
+                filter === f.id
+                    ? 'border-accent bg-accent-soft text-ink'
+                    : 'border-line-strong bg-card text-soft hover:bg-raised'
+            "
+            @click="filter = f.id"
+        >
+            <span class="size-[7px] rounded-full" :class="f.dot" />{{ f.label }}
+            <span class="opacity-75">{{ f.count }}</span>
+        </button>
+        <div class="ms-auto">
+            <Btn
+                :icon="live.paused ? IconPlay : IconPause"
+                size="sm"
+                :aria-label="live.paused ? 'Resume live updates' : 'Pause live updates'"
+                @click="live.paused = !live.paused"
+            >
+                {{ live.paused ? "Resume" : "Pause" }}
+            </Btn>
+        </div>
+    </div>
+
+    <section aria-label="Connections" class="min-w-0 flex-1 overflow-x-auto">
+        <div class="min-w-[820px]">
+            <div
+                class="grid gap-3 border-b border-line bg-header px-6 py-2 text-[11px] font-semibold tracking-wide text-muted uppercase [grid-template-columns:minmax(170px,1.1fr)_minmax(220px,1.7fr)_92px_118px_92px_178px]"
+            >
+                <span>Application</span><span>Destination</span><span>Port</span><span>↑ / ↓</span
+                ><span>Duration</span><span>Route</span>
+            </div>
+            <Empty
+                v-if="!rows.length"
+                :icon="IconTraffic"
+                :title="total ? 'Nothing matches this filter' : 'No connections yet'"
+            >
+                {{
+                    total
+                        ? "Clear the search or pick another filter."
+                        : "Connections appear here as programs use the network while capture is on."
+                }}
+            </Empty>
+            <button
+                v-for="r in rows"
+                :key="r.id"
+                type="button"
+                :aria-pressed="selectedId === r.id"
+                class="grid w-full items-center gap-3 border-0 border-b border-line-soft px-6 py-2 text-start [grid-template-columns:minmax(170px,1.1fr)_minmax(220px,1.7fr)_92px_118px_92px_178px] hover:bg-card"
+                :class="selectedId === r.id && drawer ? 'bg-accent-soft' : ''"
+                @click="open(r)"
+            >
+                <span class="flex min-w-0 items-center gap-2.5">
+                    <AppIcon :name="exeName(r.exe)" />
+                    <span class="flex min-w-0 flex-col">
+                        <span class="truncate font-semibold">{{ exeName(r.exe) }}</span>
+                        <span class="font-mono text-[11px] text-muted">{{
+                            r.pid ? `PID ${r.pid}` : "process unknown"
+                        }}</span>
+                    </span>
+                </span>
+                <span class="flex min-w-0 flex-col">
+                    <span class="truncate">{{ destination(r) }}</span>
+                    <span v-if="r.dst_domain" class="font-mono text-[11px] text-muted">{{
+                        r.dst_ip
+                    }}</span>
+                </span>
+                <span class="font-mono text-xs"
+                    >{{ r.dst_port
+                    }}<span class="text-muted"> {{ r.proto.toUpperCase() }}</span></span
+                >
+                <span class="font-mono text-xs text-soft"
+                    >{{ bytes(r.bytes_up) }} / {{ bytes(r.bytes_down) }}</span
+                >
+                <span class="text-xs text-soft">{{
+                    duration((r.ended_ms ?? live.now) - r.started_ms)
+                }}</span>
+                <span class="flex min-w-0 flex-col gap-0.5">
+                    <RouteBadge :action="r.action" class="self-start" />
+                    <span
+                        class="truncate text-[11px]"
+                        :class="r.error ? 'text-block' : 'text-muted'"
+                    >
+                        {{ r.error ?? (r.rule_id ? `Rule ${r.rule_id}` : "Default action") }}
+                    </span>
+                </span>
+            </button>
+            <div v-if="rows.length" class="px-6 py-3 text-xs text-muted">
+                Showing {{ rows.length }} of {{ total }} · click a connection to inspect it or
+                create a rule
+            </div>
+        </div>
+    </section>
+
+    <Drawer
+        v-model="drawer"
+        :title="selected ? exeName(selected.exe) : 'Connection'"
+        :subtitle="selected?.pid ? `PID ${selected.pid}` : undefined"
+    >
+        <template #header-end>
+            <RouteBadge v-if="selected" :action="selected.action" />
+        </template>
+        <div
+            v-if="toast"
+            role="status"
+            class="mb-4 flex items-center gap-2.5 rounded-lg border border-[#2d6b48] bg-[#183324] px-3 py-2.5 text-xs text-[#bff0d4]"
+        >
+            <span class="flex-1">{{ toast.text }}</span>
+            <button type="button" class="text-proxy hover:underline" @click="undo">Undo</button>
+        </div>
+        <div
+            v-if="error"
+            role="alert"
+            class="mb-4 rounded-lg border border-line-strong bg-raised p-3 text-xs text-block"
+        >
+            {{ error }}
+        </div>
+        <template v-if="selected">
+            <div class="flex flex-col gap-4">
+                <div
+                    class="flex flex-col gap-1 rounded-lg border p-3"
+                    :class="{
+                        'border-proxy-line bg-proxy-bg': routeOf(selected) === 'proxy',
+                        'border-direct-line bg-direct-bg': routeOf(selected) === 'direct',
+                        'border-[#6b2d2d] bg-[rgba(255,107,107,0.1)]':
+                            routeOf(selected) === 'block',
+                    }"
+                >
+                    <div class="font-[650]">
+                        {{
+                            routeOf(selected) === "proxy"
+                                ? `Sent through ${selected.proxy_id}`
+                                : routeOf(selected) === "direct"
+                                  ? "Sent directly"
+                                  : "Blocked"
+                        }}
+                    </div>
+                    <div class="text-xs text-soft">
+                        {{
+                            selected.error ??
+                            (selected.ended_ms
+                                ? "This connection has ended."
+                                : "This connection is open.")
+                        }}
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <div class="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                        Why this decision
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                        <template v-for="(p, i) in whyChain" :key="i">
+                            <span v-if="i" class="text-muted">→</span>
+                            <RouteBadge v-if="p.route" :action="p.route" />
+                            <span
+                                v-else
+                                class="rounded-[5px] border border-line-strong bg-raised px-2 py-0.5"
+                                :class="p.mono && 'font-mono'"
+                                >{{ p.text }}</span
+                            >
+                        </template>
+                    </div>
+                    <ol class="m-0 list-decimal ps-5 text-xs text-soft">
+                        <li v-for="(t, i) in steps" :key="i">{{ t }}</li>
+                    </ol>
+                    <div v-if="live.verified" class="text-xs text-direct">
+                        Verified: the firewall rules for this are in place.
+                    </div>
+                </div>
+
+                <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
+                    <dt class="text-muted">Executable</dt>
+                    <dd class="m-0 font-mono break-all">{{ selected.exe ?? "unknown" }}</dd>
+                    <dt class="text-muted">Local address</dt>
+                    <dd class="m-0 font-mono">{{ selected.src }}</dd>
+                    <dt class="text-muted">Destination</dt>
+                    <dd class="m-0 font-mono">
+                        {{ selected.dst_ip }}:{{ selected.dst_port }}
+                        {{ selected.proto.toUpperCase() }}
+                    </dd>
+                    <dt class="text-muted">Sent / received</dt>
+                    <dd class="m-0 font-mono">
+                        {{ bytes(selected.bytes_up) }} / {{ bytes(selected.bytes_down) }}
+                    </dd>
+                </dl>
+
+                <div class="flex flex-col gap-2">
+                    <div class="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                        Create rule from this connection
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <Btn
+                            v-for="p in live.status?.proxies ?? []"
+                            :key="p.proxy.id"
+                            tone="proxy"
+                            :loading="saving === `via ${p.proxy.name}`"
+                            @click="
+                                makeRule(
+                                    { type: 'proxy', proxy_id: p.proxy.id },
+                                    `via ${p.proxy.name}`,
+                                )
+                            "
+                        >
+                            Via {{ p.proxy.name }}
+                        </Btn>
+                        <Btn
+                            tone="direct"
+                            :loading="saving === 'direct'"
+                            @click="makeRule({ type: 'direct' }, 'direct')"
+                            >Allow direct</Btn
+                        >
+                        <Btn
+                            tone="danger"
+                            :loading="saving === 'block'"
+                            @click="makeRule({ type: 'block' }, 'block')"
+                            >Block</Btn
+                        >
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <Btn size="sm" :icon="IconCopy" @click="copy(selected.dst_ip)">Copy IP</Btn>
+                        <Btn
+                            v-if="selected.dst_domain"
+                            size="sm"
+                            :icon="IconCopy"
+                            @click="copy(selected.dst_domain)"
+                            >Copy domain</Btn
+                        >
+                        <Btn size="sm" :icon="IconCopy" @click="copy(connectionJson(selected))"
+                            >Copy as JSON</Btn
+                        >
+                    </div>
+                </div>
+            </div>
+        </template>
+        <div v-else-if="!error" class="text-muted">Loading…</div>
+    </Drawer>
+</template>

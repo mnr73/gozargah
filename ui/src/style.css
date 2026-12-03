@@ -1,0 +1,131 @@
+@import "tailwindcss";
+@custom-variant hover (&:hover);
+
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+
+/* Breeze Pro (dark). Values come from docs/03-design-notes.md; components use the names, never hex. */
+:root {
+    --c-page: #141618;
+    --c-sidebar: #1a1d20;
+    --c-card: #1f2326;
+    --c-raised: #24282c;
+    --c-header: #17191c;
+    --c-line: #2b3035;
+    --c-line-strong: #33393f;
+    --c-line-soft: #262a2e;
+    --c-text: #eef1f4;
+    --c-text-soft: #a3acb5;
+    --c-text-muted: #8a949d;
+    --c-accent: #3daee9;
+    --c-accent-ink: #0d1b24;
+    --c-accent-soft: #24303a;
+    --c-proxy: #8cbcff;
+    --c-proxy-bg: #1f2a38;
+    --c-proxy-line: #2d4766;
+    --c-direct: #5fd39a;
+    --c-direct-bg: #182a21;
+    --c-direct-line: #2d5c43;
+    --c-warn: #f7b84b;
+    --c-warn-solid: #f5a524;
+    --c-warn-bg: #1d1404;
+    --c-warn-line: #5a4219;
+    --c-block: #ff8a8a;
+    --c-block-solid: #ff6b6b;
+    --c-violet: #9a7cf0;
+}
+
+@theme inline {
+    --font-sans: "Inter", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+    --color-page: var(--c-page);
+    --color-sidebar: var(--c-sidebar);
+    --color-card: var(--c-card);
+    --color-raised: var(--c-raised);
+    --color-header: var(--c-header);
+    --color-line: var(--c-line);
+    --color-line-strong: var(--c-line-strong);
+    --color-line-soft: var(--c-line-soft);
+    --color-ink: var(--c-text);
+    --color-soft: var(--c-text-soft);
+    --color-muted: var(--c-text-muted);
+    --color-accent: var(--c-accent);
+    --color-accent-ink: var(--c-accent-ink);
+    --color-accent-soft: var(--c-accent-soft);
+    --color-proxy: var(--c-proxy);
+    --color-proxy-bg: var(--c-proxy-bg);
+    --color-proxy-line: var(--c-proxy-line);
+    --color-direct: var(--c-direct);
+    --color-direct-bg: var(--c-direct-bg);
+    --color-direct-line: var(--c-direct-line);
+    --color-warn: var(--c-warn);
+    --color-warn-solid: var(--c-warn-solid);
+    --color-warn-bg: var(--c-warn-bg);
+    --color-warn-line: var(--c-warn-line);
+    --color-block: var(--c-block);
+    --color-block-solid: var(--c-block-solid);
+    --color-violet: var(--c-violet);
+}
+
+@layer base {
+    html {
+        color-scheme: dark;
+    }
+    body {
+        margin: 0;
+        background: var(--c-page);
+        color: var(--c-text);
+        font-family: var(--font-sans);
+        font-size: 13px;
+        line-height: 1.4;
+        -webkit-font-smoothing: antialiased;
+    }
+    button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+    }
+    button:disabled {
+        cursor: not-allowed;
+    }
+    a {
+        color: var(--c-accent);
+        text-decoration: none;
+    }
+    a:hover {
+        text-decoration: underline;
+    }
+    input,
+    select,
+    textarea {
+        font: inherit;
+        color: inherit;
+    }
+    :focus-visible {
+        outline: 2px solid var(--c-accent);
+        outline-offset: 1px;
+    }
+    [tabindex="-1"]:focus-visible,
+    [role="dialog"]:focus-visible {
+        outline: none;
+    }
+    ::selection {
+        background: var(--c-accent-soft);
+    }
+}
+
+@keyframes gzg-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@keyframes gzg-pulse {
+    50% {
+        opacity: 0.45;
+    }
+}

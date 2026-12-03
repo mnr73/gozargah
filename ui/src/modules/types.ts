@@ -1,0 +1,79 @@
+/** Shapes the UI uses, taken from the generated OpenAPI schema (api/schema.d.ts is the source of truth). */
+import type { components } from "../../../api/schema";
+
+type S = components["schemas"];
+
+export type Action = S["Action"];
+export type Matcher = S["Matcher"];
+export type Rule = S["Rule"];
+export type RuleInput = S["RuleInput"];
+export type RuleList = S["RuleList"];
+export type Proxy = S["Proxy"];
+export type ProxyInput = S["ProxyInput"];
+export type ProxyHealth = S["ProxyHealth"];
+export type ProxyStatus = S["ProxyStatus"];
+export type Connection = S["Connection"];
+export type ConnectionPage = S["ConnectionPage"];
+export type ConnectionDetail = S["ConnectionDetail"];
+export type DnsLogEntry = S["DnsLogEntry"];
+export type ProfileList = S["ProfileList"];
+export type SettingsPatch = S["SettingsPatch"];
+export type AuthInfo = S["AuthInfo"];
+
+/** The status object is deliberately loose in the schema (nested objects), so the parts the UI reads are typed here. */
+export type Verified =
+    | { state: "off" }
+    | { state: "ok"; at_ms: number }
+    | { state: "degraded"; reason: string; at_ms: number };
+
+export interface Features {
+    dns_redirect: boolean;
+    dns_leak_guard: boolean;
+    dot_block: boolean;
+    doh_block: boolean;
+    kill_switch: boolean;
+    ipv6_block: boolean;
+    dns_leak_packets: number;
+    ipv6_block_packets: number;
+    ks_packets: number;
+}
+
+export interface LeakTest {
+    kind: string;
+    outcome: "pass" | "fail" | "unknown";
+    detail: string;
+    at_ms: number;
+}
+
+export interface DnsStats {
+    total: number;
+    doh: number;
+    cache: number;
+    plain_fallbacks: number;
+    failures: number;
+    encrypted_pct: number;
+    last_error?: string | null;
+    upstream?: string | null;
+}
+
+export interface Status {
+    enabled: boolean;
+    active_profile: string;
+    profile_name: string;
+    listen_port: number;
+    security: Verified;
+    features: Features;
+    dns: {
+        enabled: boolean;
+        provider: string;
+        route: { type: string; proxy_id?: string };
+        fallback_plain: boolean;
+        stats: DnsStats;
+    };
+    kill_switch: "on" | "off";
+    leak_tests: LeakTest[];
+    ipv6: "block" | "pass";
+    proxies: ProxyStatus[];
+    connections: number;
+    version: string;
+}

@@ -700,17 +700,17 @@ export interface components {
         };
         ProxyHealth: {
             /** @enum {string} */
-            state?: "unknown" | "up" | "degraded" | "down";
+            state: "unknown" | "up" | "degraded" | "down";
             latency_ms?: number | null;
             exit_ip?: string | null;
             udp?: boolean | null;
             last_ok_ms?: number | null;
             last_error?: string | null;
-            fails?: number;
+            fails: number;
         };
         ProxyStatus: {
-            proxy?: components["schemas"]["Proxy"];
-            health?: components["schemas"]["ProxyHealth"];
+            proxy: components["schemas"]["Proxy"];
+            health: components["schemas"]["ProxyHealth"];
         };
         Rule: {
             id: string;
@@ -739,9 +739,9 @@ export interface components {
             profile?: string;
         };
         RuleList: {
-            profile?: string;
-            default_action?: components["schemas"]["Action"];
-            rules?: components["schemas"]["Rule"][];
+            profile: string;
+            default_action: components["schemas"]["Action"];
+            rules: components["schemas"]["Rule"][];
         };
         FromConnection: {
             action: components["schemas"]["Action"];
@@ -761,56 +761,56 @@ export interface components {
             default_action?: components["schemas"]["Action"];
         };
         ProfileList: {
-            active?: string;
-            profiles?: {
-                id?: string;
-                name?: string;
+            active: string;
+            profiles: {
+                id: string;
+                name: string;
                 color?: string | null;
-                rules?: number;
-                default_action?: components["schemas"]["Action"];
+                rules: number;
+                default_action: components["schemas"]["Action"];
             }[];
         };
         Connection: {
             /** Format: int64 */
-            id?: number;
+            id: number;
             pid?: number | null;
             uid?: number | null;
             exe?: string | null;
-            src?: string;
-            dst_ip?: string;
+            src: string;
+            dst_ip: string;
             dst_domain?: string | null;
-            dst_port?: number;
+            dst_port: number;
             /** @enum {string} */
-            proto?: "tcp" | "udp";
-            action?: components["schemas"]["Action"];
+            proto: "tcp" | "udp";
+            action: components["schemas"]["Action"];
             rule_id?: string | null;
             proxy_id?: string | null;
-            bytes_up?: number;
-            bytes_down?: number;
-            started_ms?: number;
+            bytes_up: number;
+            bytes_down: number;
+            started_ms: number;
             ended_ms?: number | null;
-            trace?: Record<string, never>[];
+            trace: Record<string, never>[];
             error?: string | null;
         };
         ConnectionPage: {
-            items?: components["schemas"]["Connection"][];
+            items: components["schemas"]["Connection"][];
             /** Format: int64 */
             next_before?: number | null;
         };
         ConnectionDetail: {
-            connection?: components["schemas"]["Connection"];
-            explanation?: string[];
+            connection: components["schemas"]["Connection"];
+            explanation: string[];
         };
         DnsLogEntry: {
             /** Format: int64 */
-            seq?: number;
-            at_ms?: number;
-            name?: string;
-            qtype?: number;
-            rcode?: number;
-            answers?: string[];
-            latency_ms?: number;
-            source?: string;
+            seq: number;
+            at_ms: number;
+            name: string;
+            qtype: number;
+            rcode: number;
+            answers: string[];
+            latency_ms: number;
+            source: string;
             exe?: string | null;
             pid?: number | null;
         };
@@ -836,19 +836,19 @@ export interface components {
         };
         /** @description Everything the dashboard needs. `security.state` is read back from the running firewall, never assumed. */
         Status: {
-            enabled?: boolean;
-            active_profile?: string;
-            profile_name?: string;
-            listen_port?: number;
-            security?: Record<string, never>;
-            features?: Record<string, never>;
-            dns?: Record<string, never>;
-            kill_switch?: string;
-            leak_tests?: Record<string, never>[];
-            ipv6?: string;
-            proxies?: components["schemas"]["ProxyStatus"][];
-            connections?: number;
-            version?: string;
+            enabled: boolean;
+            active_profile: string;
+            profile_name: string;
+            listen_port: number;
+            security: Record<string, never>;
+            features: Record<string, never>;
+            dns: Record<string, never>;
+            kill_switch: string;
+            leak_tests: Record<string, never>[];
+            ipv6: string;
+            proxies: components["schemas"]["ProxyStatus"][];
+            connections: number;
+            version: string;
         };
     };
     responses: {

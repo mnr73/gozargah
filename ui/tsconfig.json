@@ -1,0 +1,19 @@
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "strict": true,
+        "jsx": "preserve",
+        "resolveJsonModule": true,
+        "isolatedModules": true,
+        "esModuleInterop": true,
+        "lib": ["ES2022", "DOM", "DOM.Iterable"],
+        "skipLibCheck": true,
+        "noEmit": true,
+        "noUnusedLocals": true,
+        "paths": { "@/*": ["./src/*"] },
+        "types": ["vite/client", "unplugin-icons/types/vue"]
+    },
+    "include": ["src/**/*.ts", "src/**/*.vue", "src/**/*.d.ts", "../api/schema.d.ts"]
+}
