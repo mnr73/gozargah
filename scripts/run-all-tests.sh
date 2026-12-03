@@ -1,0 +1,20 @@
+#!/bin/sh
+# Everything that can run without touching the host: unit tests + lab end-to-end tests. Exit code = number of failed suites.
+cd "$(dirname "$0")/.." || exit 1
+T=${TMPDIR:-/tmp}/gzg-all; rm -rf "$T"; mkdir -p "$T"
+cargo build --offline 2>&1 | tail -1 || exit 1
+bad=0
+run() { name=$1; shift; out=$("$@" 2>&1 </dev/null); rc=$?; echo "$out" | grep -E "^(FAIL|== result)|test result: (FAILED|ok\. [0-9]+ passed)" ; [ $rc -ne 0 ] && { echo "SUITE FAILED: $name"; bad=$((bad+1)); } ; }
+echo "## unit tests";                run unit      scripts/test.sh
+echo "## e2e: tcp/proxy/fail-closed"; mkdir -p "$T/a"; GZG_LOG_DIR="$T/a" run e2e scripts/netns-lab.sh crates/gozargahd/tests/e2e.sh
+echo "## e2e: udp (supported)";       mkdir -p "$T/b"; GZG_LOG_DIR="$T/b" run udp scripts/netns-lab.sh crates/gozargahd/tests/e2e-udp.sh
+echo "## e2e: udp (no upstream support)"; mkdir -p "$T/c"; GZG_SOCKS_OPTS=noudp GZG_LOG_DIR="$T/c" run udp-noudp scripts/netns-lab.sh crates/gozargahd/tests/e2e-udp.sh
+echo "## e2e: bypass list";           mkdir -p "$T/d"; GZG_LOG_DIR="$T/d" run bypass scripts/netns-lab.sh crates/gozargahd/tests/e2e-bypass.sh
+echo "## phase-0 spike tests (regression, output is checked)"
+spike() { n=$1; shift; mkdir -p "$T/$n"; GZG_LOG_DIR="$T/$n" timeout 60 scripts/netns-lab.sh spike/tests/$n.sh </dev/null >"$T/$n.out" 2>&1
+  for want in "$@"; do grep -qF -- "$want" "$T/$n.out" || { echo "FAIL  $n: missing [$want]"; bad=$((bad+1)); return; }; done; echo "PASS  $n"; }
+spike 01-tcp-tproxy "src=192.0.2.1 dst=198.51.100.5:80" "src=10.0.0.1 dst=198.51.100.5:80" "Connection reset"
+spike 02-fail-closed "curl exit=56" "curl exit=28" "any src): 0"
+spike 05-dns "src=192.0.2.1 dst=198.51.100.6:80" "status: SERVFAIL" "during steps 1-5: 0"
+echo "## failed suites: $bad"
+exit $bad

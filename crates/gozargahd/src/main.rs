@@ -1,0 +1,121 @@
+//! gozargahd: the privileged daemon. Config at `$GOZARGAH_CONFIG` (default /var/lib/gozargah/config.json),
+//! control socket at `$GOZARGAH_SOCKET` (default /run/gozargah/control.sock).
+//!
+//! Shutdown policy: SIGTERM/SIGINT removes the capture rules (traffic flows normally again) unless
+//! `GOZARGAH_KEEP_RULES=1`, in which case the rules stay and, with no relay, capture fails closed.
+//! A crash (SIGKILL) always leaves rules in place = fail-closed; the next start replaces or removes them.
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use anyhow::{Context, Result};
+use gozargah_core::app::App;
+use gozargah_core::control;
+use gozargah_core::net::now_ms;
+use gozargah_core::store::Store;
+use tokio::signal::unix::{signal, SignalKind};
+
+fn env_path(name: &str, default: &str) -> PathBuf {
+    std::env::var_os(name)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(default))
+}
+
+fn group_id(name: &str) -> Option<u32> {
+    let c = std::ffi::CString::new(name).ok()?;
+    // SAFETY: valid NUL-terminated string; getgrnam returns a pointer to static storage or null.
+    let g = unsafe { libc_getgrnam(c.as_ptr()) };
+    if g.is_null() {
+        None
+    } else {
+        Some(unsafe { (*g).gr_gid })
+    }
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+struct group {
+    gr_name: *mut std::ffi::c_char,
+    gr_passwd: *mut std::ffi::c_char,
+    gr_gid: u32,
+    gr_mem: *mut *mut std::ffi::c_char,
+}
+extern "C" {
+    #[link_name = "getgrnam"]
+    fn libc_getgrnam(name: *const std::ffi::c_char) -> *mut group;
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "gozargahd=info,gozargah_core=info".into()),
+        )
+        .with_target(false)
+        .init();
+
+    let cfg_path = env_path("GOZARGAH_CONFIG", "/var/lib/gozargah/config.json");
+    let sock_path = env_path("GOZARGAH_SOCKET", "/run/gozargah/control.sock");
+    let keep_rules = std::env::var("GOZARGAH_KEEP_RULES").is_ok_and(|v| v == "1");
+
+    // A broken config file stops startup; it is never replaced by defaults.
+    let app = App::open(Store::new(&cfg_path))
+        .with_context(|| format!("loading {}", cfg_path.display()))?;
+    let listener = control::bind(&sock_path, group_id("gozargah"))
+        .await
+        .with_context(|| format!("binding {}", sock_path.display()))?;
+    tracing::info!(
+        "gozargahd {} up; config {}, socket {}",
+        env!("CARGO_PKG_VERSION"),
+        cfg_path.display(),
+        sock_path.display()
+    );
+
+    tokio::spawn(control::serve(app.clone(), listener));
+
+    if let Err(e) = app.startup().await {
+        // stay up so the user can see the error with `gzg status` and fix it; capture is NOT active
+        tracing::error!("startup: {e}");
+    }
+
+    // health probes + verification loop
+    let a = app.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(5));
+        let mut last_probe = 0u64;
+        loop {
+            tick.tick().await;
+            a.verify_and_heal().await;
+            let cfg = a.cfg();
+            if now_ms().saturating_sub(last_probe) >= cfg.settings.health_interval_secs * 1000 {
+                last_probe = now_ms();
+                for p in &cfg.proxies {
+                    let a2 = a.clone();
+                    let id = p.id.clone();
+                    tokio::spawn(async move {
+                        let _ = a2.probe_one(&id).await;
+                    });
+                }
+            }
+        }
+    });
+
+    let mut term = signal(SignalKind::terminate())?;
+    let mut int = signal(SignalKind::interrupt())?;
+    tokio::select! {
+        _ = term.recv() => tracing::info!("SIGTERM"),
+        _ = int.recv() => tracing::info!("SIGINT"),
+    }
+    app.shutdown(!keep_rules).await;
+    let _ = std::fs::remove_file(&sock_path);
+    tracing::info!(
+        "bye (rules {})",
+        if keep_rules {
+            "kept: capture is fail-closed until the daemon returns"
+        } else {
+            "removed"
+        }
+    );
+    Ok(())
+}

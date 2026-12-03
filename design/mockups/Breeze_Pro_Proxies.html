@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Breeze Pro — Proxies</title>
+<script src="284837f7-47cb-4990-8385-6022145c9a50"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("05d60081-4f3f-46ca-8a2f-718d9bb8f13e") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("05d60081-4f3f-46ca-8a2f-718d9bb8f13e") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("05d60081-4f3f-46ca-8a2f-718d9bb8f13e") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("05d60081-4f3f-46ca-8a2f-718d9bb8f13e") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("bf757916-0b73-4bf7-8c39-3d96bacbb9fa") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("aee1ab44-6192-4449-92d2-922c19a6cc30") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("e48066e9-8b80-4175-bab8-f821223c5a06") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("f333267a-1511-4274-a404-0e4fb04c742b") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("08f8948c-7685-470c-bf7b-3348a3391d45") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("8603fab8-1f4c-46ba-ae06-9a39eaaacc89") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("bf757916-0b73-4bf7-8c39-3d96bacbb9fa") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("aee1ab44-6192-4449-92d2-922c19a6cc30") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("e48066e9-8b80-4175-bab8-f821223c5a06") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("f333267a-1511-4274-a404-0e4fb04c742b") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("08f8948c-7685-470c-bf7b-3348a3391d45") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("8603fab8-1f4c-46ba-ae06-9a39eaaacc89") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style>
+<style>
+body{margin:0;background:#141618}
+a{color:#3daee9}a:hover{color:#7cc8f0}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select{font:inherit}
+</style>
+</helmet>
+<div style="position: relative; font-family: Inter, system-ui, sans-serif; color: #eef1f4; background: #141618; min-height: 1000px; display: flex; flex-wrap: wrap; font-size: 13px; line-height: 1.4">
+
+  <nav aria-label="Main" style="flex: 1 1 212px; max-width: 232px; background: #1a1d20; border-right: 1px solid #2b3035; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px">
+      <div style="width: 28px; height: 28px; border-radius: 7px; background: #3daee9; display: flex; align-items: center; justify-content: center; color: #0d1b24"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7c4 0 4 10 8 10s4-10 8-10"></path></svg></div>
+      <div style="font-weight: 700; font-size: 15px">Netloom</div>
+    </div>
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="8">
+      <a href="{{n.href}}" aria-current="{{n.cur}}" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; text-decoration: none; color: {{n.fg}}; background: {{n.bg}}; font-weight: {{n.fw}}">
+        <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{n.ic}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>{{n.label}}
+        <sc-if value="{{n.hasBadge}}" hint-placeholder-val="{{ false }}"><span style="margin-left: auto; background: #f5a524; color: #1d1404; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px">2</span></sc-if>
+      </a>
+    </sc-for>
+    <div style="margin-top: auto; background: #1f2326; border: 1px solid #2b3035; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: center; gap: 8px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: #5fd39a"></span>Protected</div>
+      <div style="color: #a3acb5; font-size: 12px">Kill switch on · DNS over HTTPS · IPv6 blocked</div>
+    </div>
+    <a href="Settings.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 6px; border-radius: 6px; color: #a3acb5; text-decoration: none">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #2b3035">
+      <h1 style="margin: 0; font-size: 18px; font-weight: 650">Proxies</h1>
+      <span style="color: #a3acb5; font-size: 12px">{{count}} proxies in 4 groups</span>
+      <div style="margin-left: auto; display: flex; gap: 8px">
+        <button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; background: #1f2326; border: 1px solid #33393f">Import link or QR</button>
+        <button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; background: #1f2326; border: 1px solid #33393f">Test all</button>
+        <button type="button" sc-camel-on-click="{{openAdd}}" style="height: 32px; padding: 0 14px; border-radius: 7px; background: #3daee9; color: #08151d; border: 0; font-weight: 650">Add proxy</button>
+      </div>
+    </header>
+
+    <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 16px">
+      <section aria-label="Quick switch" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; background: #1f2326; border: 1px solid #2b3035; border-radius: 10px">
+        <div style="display: flex; flex-direction: column; margin-right: 6px"><span style="font-weight: 600">Default proxy</span><span style="color: #8a949d; font-size: 12px">Used by rules that say “Proxy” without naming one</span></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 4px; background: #141618; border: 1px solid #33393f; border-radius: 8px; padding: 3px">
+          <sc-for list="{{quick}}" as="q" hint-placeholder-count="5">
+            <button type="button" sc-camel-on-click="{{q.pick}}" aria-pressed="{{q.on}}" style="height: 30px; padding: 0 12px; border-radius: 6px; border: 0; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; background: {{q.bg}}; color: {{q.fg}}"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{q.dot}}"></span>{{q.n}}</button>
+          </sc-for>
+        </div>
+      </section>
+
+      <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+        <div role="status" style="display: flex; align-items: center; gap: 10px; background: #183324; border: 1px solid #2d6b48; color: #bff0d4; border-radius: 8px; padding: 10px 12px; font-size: 12px">
+          <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#5fd39a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>{{toast}}
+        </div>
+      </sc-if>
+
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+        <section style="display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; align-items: center; gap: 8px; color: #a3acb5; font-size: 12px; font-weight: 600"><span style="text-transform: uppercase; letter-spacing: 0.05em">{{g.name}}</span><span style="color: #8a949d; font-weight: 400">{{g.note}}</span></div>
+          <div style="border: 1px solid #2b3035; border-radius: 10px; overflow: hidden">
+            <sc-for list="{{g.items}}" as="p" hint-placeholder-count="2">
+              <div style="display: grid; grid-template-columns: 12px minmax(150px,1fr) 110px minmax(180px,1.2fr) 140px 170px; gap: 12px; align-items: center; padding: 11px 14px; border-bottom: 1px solid #262a2e; background: {{p.rowBg}}">
+                <span style="width: 8px; height: 8px; border-radius: 50%; background: {{p.dot}}"></span>
+                <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 600; display: flex; gap: 6px; align-items: center">{{p.n}}<sc-if value="{{p.isActive}}" hint-placeholder-val="{{ false }}"><span style="font-size: 10px; font-weight: 700; color: #08151d; background: #3daee9; border-radius: 4px; padding: 0 5px">DEFAULT</span></sc-if></span><span style="color: #8a949d; font-size: 11px">{{p.status}}</span></span>
+                <span style="justify-self: start; font-size: 11px; font-weight: 600; background: #24282c; border: 1px solid #33393f; border-radius: 4px; padding: 1px 6px">{{p.t}}</span>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #a3acb5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.server}}</span>
+                <span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; height: 4px; border-radius: 2px; background: #2b3035; overflow: hidden"><span style="display: block; height: 100%; width: {{p.bar}}; background: {{p.dot}}"></span></span><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; width: 58px; text-align: right; color: {{p.latFg}}">{{p.lat}}</span></span>
+                <span style="display: flex; gap: 6px; justify-content: flex-end">
+                  <button type="button" style="height: 28px; padding: 0 10px; border-radius: 6px; background: transparent; border: 1px solid #33393f; font-size: 12px">Test</button>
+                  <button type="button" sc-camel-on-click="{{p.use}}" style="height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12px; font-weight: 600; border: 1px solid {{p.useBorder}}; background: {{p.useBg}}; color: {{p.useFg}}">{{p.useLabel}}</button>
+                </span>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+      </sc-for>
+    </div>
+  </main>
+
+  <sc-if value="{{modal}}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; inset: 0; background: rgba(8,10,12,0.62); display: flex; align-items: flex-start; justify-content: center; padding: 90px 16px; box-sizing: border-box">
+      <section role="dialog" aria-label="Add proxy" style="width: 580px; max-width: 100%; background: #1f2326; border: 1px solid #3a4046; border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,0.5); display: flex; flex-direction: column">
+        <div style="display: flex; align-items: center; padding: 16px 20px; border-bottom: 1px solid #2b3035">
+          <div style="display: flex; flex-direction: column"><span style="font-weight: 650; font-size: 15px">Add proxy</span><span style="color: #8a949d; font-size: 12px">Step {{step}} of 3 · {{stepName}}</span></div>
+          <button type="button" sc-camel-on-click="{{closeAdd}}" aria-label="Close" style="margin-left: auto; width: 28px; height: 28px; border-radius: 6px; border: 0; background: transparent; color: #a3acb5; font-size: 16px">×</button>
+        </div>
+        <div style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+
+          <sc-if value="{{s1}}" hint-placeholder-val="{{ true }}">
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+              <sc-for list="{{types}}" as="t" hint-placeholder-count="8">
+                <button type="button" sc-camel-on-click="{{t.pick}}" aria-pressed="{{t.on}}" style="text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid {{t.border}}; background: {{t.bg}}; display: flex; flex-direction: column; gap: 2px">
+                  <span style="font-weight: 650">{{t.l}}</span><span style="color: #8a949d; font-size: 12px">{{t.d}}</span>
+                </button>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{s2}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 12px">
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3acb5">Name<input value="Home SOCKS" style="height: 34px; padding: 0 10px; border-radius: 7px; border: 1px solid #33393f; background: #141618; color: #eef1f4"></label>
+              <div style="display: grid; grid-template-columns: minmax(0,1fr) 110px; gap: 10px">
+                <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3acb5">Server<input value="home.example.net" style="height: 34px; padding: 0 10px; border-radius: 7px; border: 1px solid #3daee9; background: #141618; color: #eef1f4; font-family: 'JetBrains Mono', monospace; font-size: 12px"></label>
+                <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3acb5">Port<input value="1080" style="height: 34px; padding: 0 10px; border-radius: 7px; border: 1px solid #33393f; background: #141618; color: #eef1f4; font-family: 'JetBrains Mono', monospace; font-size: 12px"></label>
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px">
+                <button type="button" sc-camel-on-click="{{toggleAuth}}" aria-pressed="{{authStr}}" aria-label="Requires username and password" style="width: 34px; height: 20px; border-radius: 10px; border: 0; padding: 0; position: relative; background: {{authTrack}}"><span style="position: absolute; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #ffffff; left: {{authKnob}}"></span></button>
+                <span>Requires username and password</span>
+              </div>
+              <sc-if value="{{auth}}" hint-placeholder-val="{{ true }}">
+                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+                  <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3acb5">Username<input value="sara" style="height: 34px; padding: 0 10px; border-radius: 7px; border: 1px solid #33393f; background: #141618; color: #eef1f4"></label>
+                  <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3acb5">Password<input type="password" value="hunter22" style="height: 34px; padding: 0 10px; border-radius: 7px; border: 1px solid #33393f; background: #141618; color: #eef1f4"></label>
+                </div>
+              </sc-if>
+              <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+                <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3acb5">Group<sc-raw-select style="height: 34px; border-radius: 7px; border: 1px solid #33393f; background: #141618; color: #eef1f4; padding: 0 8px"><option>Personal</option><option>Germany</option><option>Work</option><option>Testing</option></sc-raw-select></label>
+                <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3acb5">DNS for this proxy<sc-raw-select style="height: 34px; border-radius: 7px; border: 1px solid #33393f; background: #141618; color: #eef1f4; padding: 0 8px"><option>Resolve through proxy (recommended)</option><option>Use profile DNS</option></sc-raw-select></label>
+              </div>
+              <div style="color: #8a949d; font-size: 12px">Credentials are stored in the system keyring (KWallet), never in exported profiles.</div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{s3}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 12px">
+              <div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: #141618; border: 1px solid #33393f; border-radius: 8px">
+                <div style="display: flex; flex-direction: column; flex: 1"><span style="font-weight: 600">Home SOCKS</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8a949d">{{typeName}} · home.example.net:1080{{authNote}}</span></div>
+                <button type="button" sc-camel-on-click="{{runTest}}" style="height: 32px; padding: 0 14px; border-radius: 7px; background: #24303a; border: 1px solid #3daee9; color: #8fd3f5; font-weight: 600">{{testLabel}}</button>
+              </div>
+              <sc-if value="{{tested}}" hint-placeholder-val="{{ false }}">
+                <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px">
+                  <sc-for list="{{checks}}" as="c" hint-placeholder-count="5">
+                    <li style="display: flex; align-items: center; gap: 10px; font-size: 12px">
+                      <svg width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="#5fd39a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+                      <span>{{c.l}}</span><span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; color: #a3acb5">{{c.v}}</span>
+                    </li>
+                  </sc-for>
+                </ol>
+              </sc-if>
+              <sc-if value="{{untested}}" hint-placeholder-val="{{ true }}">
+                <div style="color: #a3acb5; font-size: 12px">We'll connect through the proxy, check authentication, and show the IP address websites will see. Nothing is routed through it until you activate it.</div>
+              </sc-if>
+            </div>
+          </sc-if>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center; padding: 14px 20px; border-top: 1px solid #2b3035">
+          <button type="button" sc-camel-on-click="{{back}}" style="height: 34px; padding: 0 14px; border-radius: 7px; background: transparent; border: 1px solid #33393f">{{backLabel}}</button>
+          <span style="flex: 1"></span>
+          <sc-if value="{{s3}}" hint-placeholder-val="{{ false }}">
+            <button type="button" sc-camel-on-click="{{saveOnly}}" style="height: 34px; padding: 0 14px; border-radius: 7px; background: transparent; border: 1px solid #33393f">Save</button>
+          </sc-if>
+          <button type="button" sc-camel-on-click="{{next}}" style="height: 34px; padding: 0 16px; border-radius: 7px; background: #3daee9; color: #08151d; border: 0; font-weight: 650">{{nextLabel}}</button>
+        </div>
+      </section>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:1000}}">
+const NAV_D = [
+  ['Dashboard','Dashboard.dc.html','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+  ['Traffic Monitor','Monitor.dc.html','M3 12h4l3-8 4 16 3-8h4'],
+  ['Routing Rules','Rules.dc.html','M4 6h16M4 12h10M4 18h6'],
+  ['Proxies','Proxies.dc.html','M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'],
+  ['DNS','DNS.dc.html','M3 4h18v6H3zM3 14h18v6H3z'],
+  ['Security','Security.dc.html','M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z'],
+  ['Network','Network.dc.html','M12 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4M5 17a2 2 0 1 0 0 4a2 2 0 1 0 0-4M19 17a2 2 0 1 0 0 4a2 2 0 1 0 0-4M12 7v5M12 12l-6 5M12 12l6 5'],
+  ['Profiles','Profiles.dc.html','M9 4.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6']
+];
+function nav(active){ return NAV_D.map(x => { const on = x[0]===active; return {label:x[0], href: on ? '#' : x[1], d:x[2], cur: on?'page':'false', fg: on?'#eef1f4':'#a3acb5', bg: on?'#24303a':'transparent', fw: on?'600':'400', ic: on?'#3daee9':'currentColor', hasBadge: x[0]==='Traffic Monitor'}; }); }
+const LIST = [
+  {g:'Germany',n:'Germany',t:'VLESS',server:'de1.example.net:443',ms:48,status:'Connected · 4 rules use it'},
+  {g:'Germany',n:'Germany backup',t:'Shadowsocks',server:'de2.example.net:8388',ms:71,status:'Standby · failover for Germany'},
+  {g:'Personal',n:'Netherlands',t:'SOCKS5',server:'nl.example.net:1080',ms:62,status:'Connected · used by Messaging apps'},
+  {g:'Personal',n:'Japan',t:'Trojan',server:'jp.example.net:443',ms:214,status:'Idle · slow right now'},
+  {g:'Work',n:'Work',t:'HTTP',server:'proxy.corp.lan:3128',ms:9,status:'Idle · needs company network'},
+  {g:'Testing',n:'Tor (local)',t:'SOCKS5',server:'127.0.0.1:9050',ms:380,status:'Idle'},
+  {g:'Testing',n:'Old VMess test',t:'VMess',server:'test.example.net:10086',ms:-1,status:'Unreachable · last tried 12:02'}
+];
+const GNOTE = {Germany:'failover group · auto-switch on failure', Personal:'', Work:'', Testing:'not used by any rule'};
+const TYPES = [
+  {k:'SOCKS5',d:'Most common. TCP and UDP.'},{k:'HTTP',d:'Simple web proxy, often at work.'},
+  {k:'HTTPS',d:'HTTP CONNECT over TLS.'},{k:'Shadowsocks',d:'Encrypted, lightweight.'},
+  {k:'VLESS',d:'Xray / V2Ray, with TLS or REALITY.'},{k:'VMess',d:'V2Ray protocol.'},
+  {k:'Trojan',d:'Looks like normal HTTPS.'},{k:'Import',d:'Paste a share link or scan a QR code.'}
+];
+class Component extends DCLogic {
+  constructor(props){ super(props); this.state = {modal:true, step:1, type:'SOCKS5', auth:true, tested:false, added:false, def:'Germany', toast:''}; }
+  renderVals(){
+    const st = this.state;
+    const list = LIST.concat(st.added ? [{g:'Personal',n:'Home SOCKS',t:st.type,server:'home.example.net:1080',ms:74,status:'Connected · just added'}] : []);
+    const deco = p => { const bad = p.ms<0; const slow = p.ms>150; const on = p.n===st.def;
+      return {...p, isActive: on, dot: bad ? '#ff6b6b' : slow ? '#f5a524' : '#5fd39a', latFg: bad ? '#ff8a8a' : slow ? '#f7b84b' : '#cfd6dc', lat: bad ? 'timeout' : p.ms+' ms', bar: bad ? '100%' : Math.min(100, Math.round(p.ms/4))+'%', rowBg: on ? '#1d2a35' : '#1a1d20',
+        useLabel: on ? 'Default' : 'Make default', useBorder: on ? '#3daee9' : '#33393f', useBg: on ? '#1d3242' : 'transparent', useFg: on ? '#8fd3f5' : '#eef1f4',
+        use: () => this.setState({def:p.n, toast:'Default proxy is now '+p.n+'. Rules that say “Proxy” switch immediately.'})}; };
+    const groups = ['Germany','Personal','Work','Testing'].map(g => ({name:g, note: GNOTE[g], items: list.filter(p => p.g===g).map(deco)}));
+    const quickNames = ['Germany','Netherlands','Work'].concat(st.added ? ['Home SOCKS'] : []).concat(['Japan']);
+    const quick = quickNames.map(n => { const p = list.find(x => x.n===n); const on = st.def===n; return {n, on: on?'true':'false', bg: on ? '#2a3a48' : 'transparent', fg: on ? '#eef1f4' : '#a3acb5', dot: p.ms>150 ? '#f5a524' : '#5fd39a', pick: () => this.setState({def:n})}; });
+    const step = st.step;
+    return {
+      nav: nav('Proxies'), groups, quick, count: list.length,
+      hasToast: !!st.toast, toast: st.toast,
+      modal: st.modal, step, stepName: ['Choose a type','Server details','Test and save'][step-1],
+      s1: step===1, s2: step===2, s3: step===3,
+      types: TYPES.map(t => ({l: t.k==='Import' ? 'Import from link' : t.k, d:t.d, on: t.k===st.type?'true':'false', border: t.k===st.type ? '#3daee9' : '#33393f', bg: t.k===st.type ? '#1d2a35' : '#1a1d20', pick: () => this.setState({type:t.k})})),
+      auth: st.auth, authStr: st.auth?'true':'false', authTrack: st.auth ? '#3daee9' : '#3a4046', authKnob: st.auth ? '16px' : '2px',
+      toggleAuth: () => this.setState({auth: !st.auth}),
+      typeName: st.type, authNote: st.auth ? ' · user sara' : '',
+      tested: st.tested, untested: !st.tested, testLabel: st.tested ? 'Test again' : 'Test connection',
+      checks: [
+        {l:'Reached server',v:'31 ms'},{l:st.type+' handshake',v:'ok'},{l:'Authentication',v: st.auth ? 'accepted' : 'not required'},
+        {l:'Websites will see',v:'203.0.113.40 · Frankfurt, DE'},{l:'Round-trip latency',v:'74 ms'},{l:'UDP relay',v:'supported'}
+      ],
+      runTest: () => this.setState({tested:true}),
+      backLabel: step===1 ? 'Cancel' : 'Back',
+      nextLabel: step===3 ? 'Save & activate' : 'Continue',
+      back: () => step===1 ? this.setState({modal:false}) : this.setState({step: step-1}),
+      next: () => step===3 ? this.setState({modal:false, added:true, def:'Home SOCKS', toast:'Home SOCKS saved and set as default proxy.'}) : this.setState({step: step+1}),
+      saveOnly: () => this.setState({modal:false, added:true, toast:'Home SOCKS saved. It is not used until you make it default or pick it in a rule.'}),
+      openAdd: () => this.setState({modal:true, step:1, tested:false}),
+      closeAdd: () => this.setState({modal:false})
+    };
+  }
+}
+</script>
+
+
+</body></html>

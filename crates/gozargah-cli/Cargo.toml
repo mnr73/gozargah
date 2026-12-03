@@ -1,0 +1,16 @@
+[package]
+name = "gozargah-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "gzg"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+gozargah-core.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

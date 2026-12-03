@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Breeze Pro — Routing Rules</title>
+<script src="844ac20c-091d-4a8f-9b5b-4666a5deb7fd"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("13a30160-5bbd-4216-bb8d-cda086d2ce22") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("13a30160-5bbd-4216-bb8d-cda086d2ce22") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("13a30160-5bbd-4216-bb8d-cda086d2ce22") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("13a30160-5bbd-4216-bb8d-cda086d2ce22") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("e4a828ca-2366-4243-bc7c-fc2b5273bcae") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("6f3aaaa7-1034-43fb-9dac-13dea516cb27") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("59b285fd-764f-4849-be43-bae0f4fd20b0") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("8eff08ad-4725-4a08-9adf-a5a99b11380a") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("a661e814-b2a7-47ed-b3e7-3f9c87603291") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("8320ede8-48a2-49dd-8b99-181787192528") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("e4a828ca-2366-4243-bc7c-fc2b5273bcae") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("6f3aaaa7-1034-43fb-9dac-13dea516cb27") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("59b285fd-764f-4849-be43-bae0f4fd20b0") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("8eff08ad-4725-4a08-9adf-a5a99b11380a") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("a661e814-b2a7-47ed-b3e7-3f9c87603291") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("8320ede8-48a2-49dd-8b99-181787192528") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style>
+<style>
+body{margin:0;background:#141618}
+a{color:#3daee9}a:hover{color:#7cc8f0}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select{font:inherit}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #eef1f4; background: #141618; min-height: 900px; display: flex; flex-wrap: wrap; font-size: 13px; line-height: 1.4">
+
+  <nav aria-label="Main" style="flex: 1 1 212px; max-width: 232px; background: #1a1d20; border-right: 1px solid #2b3035; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px">
+      <div style="width: 28px; height: 28px; border-radius: 7px; background: #3daee9; display: flex; align-items: center; justify-content: center; color: #0d1b24"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7c4 0 4 10 8 10s4-10 8-10"></path></svg></div>
+      <div style="font-weight: 700; font-size: 15px">Netloom</div>
+    </div>
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="8">
+      <a href="{{n.href}}" aria-current="{{n.cur}}" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; text-decoration: none; color: {{n.fg}}; background: {{n.bg}}; font-weight: {{n.fw}}">
+        <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{n.ic}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>{{n.label}}
+        <sc-if value="{{n.hasBadge}}" hint-placeholder-val="{{ false }}"><span style="margin-left: auto; background: #f5a524; color: #1d1404; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px">2</span></sc-if>
+      </a>
+    </sc-for>
+    <div style="margin-top: auto; background: #1f2326; border: 1px solid #2b3035; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: center; gap: 8px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: #5fd39a"></span>Protected</div>
+      <div style="color: #a3acb5; font-size: 12px">Kill switch on · DNS over HTTPS · IPv6 blocked</div>
+    </div>
+    <a href="Settings.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 6px; border-radius: 6px; color: #a3acb5; text-decoration: none">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #2b3035">
+      <h1 style="margin: 0; font-size: 18px; font-weight: 650">Routing Rules</h1>
+      <span style="color: #a3acb5; font-size: 12px">Development · {{ruleCount}} rules</span>
+      <div style="margin-left: auto; display: flex; gap: 8px">
+        <button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; background: #1f2326; border: 1px solid #33393f">Import</button>
+        <button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; background: #1f2326; border: 1px solid #33393f">Export</button>
+        <button type="button" sc-camel-on-click="{{openWizard}}" style="height: 32px; padding: 0 14px; border-radius: 7px; background: #3daee9; color: #08151d; border: 0; font-weight: 650">New rule</button>
+      </div>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; flex: 1; min-height: 0">
+      <section style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 20px 0; padding: 10px 14px; background: #1a2229; border: 1px solid #263644; border-radius: 8px; font-size: 12px; color: #cfd6dc">
+          <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#3daee9" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01M11 12h1v5h1"></path></svg>
+          <span>Rules are checked <b>top to bottom</b>. The <b>first match</b> decides. If nothing matches, the profile's default policy applies: <b style="color: #f7b84b">Interactive — hold and ask</b>.</span>
+          <a href="Profiles.dc.html" style="margin-left: auto">Change default policy</a>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 20px">
+          <label style="display: flex; align-items: center; gap: 8px; background: #1f2326; border: 1px solid #33393f; border-radius: 7px; padding: 0 10px; height: 30px; width: 240px; box-sizing: border-box; color: #8a949d">
+            <svg width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+            <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search rules</span>
+            <input placeholder="Search rules, apps, domains" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: #eef1f4; font-size: 12px">
+          </label>
+          <sc-for list="{{chips}}" as="c" hint-placeholder-count="5">
+            <button type="button" style="height: 30px; padding: 0 10px; border-radius: 6px; font-size: 12px; border: 1px solid {{c.border}}; background: {{c.bg}}">{{c.l}}</button>
+          </sc-for>
+        </div>
+
+        <div style="overflow-x: auto">
+          <div style="min-width: 760px; padding: 0 20px 20px">
+            <div style="display: grid; grid-template-columns: 18px 34px 40px minmax(160px,1fr) minmax(220px,1.4fr) 150px 70px 30px; gap: 10px; padding: 6px 10px; color: #8a949d; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em">
+              <span></span><span>#</span><span>On</span><span>Rule</span><span>Matches when</span><span>Action</span><span>Hits 24h</span><span></span>
+            </div>
+            <div style="display: flex; flex-direction: column; border: 1px solid #2b3035; border-radius: 8px; overflow: hidden">
+              <sc-for list="{{rules}}" as="r" hint-placeholder-count="9">
+                <div style="display: grid; grid-template-columns: 18px 34px 40px minmax(160px,1fr) minmax(220px,1.4fr) 150px 70px 30px; gap: 10px; align-items: center; padding: 9px 10px; border-bottom: 1px solid #262a2e; background: {{r.rowBg}}; opacity: {{r.op}}">
+                  <span aria-label="Drag to reorder" role="img" style="color: #5b646d; cursor: grab; font-size: 14px; line-height: 1">⋮⋮</span>
+                  <span style="font-family: 'JetBrains Mono', monospace; color: #a3acb5">{{r.n}}</span>
+                  <button type="button" sc-camel-on-click="{{r.toggle}}" aria-pressed="{{r.onStr}}" aria-label="Enable rule" style="width: 30px; height: 18px; border-radius: 9px; border: 0; padding: 0; position: relative; background: {{r.track}}"><span style="position: absolute; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #ffffff; left: {{r.knob}}"></span></button>
+                  <span style="display: flex; flex-direction: column; min-width: 0">
+                    <span style="font-weight: 600; display: flex; gap: 6px; align-items: center">{{r.name}}<sc-if value="{{r.isNew}}" hint-placeholder-val="{{ false }}"><span style="font-size: 10px; font-weight: 700; color: #08151d; background: #3daee9; border-radius: 4px; padding: 0 5px">NEW</span></sc-if></span>
+                    <span style="color: #8a949d; font-size: 11px">{{r.group}}</span>
+                  </span>
+                  <span style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center">
+                    <sc-for list="{{r.conds}}" as="c" hint-placeholder-count="2">
+                      <span style="font-size: 11px; background: #24282c; border: 1px solid #33393f; border-radius: 4px; padding: 1px 6px"><span style="color: #8a949d">{{c.k}}</span> <span style="font-family: 'JetBrains Mono', monospace">{{c.v}}</span></span>
+                    </sc-for>
+                    <span style="color: #8a949d; font-size: 11px">{{r.join}}</span>
+                  </span>
+                  <span style="align-self: center; justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 5px; font-size: 12px; font-weight: 600; color: {{r.fg}}; background: {{r.bg}}"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{r.fg}}"></span>{{r.act}}</span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #a3acb5">{{r.hits}}</span>
+                  <button type="button" aria-label="Rule actions" style="width: 26px; height: 26px; border-radius: 5px; border: 0; background: transparent; color: #a3acb5">⋯</button>
+                </div>
+              </sc-for>
+              <div style="display: grid; grid-template-columns: 18px 34px 40px minmax(160px,1fr) minmax(220px,1.4fr) 150px 70px 30px; gap: 10px; align-items: center; padding: 10px; background: #1c1a15">
+                <svg width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="#8a949d" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+                <span style="color: #8a949d; font-size: 12px">end</span><span></span>
+                <span style="display: flex; flex-direction: column"><span style="font-weight: 600">Default policy</span><span style="color: #8a949d; font-size: 11px">Applies when no rule matches</span></span>
+                <span style="color: #a3acb5; font-size: 12px">Anything not matched above</span>
+                <span style="justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 5px; font-size: 12px; font-weight: 600; color: #f7b84b; background: rgba(245,165,36,0.16)">Hold &amp; ask</span>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #a3acb5">2</span><span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <sc-if value="{{wizard}}" hint-placeholder-val="{{ true }}">
+        <aside aria-label="New rule" style="flex: 1 1 360px; max-width: 420px; min-width: 0; background: #1a1d20; border-left: 1px solid #2b3035; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+          <div style="display: flex; align-items: center">
+            <div style="font-weight: 650; font-size: 15px">New rule</div>
+            <button type="button" sc-camel-on-click="{{closeWizard}}" aria-label="Close" style="margin-left: auto; width: 28px; height: 28px; border-radius: 6px; border: 0; background: transparent; color: #a3acb5; font-size: 16px">×</button>
+          </div>
+          <ol style="margin: 0; padding: 0; list-style: none; display: flex; gap: 4px">
+            <sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
+              <li style="flex: 1; display: flex; flex-direction: column; gap: 5px">
+                <span style="height: 3px; border-radius: 2px; background: {{s.bar}}"></span>
+                <span style="font-size: 11px; color: {{s.fg}}">{{s.l}}</span>
+              </li>
+            </sc-for>
+          </ol>
+
+          <sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+            <div role="status" style="display: flex; flex-direction: column; gap: 10px; background: #183324; border: 1px solid #2d6b48; border-radius: 8px; padding: 14px">
+              <div style="font-weight: 650; color: #5fd39a">Rule #10 is active</div>
+              <div style="color: #cfd6dc; font-size: 12px">{{summary}}. It already applies to new connections — check the Traffic Monitor to see it match.</div>
+              <div style="display: flex; gap: 8px"><a href="Monitor.dc.html" style="font-size: 12px">Open Traffic Monitor</a><button type="button" sc-camel-on-click="{{restart}}" style="margin-left: auto; height: 28px; padding: 0 10px; border-radius: 6px; background: transparent; border: 1px solid #33393f; font-size: 12px">Create another</button></div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{s1}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <div style="font-weight: 600">What should this rule match?</div>
+              <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+                <sc-for list="{{types}}" as="t" hint-placeholder-count="8">
+                  <button type="button" sc-camel-on-click="{{t.pick}}" aria-pressed="{{t.on}}" style="text-align: left; padding: 9px 10px; border-radius: 7px; border: 1px solid {{t.border}}; background: {{t.bg}}; display: flex; flex-direction: column; gap: 2px">
+                    <span style="font-weight: 600; font-size: 12px">{{t.l}}</span><span style="color: #8a949d; font-size: 11px">{{t.d}}</span>
+                  </button>
+                </sc-for>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{s2}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 600">{{valueLabel}}</span>
+                <input value="{{valueExample}}" style="height: 34px; padding: 0 10px; border-radius: 7px; border: 1px solid #3daee9; background: #141618; color: #eef1f4; font-family: 'JetBrains Mono', monospace; font-size: 12px"></label>
+              <div style="color: #8a949d; font-size: 12px">{{valueHint}}</div>
+              <div style="color: #a3acb5; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 4px">Seen recently</div>
+              <sc-for list="{{seen}}" as="x" hint-placeholder-count="3">
+                <div style="display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: #1f2326; border: 1px solid #2b3035; border-radius: 7px; font-size: 12px">
+                  <span style="font-family: 'JetBrains Mono', monospace">{{x.v}}</span><span style="margin-left: auto; color: #8a949d">{{x.by}}</span>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{s3}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <div style="font-weight: 600">What should happen?</div>
+              <sc-for list="{{acts}}" as="a" hint-placeholder-count="3">
+                <button type="button" sc-camel-on-click="{{a.pick}}" aria-pressed="{{a.on}}" style="text-align: left; padding: 11px 12px; border-radius: 8px; border: 1px solid {{a.border}}; background: {{a.bg}}; display: flex; flex-direction: column; gap: 2px">
+                  <span style="font-weight: 650; color: {{a.c}}">{{a.l}}</span><span style="color: #a3acb5; font-size: 12px">{{a.d}}</span>
+                </button>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{s4}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <div style="font-weight: 600">{{proxyTitle}}</div>
+              <sc-if value="{{isProxy}}" hint-placeholder-val="{{ true }}">
+                <div style="display: flex; flex-direction: column; gap: 6px">
+                  <sc-for list="{{proxies}}" as="p" hint-placeholder-count="4">
+                    <button type="button" sc-camel-on-click="{{p.pick}}" aria-pressed="{{p.on}}" style="display: flex; align-items: center; gap: 10px; text-align: left; padding: 9px 12px; border-radius: 7px; border: 1px solid {{p.border}}; background: {{p.bg}}">
+                      <span style="width: 8px; height: 8px; border-radius: 50%; background: {{p.dot}}"></span><span style="font-weight: 600">{{p.n}}</span><span style="color: #8a949d; font-size: 12px">{{p.t}}</span><span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #a3acb5">{{p.lat}}</span>
+                    </button>
+                  </sc-for>
+                  <label style="display: flex; align-items: center; gap: 8px; color: #a3acb5; font-size: 12px; padding-top: 4px"><input type="checkbox" checked=""> If this proxy is down, try the group's next proxy</label>
+                </div>
+              </sc-if>
+              <sc-if value="{{notProxy}}" hint-placeholder-val="{{ false }}"><div style="color: #a3acb5; font-size: 12px">No proxy needed for this action. Continue to options.</div></sc-if>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{s5}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 600">Name</span><input value="{{autoName}}" style="height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #33393f; background: #141618; color: #eef1f4"></label>
+              <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+                <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3acb5">Group<sc-raw-select style="height: 32px; border-radius: 7px; border: 1px solid #33393f; background: #141618; color: #eef1f4; padding: 0 8px"><option>Development</option><option>Apps</option><option>System</option></sc-raw-select></label>
+                <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3acb5">Priority<sc-raw-select style="height: 32px; border-radius: 7px; border: 1px solid #33393f; background: #141618; color: #eef1f4; padding: 0 8px"><option>After #9 (bottom)</option><option>Top of list</option></sc-raw-select></label>
+              </div>
+              <details style="color: #a3acb5; font-size: 12px"><summary style="cursor: pointer">Advanced: protocol, interface, expiry</summary><div style="padding-top: 8px; color: #8a949d">Any protocol · Any interface · Never expires</div></details>
+              <div style="background: #141618; border: 1px solid #33393f; border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #cfd6dc">{{summary}}.</div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{showNav}}" hint-placeholder-val="{{ true }}">
+            <div style="margin-top: auto; display: flex; gap: 8px; justify-content: flex-end">
+              <button type="button" sc-camel-on-click="{{back}}" style="height: 34px; padding: 0 14px; border-radius: 7px; background: transparent; border: 1px solid #33393f">{{backLabel}}</button>
+              <button type="button" sc-camel-on-click="{{next}}" style="height: 34px; padding: 0 16px; border-radius: 7px; background: #3daee9; color: #08151d; border: 0; font-weight: 650">{{nextLabel}}</button>
+            </div>
+          </sc-if>
+        </aside>
+      </sc-if>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:900}}">
+const NAV_D = [
+  ['Dashboard','Dashboard.dc.html','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+  ['Traffic Monitor','Monitor.dc.html','M3 12h4l3-8 4 16 3-8h4'],
+  ['Routing Rules','Rules.dc.html','M4 6h16M4 12h10M4 18h6'],
+  ['Proxies','Proxies.dc.html','M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'],
+  ['DNS','DNS.dc.html','M3 4h18v6H3zM3 14h18v6H3z'],
+  ['Security','Security.dc.html','M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z'],
+  ['Network','Network.dc.html','M12 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4M5 17a2 2 0 1 0 0 4a2 2 0 1 0 0-4M19 17a2 2 0 1 0 0 4a2 2 0 1 0 0-4M12 7v5M12 12l-6 5M12 12l6 5'],
+  ['Profiles','Profiles.dc.html','M9 4.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6']
+];
+function nav(active){ return NAV_D.map(x => { const on = x[0]===active; return {label:x[0], href: on ? '#' : x[1], d:x[2], cur: on?'page':'false', fg: on?'#eef1f4':'#a3acb5', bg: on?'#24303a':'transparent', fw: on?'600':'400', ic: on?'#3daee9':'currentColor', hasBadge: x[0]==='Traffic Monitor'}; }); }
+const META = {proxy:{fg:'#8cbcff',bg:'rgba(106,168,255,0.14)'}, direct:{fg:'#5fd39a',bg:'rgba(76,195,138,0.14)'}, block:{fg:'#ff8a8a',bg:'rgba(255,107,107,0.14)'}};
+const RULES = [
+  {n:1,name:'System updates',group:'System',conds:[{k:'app',v:'apt'},{k:'app',v:'packagekitd'}],join:'any',a:'direct',px:'',hits:'214'},
+  {n:2,name:'Block telemetry',group:'System',conds:[{k:'domain',v:'*.telemetry.mozilla.org'},{k:'domain',v:'*.events.data.microsoft.com'}],join:'any',a:'block',px:'',hits:'37'},
+  {n:3,name:'Streaming via Germany',group:'Media',conds:[{k:'app',v:'spotify'},{k:'domain',v:'*.youtube.com'}],join:'any',a:'proxy',px:'Germany',hits:'1,204'},
+  {n:4,name:'Internal hosts',group:'Network',conds:[{k:'cidr',v:'10.20.0.0/16'},{k:'iface',v:'wg0'}],join:'all',a:'direct',px:'',hits:'88'},
+  {n:5,name:'Messaging apps',group:'Apps',conds:[{k:'app',v:'telegram-desktop'},{k:'app',v:'signal-desktop'}],join:'any',a:'proxy',px:'Netherlands',hits:'96'},
+  {n:6,name:'Browsers via Germany',group:'Apps',conds:[{k:'app',v:'firefox'},{k:'app',v:'chromium'}],join:'any',a:'proxy',px:'Germany',hits:'3,420'},
+  {n:7,name:'CLI tools via Germany',group:'Apps',conds:[{k:'app',v:'curl'},{k:'app',v:'wget'}],join:'any',a:'proxy',px:'Germany',hits:'12'},
+  {n:8,name:'code → github.com',group:'Development',conds:[{k:'app',v:'code'},{k:'domain',v:'github.com'}],join:'all',a:'proxy',px:'Germany',hits:'3',isNew:true},
+  {n:9,name:'Block port 4444',group:'Development',conds:[{k:'port',v:'4444/tcp'}],join:'',a:'block',px:'',hits:'0',off:true}
+];
+const TYPES = [
+  {k:'app',l:'Application',d:'A program, e.g. firefox',label:'Application',ex:'node',hint:'Matches the process name or full executable path.',seen:[{v:'node',by:'pid 31022 · 3 min ago'},{v:'code',by:'pid 9921 · now'},{v:'python3',by:'pid 30112 · now'}]},
+  {k:'domain',l:'Domain',d:'A website or service',label:'Domain',ex:'*.npmjs.org',hint:'Use *. to include all subdomains. Matched by hostname (SNI / DNS), not by IP.',seen:[{v:'registry.npmjs.org',by:'node · 3 min ago'},{v:'www.npmjs.com',by:'firefox · 12 min ago'},{v:'github.com',by:'code · now'}]},
+  {k:'ip',l:'IP address',d:'One destination address',label:'IP address',ex:'198.51.100.77',hint:'IPv4 or IPv6.',seen:[{v:'198.51.100.77',by:'python3 · now'},{v:'149.154.167.51',by:'telegram-desktop'}]},
+  {k:'cidr',l:'IP range',d:'A network, e.g. 10.0.0.0/8',label:'IP range (CIDR)',ex:'149.154.160.0/20',hint:'Covers every address in the range.',seen:[{v:'149.154.160.0/20',by:'Telegram network'}]},
+  {k:'port',l:'Port',d:'e.g. 22 for SSH',label:'Destination port',ex:'4444',hint:'A single port or a range like 6660-6669.',seen:[{v:'4444',by:'python3 · now'},{v:'22',by:'ssh'}]},
+  {k:'proto',l:'Protocol',d:'TCP or UDP',label:'Protocol',ex:'UDP',hint:'QUIC and most games use UDP.',seen:[{v:'UDP 443',by:'chromium (QUIC)'}]},
+  {k:'iface',l:'Network interface',d:'Wi-Fi, Ethernet, VPN',label:'Interface',ex:'wlp3s0',hint:'Useful to treat VPN or LAN traffic differently.',seen:[{v:'wlp3s0',by:'Wi-Fi'},{v:'wg0',by:'WireGuard'}]},
+  {k:'combo',l:'Combine conditions',d:'e.g. app + domain',label:'Conditions (all must match)',ex:'app=node AND domain=*.npmjs.org',hint:'Add as many conditions as you need.',seen:[{v:'app=node AND domain=*.npmjs.org',by:'suggested'}]}
+];
+const PROXIES = [{n:'Germany',t:'VLESS · Frankfurt',lat:'48 ms',dot:'#5fd39a'},{n:'Netherlands',t:'SOCKS5 · Amsterdam',lat:'62 ms',dot:'#5fd39a'},{n:'Work',t:'HTTP · proxy.corp',lat:'9 ms',dot:'#5fd39a'},{n:'Japan',t:'Trojan · Tokyo',lat:'214 ms',dot:'#f5a524'}];
+const STEPS = ['Match','Value','Action','Proxy','Options'];
+class Component extends DCLogic {
+  constructor(props){ super(props); this.state = {wizard:true, step:2, type:'domain', act:'proxy', px:'Germany', off:{9:true}, done:false}; }
+  renderVals(){
+    const st = this.state;
+    const T = TYPES.find(t => t.k===st.type);
+    const outTxt = st.act==='proxy' ? 'route through '+st.px : st.act==='direct' ? 'connect directly' : 'be blocked';
+    const summary = 'Connections where '+T.label.toLowerCase()+' is '+T.ex+' will '+outTxt;
+    const rules = RULES.concat(st.done ? [{n:10,name:T.ex+' → '+(st.act==='proxy'?st.px:st.act==='direct'?'Direct':'Block'),group:'Development',conds:[{k:T.k,v:T.ex}],join:'',a:st.act,px:st.px,hits:'0',isNew:true}] : []).map(r => {
+      const off = !!st.off[r.n];
+      return {...r, ...META[r.a], act: r.a==='proxy' ? 'Proxy · '+r.px : r.a==='direct' ? 'Direct' : 'Block', isNew: !!r.isNew, onStr: off?'false':'true', op: off ? '0.5' : '1', track: off ? '#3a4046' : '#3daee9', knob: off ? '2px' : '14px', rowBg: r.isNew ? '#1b2833' : '#1a1d20',
+        toggle: () => { const o = Object.assign({}, this.state.off); o[r.n] = !o[r.n]; this.setState({off:o}); }};
+    });
+    const step = st.step;
+    return {
+      nav: nav('Routing Rules'), rules, ruleCount: rules.length,
+      chips: [{l:'All',on:1},{l:'Proxy'},{l:'Direct'},{l:'Block'},{l:'Disabled'},{l:'Group: any ▾'}].map(c => ({...c, border: c.on ? '#3daee9' : '#33393f', bg: c.on ? '#1d3242' : '#1f2326'})),
+      wizard: st.wizard, done: st.done,
+      steps: STEPS.map((l,i) => ({l, bar: (st.done || i+1<=step) ? '#3daee9' : '#33393f', fg: i+1===step && !st.done ? '#eef1f4' : '#8a949d'})),
+      s1: !st.done && step===1, s2: !st.done && step===2, s3: !st.done && step===3, s4: !st.done && step===4, s5: !st.done && step===5,
+      types: TYPES.map(t => ({...t, on: t.k===st.type?'true':'false', border: t.k===st.type ? '#3daee9' : '#33393f', bg: t.k===st.type ? '#1d2a35' : '#1f2326', pick: () => this.setState({type:t.k})})),
+      valueLabel: T.label, valueExample: T.ex, valueHint: T.hint, seen: T.seen,
+      acts: [
+        {k:'proxy',l:'Route through a proxy',d:'Hide your IP from the destination. Best for blocked or tracked services.',c:'#8cbcff'},
+        {k:'direct',l:'Connect directly',d:'Fastest. Uses your normal internet connection and real IP.',c:'#5fd39a'},
+        {k:'block',l:'Block',d:'The connection is refused and logged as “Blocked by rule”.',c:'#ff8a8a'}
+      ].map(a => ({...a, on: a.k===st.act?'true':'false', border: a.k===st.act ? a.c : '#33393f', bg: a.k===st.act ? '#22272c' : '#1f2326', pick: () => this.setState({act:a.k})})),
+      isProxy: st.act==='proxy', notProxy: st.act!=='proxy', proxyTitle: st.act==='proxy' ? 'Which proxy?' : 'Proxy',
+      proxies: PROXIES.map(p => ({...p, on: p.n===st.px?'true':'false', border: p.n===st.px ? '#6aa8ff' : '#33393f', bg: p.n===st.px ? '#1f2a38' : '#1f2326', pick: () => this.setState({px:p.n})})),
+      autoName: T.ex+' → '+(st.act==='proxy' ? st.px : st.act==='direct' ? 'Direct' : 'Block'),
+      summary, showNav: !st.done,
+      backLabel: step===1 ? 'Cancel' : 'Back', nextLabel: step===5 ? 'Save rule' : 'Next',
+      back: () => step===1 ? this.setState({wizard:false}) : this.setState({step: step-1}),
+      next: () => step===5 ? this.setState({done:true}) : this.setState({step: step+1}),
+      openWizard: () => this.setState({wizard:true, step:1, done:false}),
+      closeWizard: () => this.setState({wizard:false}),
+      restart: () => this.setState({step:1, done:false})
+    };
+  }
+}
+</script>
+
+
+</body></html>

@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Breeze Pro — Profiles</title>
+<script src="5a102e4d-7bbf-47b3-ac61-3009cea60c4e"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("0c9db653-f76a-4aa2-b050-a19f55ccb733") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("0c9db653-f76a-4aa2-b050-a19f55ccb733") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("0c9db653-f76a-4aa2-b050-a19f55ccb733") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("0c9db653-f76a-4aa2-b050-a19f55ccb733") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("da82148c-deb4-4ae9-a66a-0bafa6b9d1b8") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("a7dca9cf-ded0-48c1-a816-38aa14febb0e") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("9c1e215a-2c2f-4f5b-a531-a2f153855ad2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("0595b323-67ab-41d3-add0-e15438297566") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("8137b66c-fb96-4a26-8c7a-b9fd148f44e2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("51f1b359-7485-40b7-8af8-9f2cbfabfbba") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("da82148c-deb4-4ae9-a66a-0bafa6b9d1b8") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("a7dca9cf-ded0-48c1-a816-38aa14febb0e") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("9c1e215a-2c2f-4f5b-a531-a2f153855ad2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("0595b323-67ab-41d3-add0-e15438297566") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("8137b66c-fb96-4a26-8c7a-b9fd148f44e2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("51f1b359-7485-40b7-8af8-9f2cbfabfbba") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style>
+<style>
+body{margin:0;background:#141618}
+a{color:#3daee9}a:hover{color:#7cc8f0}
+button{font:inherit;color:inherit;cursor:pointer}
+input{font:inherit}
+</style>
+</helmet>
+<div style="position: relative; font-family: Inter, system-ui, sans-serif; color: #eef1f4; background: #141618; min-height: 940px; display: flex; flex-wrap: wrap; font-size: 13px; line-height: 1.4">
+
+  <nav aria-label="Main" style="flex: 1 1 212px; max-width: 232px; background: #1a1d20; border-right: 1px solid #2b3035; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px">
+      <div style="width: 28px; height: 28px; border-radius: 7px; background: #3daee9; display: flex; align-items: center; justify-content: center; color: #0d1b24"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7c4 0 4 10 8 10s4-10 8-10"></path></svg></div>
+      <div style="font-weight: 700; font-size: 15px">Netloom</div>
+    </div>
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="8">
+      <a href="{{n.href}}" aria-current="{{n.cur}}" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; text-decoration: none; color: {{n.fg}}; background: {{n.bg}}; font-weight: {{n.fw}}">
+        <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{n.ic}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>{{n.label}}
+        <sc-if value="{{n.hasBadge}}" hint-placeholder-val="{{ false }}"><span style="margin-left: auto; background: #f5a524; color: #1d1404; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px">2</span></sc-if>
+      </a>
+    </sc-for>
+    <div style="margin-top: auto; background: #1f2326; border: 1px solid #2b3035; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: center; gap: 8px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: #5fd39a"></span>Protected</div>
+      <div style="color: #a3acb5; font-size: 12px">Kill switch on · DNS over HTTPS · IPv6 blocked</div>
+    </div>
+    <a href="Settings.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 6px; border-radius: 6px; color: #a3acb5; text-decoration: none">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #2b3035">
+      <h1 style="margin: 0; font-size: 18px; font-weight: 650">Profiles</h1>
+      <span style="color: #a3acb5; font-size: 12px">Each profile is a complete network behaviour</span>
+      <div style="margin-left: auto; display: flex; gap: 8px; align-items: center">
+        <button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; background: #1f2326; border: 1px solid #33393f">Import</button>
+        <button type="button" sc-camel-on-click="{{togglePop}}" aria-expanded="{{popStr}}" aria-label="Switch profile" style="display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 12px; background: #1f2326; border: 1px solid {{popBorder}}; border-radius: 7px">
+          <span style="width: 8px; height: 8px; border-radius: 50%; background: {{active.c}}"></span><span style="font-weight: 600">{{active.name}}</span><span style="color: #a3acb5; font-size: 12px">{{active.modeL}} · {{active.dns}}</span>
+          <svg width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="#a3acb5" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; flex: 1">
+      <section aria-label="All profiles" style="flex: 1 1 260px; max-width: 300px; min-width: 0; border-right: 1px solid #2b3035; padding: 14px 12px; display: flex; flex-direction: column; gap: 4px">
+        <sc-for list="{{profiles}}" as="p" hint-placeholder-count="7">
+          <button type="button" sc-camel-on-click="{{p.pick}}" aria-pressed="{{p.on}}" style="text-align: left; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; border: 1px solid {{p.border}}; background: {{p.bg}}">
+            <span style="width: 10px; height: 10px; border-radius: 3px; flex: none; background: {{p.c}}"></span>
+            <span style="display: flex; flex-direction: column; min-width: 0; flex: 1"><span style="font-weight: 600">{{p.name}}</span><span style="color: #8a949d; font-size: 11px">{{p.modeL}} · {{p.dns}}</span></span>
+            <span style="font-size: 10px; font-weight: 700; color: {{p.tagFg}}">{{p.tag}}</span>
+          </button>
+        </sc-for>
+        <button type="button" style="margin-top: 6px; height: 32px; border-radius: 7px; background: transparent; border: 1px dashed #3a4046; color: #a3acb5">+ New profile</button>
+      </section>
+
+      <section aria-label="Profile details" style="flex: 999 1 520px; min-width: 0; padding: 18px 22px; display: flex; flex-direction: column; gap: 16px">
+        <sc-if value="{{dirty}}" hint-placeholder-val="{{ false }}">
+          <div role="status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; background: #2a2316; border: 1px solid #5a4219; border-radius: 8px">
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: #f5a524"></span>
+            <span style="flex: 1">Unsaved changes to <b>{{sel.name}}</b>: network access mode {{sel.modeL}} → <b>{{draftL}}</b></span>
+            <button type="button" sc-camel-on-click="{{discard}}" style="height: 28px; padding: 0 10px; border-radius: 6px; background: transparent; border: 1px solid #5a4219; font-size: 12px">Discard</button>
+            <button type="button" sc-camel-on-click="{{saveDraft}}" style="height: 28px; padding: 0 12px; border-radius: 6px; background: #f5a524; color: #1d1404; border: 0; font-size: 12px; font-weight: 650">Save &amp; apply</button>
+          </div>
+        </sc-if>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px">
+          <span style="width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #111416; background: {{sel.c}}">{{sel.ini}}</span>
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px">
+            <div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 17px; font-weight: 650">{{sel.name}}</span><sc-if value="{{sel.isActive}}" hint-placeholder-val="{{ true }}"><span style="font-size: 10px; font-weight: 700; color: #08151d; background: #5fd39a; border-radius: 4px; padding: 1px 6px">ACTIVE</span></sc-if></div>
+            <span style="color: #a3acb5">{{sel.desc}}</span>
+            <span style="color: #8a949d; font-size: 12px">Shortcut {{sel.key}} · last used {{sel.used}}</span>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap">
+            <button type="button" style="height: 30px; padding: 0 10px; border-radius: 6px; background: #1f2326; border: 1px solid #33393f; font-size: 12px">Duplicate</button>
+            <button type="button" style="height: 30px; padding: 0 10px; border-radius: 6px; background: #1f2326; border: 1px solid #33393f; font-size: 12px">Export</button>
+            <button type="button" style="height: 30px; padding: 0 10px; border-radius: 6px; background: #1f2326; border: 1px solid #33393f; font-size: 12px">Rename</button>
+            <button type="button" style="height: 30px; padding: 0 10px; border-radius: 6px; background: transparent; border: 1px solid #6a3236; color: #ff8a8a; font-size: 12px">Delete</button>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 14px; font-weight: 650">Network access mode</h2>
+          <span style="color: #a3acb5; font-size: 12px">What happens to a connection that no rule matches.</span>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px">
+            <sc-for list="{{modes}}" as="m" hint-placeholder-count="4">
+              <button type="button" sc-camel-on-click="{{m.pick}}" aria-pressed="{{m.on}}" style="text-align: left; padding: 12px; border-radius: 9px; border: 1px solid {{m.border}}; background: {{m.bg}}; display: flex; flex-direction: column; gap: 6px">
+                <span style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{m.c}}"></span><span style="font-weight: 650">{{m.l}}</span></span>
+                <span style="color: #a3acb5; font-size: 12px">{{m.d}}</span>
+                <span style="font-size: 11px; color: {{m.c}}">Unmatched → {{m.out}}</span>
+              </button>
+            </sc-for>
+          </div>
+          <details style="color: #a3acb5; font-size: 12px"><summary style="cursor: pointer">Advanced: customize the default policy</summary>
+            <div style="padding-top: 8px; display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 6px 12px; color: #cfd6dc">
+              <span style="color: #8a949d">Unmatched TCP / UDP</span><span>{{draftOut}}</span>
+              <span style="color: #8a949d">Unmatched from system services</span><span>Allow direct (systemd-timesyncd, NetworkManager)</span>
+              <span style="color: #8a949d">Notify for held connections</span><span>Yes · group per app · max 1 per 10 s</span>
+            </div>
+          </details>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px">
+          <sc-for list="{{parts}}" as="x" hint-placeholder-count="4">
+            <a href="{{x.href}}" style="text-decoration: none; color: #eef1f4; background: #1f2326; border: 1px solid #2b3035; border-radius: 9px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+              <span style="color: #8a949d; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em">{{x.k}}</span>
+              <span style="font-weight: 600">{{x.v}}</span>
+              <span style="color: #a3acb5; font-size: 12px">{{x.d}}</span>
+            </a>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <sc-if value="{{pop}}" hint-placeholder-val="{{ false }}">
+    <section role="dialog" aria-label="Switch profile" style="position: absolute; top: 54px; right: 20px; width: 360px; max-width: calc(100% - 40px); background: #1f2326; border: 1px solid #3a4046; border-radius: 10px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); padding: 8px; display: flex; flex-direction: column; gap: 2px">
+      <div style="padding: 6px 8px; color: #8a949d; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em">Switch profile</div>
+      <sc-for list="{{popList}}" as="p" hint-placeholder-count="7">
+        <button type="button" sc-camel-on-click="{{p.hover}}" style="text-align: left; display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 7px; border: 0; background: {{p.bg}}">
+          <span style="width: 10px; height: 10px; border-radius: 3px; background: {{p.c}}"></span>
+          <span style="font-weight: 600">{{p.name}}</span><span style="color: #8a949d; font-size: 12px">{{p.modeL}}</span>
+          <span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8a949d">{{p.key}}</span>
+        </button>
+      </sc-for>
+      <sc-if value="{{hasTarget}}" hint-placeholder-val="{{ true }}">
+        <div style="margin-top: 6px; padding: 12px; background: #17191c; border: 1px solid #2b3035; border-radius: 8px; display: flex; flex-direction: column; gap: 8px">
+          <div style="font-weight: 650">Switch to {{target.name}}?</div>
+          <div style="display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 4px 10px; font-size: 12px">
+            <span style="color: #8a949d">Network policy</span><span>{{target.modeL}}</span>
+            <span style="color: #8a949d">Default action</span><span>{{target.out}}</span>
+            <span style="color: #8a949d">DNS</span><span>{{target.dns}}</span>
+            <span style="color: #8a949d">Proxy</span><span>{{target.proxy}}</span>
+          </div>
+          <div style="color: {{target.impactFg}}; font-size: 12px">{{target.impact}}</div>
+          <div style="display: flex; gap: 6px; justify-content: flex-end">
+            <button type="button" sc-camel-on-click="{{togglePop}}" style="height: 30px; padding: 0 10px; border-radius: 6px; background: transparent; border: 1px solid #33393f; font-size: 12px">Cancel</button>
+            <button type="button" sc-camel-on-click="{{doSwitch}}" style="height: 30px; padding: 0 12px; border-radius: 6px; background: #3daee9; color: #08151d; border: 0; font-size: 12px; font-weight: 650">Switch</button>
+          </div>
+        </div>
+      </sc-if>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:940}}">
+const NAV_D = [
+  ['Dashboard','Dashboard.dc.html','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+  ['Traffic Monitor','Monitor.dc.html','M3 12h4l3-8 4 16 3-8h4'],
+  ['Routing Rules','Rules.dc.html','M4 6h16M4 12h10M4 18h6'],
+  ['Proxies','Proxies.dc.html','M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'],
+  ['DNS','DNS.dc.html','M3 4h18v6H3zM3 14h18v6H3z'],
+  ['Security','Security.dc.html','M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z'],
+  ['Network','Network.dc.html','M12 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4M5 17a2 2 0 1 0 0 4a2 2 0 1 0 0-4M19 17a2 2 0 1 0 0 4a2 2 0 1 0 0-4M12 7v5M12 12l-6 5M12 12l6 5'],
+  ['Profiles','Profiles.dc.html','M9 4.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6']
+];
+function nav(active){ return NAV_D.map(x => { const on = x[0]===active; return {label:x[0], href: on ? '#' : x[1], d:x[2], cur: on?'page':'false', fg: on?'#eef1f4':'#a3acb5', bg: on?'#24303a':'transparent', fw: on?'600':'400', ic: on?'#3daee9':'currentColor', hasBadge: x[0]==='Traffic Monitor'}; }); }
+const MODES = [
+  {k:'allow',l:'Allow all',d:'Everything connects. Rules only redirect or block specific traffic.',out:'Direct',c:'#5fd39a'},
+  {k:'interactive',l:'Interactive',d:'New, unmatched connections are held blocked and you decide.',out:'Held — you decide',c:'#f5a524'},
+  {k:'proxy',l:'Proxy only',d:'Only proxied traffic may connect. Direct needs an explicit rule.',out:'Blocked unless proxied',c:'#6aa8ff'},
+  {k:'block',l:'Block all',d:'Default deny. Nothing connects without an allow rule.',out:'Blocked',c:'#ff6b6b'}
+];
+const P = [
+  {name:'Default',ini:'De',c:'#8a949d',mode:'allow',dns:'System DNS',proxy:'None',rules:'3 rules',desc:'Plain connection with a few block rules.',used:'yesterday',impact:'Nothing will be blocked. 2 held connections will connect directly.'},
+  {name:'Work',ini:'Wo',c:'#6aa8ff',mode:'proxy',dns:'DoT · company',proxy:'Work (HTTP)',rules:'6 rules',desc:'Office network. Everything through the corporate proxy.',used:'Monday',impact:'Spotify and Telegram will be blocked (no rule in Work).'},
+  {name:'Development',ini:'Dv',c:'#f5a524',mode:'interactive',dns:'DoH · Cloudflare',proxy:'Germany (VLESS)',rules:'9 rules',desc:'Daily coding. Browsers via Germany, new apps ask first.',used:'now',impact:''},
+  {name:'Strict Security',ini:'SS',c:'#ff6b6b',mode:'block',dns:'DNSCrypt · Quad9',proxy:'Germany (VLESS)',rules:'4 rules',desc:'Default deny. Only an allow-list can connect.',used:'today 12:40',impact:'3 active connections will be closed: Spotify, Telegram, APT.'},
+  {name:'Full Proxy',ini:'FP',c:'#8cbcff',mode:'proxy',dns:'DoH · through proxy',proxy:'Germany (VLESS)',rules:'1 rule',desc:'All traffic via Germany, fail-closed.',used:'last week',impact:'APT and ssh will go through Germany instead of direct.'},
+  {name:'Direct',ini:'Di',c:'#5fd39a',mode:'allow',dns:'System DNS',proxy:'None',rules:'rules off',desc:'No proxy, no rules. For troubleshooting.',used:'2 weeks ago',impact:'Proxy and leak protection will be off — your real IP will be visible.'},
+  {name:'Restricted Network',ini:'RN',c:'#c4a2ff',mode:'proxy',dns:'DoH · through proxy',proxy:'Japan (Trojan)',rules:'5 rules',desc:'Censored or hotel Wi-Fi. Trojan looks like HTTPS.',used:'October',impact:'Everything goes via Japan (214 ms).'}
+];
+class Component extends DCLogic {
+  constructor(props){ super(props); this.state = {active:'Development', sel:'Development', draft:{}, pop:true, target:'Strict Security'}; }
+  renderVals(){
+    const s = this.state;
+    const mode = p => s.draft[p.name] && p.name!==s.sel ? p.mode : p.mode;
+    const ML = k => MODES.find(m => m.k===k);
+    const deco = p => ({...p, modeL: ML(p.mode).l, out: ML(p.mode).out, isActive: p.name===s.active, key: 'Ctrl+Alt+'+(P.indexOf(p)+1)});
+    const sel = deco(P.find(p => p.name===s.sel));
+    const draftMode = s.draft[s.sel] || sel.mode;
+    const dirty = draftMode!==sel.mode;
+    const active = deco(P.find(p => p.name===s.active));
+    const target = deco(P.find(p => p.name===s.target) || P[3]);
+    return {
+      nav: nav('Profiles'), sel, active, dirty, draftL: ML(draftMode).l, draftOut: ML(draftMode).out,
+      profiles: P.map(p => { const d = deco(p); const on = p.name===s.sel; return {...d, on: on?'true':'false', border: on ? '#3daee9' : 'transparent', bg: on ? '#1d2a35' : 'transparent', tag: p.name===s.active ? 'ACTIVE' : (s.draft[p.name] && s.draft[p.name]!==p.mode ? 'EDITED' : ''), tagFg: p.name===s.active ? '#5fd39a' : '#f7b84b', pick: () => this.setState({sel:p.name})}; }),
+      modes: MODES.map(m => ({...m, on: m.k===draftMode?'true':'false', border: m.k===draftMode ? m.c : '#33393f', bg: m.k===draftMode ? '#22272c' : '#1a1d20', pick: () => { const d = Object.assign({}, s.draft); d[s.sel] = m.k; this.setState({draft:d}); }})),
+      parts: [
+        {k:'Proxies',v:sel.proxy,d:'Default proxy for “Proxy” rules',href:'Proxies.dc.html'},
+        {k:'Routing rules',v:sel.rules,d:'Checked top to bottom before the default',href:'Rules.dc.html'},
+        {k:'DNS',v:sel.dns,d:'Leak protection on · no plain fallback',href:'DNS.dc.html'},
+        {k:'Security',v:'Kill switch · fail-closed',d:'IPv6 blocked · re-check on network change',href:'Security.dc.html'}
+      ],
+      discard: () => { const d = Object.assign({}, s.draft); delete d[s.sel]; this.setState({draft:d}); },
+      saveDraft: () => { P.find(p => p.name===s.sel).mode = draftMode; const d = Object.assign({}, s.draft); delete d[s.sel]; this.setState({draft:d}); },
+      pop: s.pop, popStr: s.pop?'true':'false', popBorder: s.pop ? '#3daee9' : '#33393f',
+      togglePop: () => this.setState({pop: !s.pop}),
+      popList: P.filter(p => p.name!==s.active).map(p => { const d = deco(p); return {...d, bg: p.name===s.target ? '#24303a' : 'transparent', hover: () => this.setState({target:p.name})}; }),
+      hasTarget: !!s.target && s.target!==s.active,
+      target: {...target, impactFg: target.mode==='allow' && target.proxy==='None' ? '#ff8a8a' : '#f7b84b'},
+      doSwitch: () => this.setState({active:s.target, sel:s.target, pop:false, target: s.active})
+    };
+  }
+}
+</script>
+
+
+</body></html>

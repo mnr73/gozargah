@@ -1,0 +1,30 @@
+# فاز ۴ — UI مشترک (Vue) + دسکتاپ (Tauri) + وب
+
+**هدف:** پیاده‌سازی طرح‌های Breeze Pro (با اصلاحات `docs/03-design-notes.md`) به‌صورت یک UI که هم در Tauri و هم در مرورگر (سرو شده توسط core) اجرا شود.
+**پیش‌نیاز:** فاز ۳. قبل از شروع از صاحب پروژه بپرسید: آیا تم روشن هم در این فاز لازم است.
+
+## اصول کد (سبک صاحب پروژه)
+Vue 3 `<script setup lang="ts">`، Vite، Tailwind 4، Pinia، vue-router. double quotes، تورفتگی ۴ فاصله، importهای مرتب، همهٔ آیکون‌ها از یک ماژول (`ui/src/icons.ts`)، **بدون auto-import**، کامپوننت‌های عمومی با **slot** (مثلاً `Card`, `DataTable`, `Drawer`, `Wizard` با slotها به جای propهای دکمه‌ای).
+
+## کارها
+- [ ] ساختار: `ui/` (Vue app)، `desktop/` (Tauri 2، webview که `ui` را لود می‌کند). یک لایهٔ `transport` در UI: در Tauri از طریق command/Unix socket، در وب از طریق HTTP/WS. بقیهٔ UI از transport بی‌خبر است.
+- [ ] design tokens از پالت `03-design-notes.md` در Tailwind theme؛ فونت Inter و JetBrains Mono محلی (OFL).
+- [ ] layout: sidebar (Dashboard، Traffic، Rules، Proxies، DNS، Security، Profiles، Network، Settings)، top bar با پروفایل فعال، command palette (Ctrl+K).
+- [ ] صفحات MVP (به ترتیب اولویت):
+  1. Dashboard (بدون کارت «Needs your decision» تا فاز ۵)
+  2. Traffic Monitor + drawer «Why this decision» + «Create rule from this connection»
+  3. Routing Rules + ویزارد New rule (Match → Action → Proxy → Duration، Advanced)
+  4. Proxies (SOCKS5/HTTP/HTTPS فقط، تست، latency، exit IP)
+  5. Security & Leak Protection
+  6. DNS
+  7. Profiles (سوییچ سریع مثل ZeroOmega)
+  8. Network
+  9. Settings (capture mode با گزینه‌های غیرفعال «coming later»، web access، about/API)
+- [ ] وب: صفحهٔ Sign in (password + TOTP)، banner حالت‌های اتصال (connected / reconnecting / offline / auth expired) طبق صفحهٔ «Desktop vs Web».
+- [ ] دسکتاپ: tray (StatusNotifier؛ منوی سوییچ پروفایل و وضعیت محافظت با رنگ)، اعلان freedesktop برای ProxyDown/leak test fail، start at login (XDG autostart). اگر core در حال اجرا نیست: صفحهٔ راهنمای نصب/فعال‌سازی سرویس (pkexec برای `systemctl enable --now gozargahd`).
+- [ ] هیچ نشانگر سبزی بدون `verified` از API (اصل امنیتی).
+- [ ] i18n آماده (انگلیسی اول؛ فارسی/RTL بعداً — از ابتدا از logical CSS properties استفاده شود).
+
+## معیار خروج
+- همهٔ عملیات MVP از UI دسکتاپ و مرورگر قابل انجام؛ ظاهر نزدیک به طرح.
+- build دسکتاپ روی KDE و GNOME (با AppIndicator) و یک WM سبک تست شده.

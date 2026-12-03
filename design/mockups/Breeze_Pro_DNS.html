@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Breeze Pro — DNS</title>
+<script src="1251488d-6dbb-476a-8741-d453b7e5a037"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("00524623-a9c8-4cb4-9c54-9d2dbd82f327") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("00524623-a9c8-4cb4-9c54-9d2dbd82f327") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("00524623-a9c8-4cb4-9c54-9d2dbd82f327") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("00524623-a9c8-4cb4-9c54-9d2dbd82f327") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("bda1ad5d-8e32-41cd-a904-317282cd8096") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("70c484e5-4031-4c3a-a1a6-bdd4304170c3") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("4f88dc97-64fc-4fe6-ac61-1278a8e7b515") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("b360bcbf-0240-43ad-953d-c534c7190619") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("f53e8def-8805-4b43-bff3-d21a59704caf") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("9a7945d4-7156-4a37-ae08-b3cab5e2101b") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("bda1ad5d-8e32-41cd-a904-317282cd8096") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("70c484e5-4031-4c3a-a1a6-bdd4304170c3") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("4f88dc97-64fc-4fe6-ac61-1278a8e7b515") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("b360bcbf-0240-43ad-953d-c534c7190619") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("f53e8def-8805-4b43-bff3-d21a59704caf") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("9a7945d4-7156-4a37-ae08-b3cab5e2101b") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style>
+<style>
+body{margin:0;background:#141618}
+a{color:#3daee9}a:hover{color:#7cc8f0}
+button{font:inherit;color:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #eef1f4; background: #141618; min-height: 1000px; display: flex; flex-wrap: wrap; font-size: 13px; line-height: 1.4">
+
+  <nav aria-label="Main" style="flex: 1 1 212px; max-width: 232px; background: #1a1d20; border-right: 1px solid #2b3035; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px">
+      <div style="width: 28px; height: 28px; border-radius: 7px; background: #3daee9; display: flex; align-items: center; justify-content: center; color: #0d1b24"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7c4 0 4 10 8 10s4-10 8-10"></path></svg></div>
+      <div style="font-weight: 700; font-size: 15px">Netloom</div>
+    </div>
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="8">
+      <a href="{{n.href}}" aria-current="{{n.cur}}" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; text-decoration: none; color: {{n.fg}}; background: {{n.bg}}; font-weight: {{n.fw}}">
+        <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{n.ic}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>{{n.label}}
+        <sc-if value="{{n.hasBadge}}" hint-placeholder-val="{{ false }}"><span style="margin-left: auto; background: #f5a524; color: #1d1404; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px">2</span></sc-if>
+      </a>
+    </sc-for>
+    <div style="margin-top: auto; background: #1f2326; border: 1px solid #2b3035; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: center; gap: 8px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{status.dot}}"></span>{{status.side}}</div>
+      <div style="color: #a3acb5; font-size: 12px">{{status.sideText}}</div>
+    </div>
+    <a href="Settings.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 6px; border-radius: 6px; color: #a3acb5; text-decoration: none">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #2b3035">
+      <h1 style="margin: 0; font-size: 18px; font-weight: 650">DNS</h1>
+      <span style="color: #a3acb5; font-size: 12px">Settings for profile Development</span>
+      <div style="margin-left: auto; display: flex; gap: 8px">
+        <button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; background: #1f2326; border: 1px solid #33393f">Flush cache</button>
+        <button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; background: #1f2326; border: 1px solid #33393f">Run leak test</button>
+      </div>
+    </header>
+
+    <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 16px">
+      <section aria-label="DNS status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 16px 18px; border-radius: 10px; border: 1px solid {{status.border}}; background: {{status.bg}}">
+        <svg width="34" height="34" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{status.dot}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+        <div style="display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 240px">
+          <span style="font-size: 17px; font-weight: 650; color: {{status.dot}}">{{status.title}}</span>
+          <span style="color: #cfd6dc">{{status.text}}</span>
+        </div>
+        <div style="display: flex; gap: 22px; flex-wrap: wrap">
+          <div style="display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 650">1,284</span><span style="color: #8a949d; font-size: 12px">queries / hour</span></div>
+          <div style="display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 650">{{status.pct}}</span><span style="color: #8a949d; font-size: 12px">encrypted</span></div>
+          <div style="display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 650">{{status.lat}}</span><span style="color: #8a949d; font-size: 12px">avg. lookup</span></div>
+        </div>
+      </section>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 16px">
+        <div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+          <section style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 650">How DNS is sent</h2>
+            <div role="radiogroup" aria-label="DNS protocol" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; background: #141618; border: 1px solid #33393f; border-radius: 8px; padding: 3px">
+              <sc-for list="{{protos}}" as="p" hint-placeholder-count="5">
+                <button type="button" role="radio" sc-camel-on-click="{{p.pick}}" aria-checked="{{p.on}}" style="height: 34px; border-radius: 6px; border: 0; font-size: 12px; font-weight: 600; background: {{p.bg}}; color: {{p.fg}}">{{p.l}}</button>
+              </sc-for>
+            </div>
+            <div style="color: #a3acb5; font-size: 12px">{{protoHelp}}</div>
+          </section>
+
+          <section style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; align-items: center"><h2 style="margin: 0; font-size: 14px; font-weight: 650">Provider</h2><button type="button" sc-camel-on-click="{{testAll}}" style="margin-left: auto; height: 28px; padding: 0 10px; border-radius: 6px; background: transparent; border: 1px solid #33393f; font-size: 12px">{{testLabel}}</button></div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px">
+              <sc-for list="{{providers}}" as="v" hint-placeholder-count="6">
+                <button type="button" sc-camel-on-click="{{v.pick}}" aria-pressed="{{v.on}}" style="text-align: left; padding: 11px 12px; border-radius: 8px; border: 1px solid {{v.border}}; background: {{v.bg}}; display: flex; flex-direction: column; gap: 4px">
+                  <span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="font-weight: 650">{{v.n}}</span><span style="font-size: 11px; color: #a3acb5">{{v.tag}}</span><span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: {{v.latFg}}">{{v.lat}}</span></span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8a949d; word-break: break-all">{{v.addr}}</span>
+                </button>
+              </sc-for>
+            </div>
+          </section>
+
+          <section style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; align-items: center"><h2 style="margin: 0; font-size: 14px; font-weight: 650">Live queries</h2><span style="margin-left: 10px; color: #8a949d; font-size: 12px">last 30 seconds</span></div>
+            <div style="overflow-x: auto">
+              <div style="min-width: 620px; font-size: 12px">
+                <div style="display: grid; grid-template-columns: 70px 120px minmax(180px,1fr) 46px 150px 70px; gap: 10px; padding: 4px 0; color: #8a949d; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em"><span>Time</span><span>App</span><span>Domain</span><span>Type</span><span>Resolver</span><span>Time</span></div>
+                <sc-for list="{{queries}}" as="q" hint-placeholder-count="6">
+                  <div style="display: grid; grid-template-columns: 70px 120px minmax(180px,1fr) 46px 150px 70px; gap: 10px; padding: 6px 0; border-top: 1px solid #262a2e; align-items: center">
+                    <span style="font-family: 'JetBrains Mono', monospace; color: #8a949d">{{q.at}}</span><span>{{q.app}}</span><span style="font-family: 'JetBrains Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{q.d}}</span><span style="font-family: 'JetBrains Mono', monospace; color: #a3acb5">{{q.t}}</span>
+                    <span style="display: inline-flex; align-items: center; gap: 6px; color: {{q.c}}"><svg width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>{{q.via}}</span>
+                    <span style="font-family: 'JetBrains Mono', monospace; color: #a3acb5">{{q.ms}}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+          <section style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 650">Protection</h2>
+            <div style="display: flex; gap: 12px; align-items: flex-start">
+              <button type="button" sc-camel-on-click="{{toggleLeak}}" aria-pressed="{{leakStr}}" aria-label="DNS leak protection" style="flex: none; width: 34px; height: 20px; border-radius: 10px; border: 0; padding: 0; position: relative; margin-top: 2px; background: {{leakTrack}}"><span style="position: absolute; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #ffffff; left: {{leakKnob}}"></span></button>
+              <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">DNS leak protection</span><span style="color: #a3acb5; font-size: 12px">Every app's DNS is redirected to the resolver above, even apps that hard-code 8.8.8.8.</span><span style="font-size: 11px; color: {{leakProofFg}}">{{leakProof}}</span></div>
+            </div>
+            <div style="display: flex; gap: 12px; align-items: flex-start">
+              <span style="flex: none; width: 34px; height: 20px; border-radius: 10px; position: relative; margin-top: 2px; background: #3a4046" role="img" aria-label="Off"><span style="position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #ffffff"></span></span>
+              <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Allow unencrypted fallback</span><span style="color: #a3acb5; font-size: 12px">Off: if encrypted DNS fails, lookups fail instead of leaking in plain text.</span></div>
+            </div>
+          </section>
+
+          <section style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 650">Fallback &amp; bootstrap</h2>
+            <dl style="margin: 0; display: grid; grid-template-columns: 90px minmax(0,1fr); row-gap: 8px; column-gap: 10px; font-size: 12px">
+              <dt style="color: #8a949d">Primary</dt><dd style="margin: 0">{{primary}}</dd>
+              <dt style="color: #8a949d">Fallback</dt><dd style="margin: 0">Quad9 · same protocol</dd>
+              <dt style="color: #8a949d">Bootstrap</dt><dd style="margin: 0"><span style="font-family: 'JetBrains Mono', monospace">1.1.1.1, 9.9.9.9</span><div style="color: #8a949d">Only used to find the provider's own address</div></dd>
+            </dl>
+            <details style="color: #a3acb5; font-size: 12px"><summary style="cursor: pointer">Advanced: ECS, timeouts, DNSSEC</summary><div style="padding-top: 6px; color: #8a949d">EDNS client subnet off · timeout 2 s · DNSSEC validate</div></details>
+          </section>
+
+          <section style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; align-items: center"><h2 style="margin: 0; font-size: 14px; font-weight: 650">Domain policies</h2><a href="#" style="margin-left: auto; font-size: 12px">Add</a></div>
+            <sc-for list="{{policies}}" as="p" hint-placeholder-count="3">
+              <div style="display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid #262a2e; font-size: 12px">
+                <span style="font-family: 'JetBrains Mono', monospace">{{p.d}}</span><span style="color: #a3acb5">→ {{p.to}}</span>
+              </div>
+            </sc-for>
+          </section>
+
+          <section style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 16px; display: flex; align-items: center; gap: 12px">
+            <div style="display: flex; flex-direction: column; flex: 1"><span style="font-weight: 600">Cache</span><span style="color: #a3acb5; font-size: 12px">2,311 entries · 87% hit rate · max TTL 1 h</span></div>
+            <button type="button" style="height: 28px; padding: 0 10px; border-radius: 6px; background: transparent; border: 1px solid #33393f; font-size: 12px">Flush</button>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:1000}}">
+const NAV_D = [
+  ['Dashboard','Dashboard.dc.html','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+  ['Traffic Monitor','Monitor.dc.html','M3 12h4l3-8 4 16 3-8h4'],
+  ['Routing Rules','Rules.dc.html','M4 6h16M4 12h10M4 18h6'],
+  ['Proxies','Proxies.dc.html','M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'],
+  ['DNS','DNS.dc.html','M3 4h18v6H3zM3 14h18v6H3z'],
+  ['Security','Security.dc.html','M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z'],
+  ['Network','Network.dc.html','M12 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4M5 17a2 2 0 1 0 0 4a2 2 0 1 0 0-4M19 17a2 2 0 1 0 0 4a2 2 0 1 0 0-4M12 7v5M12 12l-6 5M12 12l6 5'],
+  ['Profiles','Profiles.dc.html','M9 4.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6']
+];
+function nav(active){ return NAV_D.map(x => { const on = x[0]===active; return {label:x[0], href: on ? '#' : x[1], d:x[2], cur: on?'page':'false', fg: on?'#eef1f4':'#a3acb5', bg: on?'#24303a':'transparent', fw: on?'600':'400', ic: on?'#3daee9':'currentColor', hasBadge: x[0]==='Traffic Monitor'}; }); }
+const PROTOS = [
+  {k:'plain',l:'Standard',full:'standard DNS',help:'Plain UDP port 53. Anyone on the network — Wi-Fi owner, ISP — can see and change your lookups. Not recommended.'},
+  {k:'doh',l:'HTTPS (DoH)',full:'DNS over HTTPS',help:'Lookups travel inside normal HTTPS. Hard to block or spy on. Recommended for most people.'},
+  {k:'dot',l:'TLS (DoT)',full:'DNS over TLS',help:'Encrypted on its own port 853. Fast, but easy for networks to block.'},
+  {k:'dnscrypt',l:'DNSCrypt',full:'DNSCrypt',help:'Encrypted and signed with the provider key. Works where DoH/DoT are filtered.'},
+  {k:'doq',l:'QUIC (DoQ)',full:'DNS over QUIC',help:'Encrypted over QUIC (UDP 853). Lowest latency; fewer providers support it.'}
+];
+const PROV = [
+  {n:'Cloudflare',tag:'Fast',ms:12,addr:{plain:'1.1.1.1',doh:'https://cloudflare-dns.com/dns-query',dot:'one.one.one.one:853',dnscrypt:'sdns://… cloudflare',doq:''}},
+  {n:'Quad9',tag:'Blocks malware',ms:19,addr:{plain:'9.9.9.9',doh:'https://dns.quad9.net/dns-query',dot:'dns.quad9.net:853',dnscrypt:'sdns://… quad9-dnscrypt-ip4',doq:''}},
+  {n:'Mullvad',tag:'No logs',ms:34,addr:{plain:'',doh:'https://dns.mullvad.net/dns-query',dot:'dns.mullvad.net:853',dnscrypt:'',doq:''}},
+  {n:'AdGuard',tag:'Blocks ads',ms:41,addr:{plain:'94.140.14.14',doh:'https://dns.adguard-dns.com/dns-query',dot:'dns.adguard-dns.com:853',dnscrypt:'sdns://… adguard-dns',doq:'quic://dns.adguard-dns.com'}},
+  {n:'Google',tag:'Fast',ms:15,addr:{plain:'8.8.8.8',doh:'https://dns.google/dns-query',dot:'dns.google:853',dnscrypt:'',doq:''}},
+  {n:'Custom…',tag:'Your own server',ms:0,addr:{plain:'Enter an address',doh:'Enter a URL',dot:'Enter host:port',dnscrypt:'Paste an sdns:// stamp',doq:'Enter quic://host'}}
+];
+class Component extends DCLogic {
+  constructor(props){ super(props); this.state = {proto:'doh', prov:'Cloudflare', leak:true, tested:true}; }
+  renderVals(){
+    const st = this.state;
+    const P = PROTOS.find(p => p.k===st.proto);
+    const enc = st.proto!=='plain';
+    const prov = PROV.find(p => p.n===st.prov);
+    const supported = v => !!v.addr[st.proto];
+    const provName = prov.n + ' · ' + P.full;
+    const good = enc && st.leak;
+    const status = !enc
+      ? {title:'Not encrypted', text:'Lookups to '+prov.n+' are sent in plain text. Your network can see every site you visit.', dot:'#ff8a8a', border:'#6a3236', bg:'#2a1b1d', pct:'0%', lat:prov.ms+' ms', side:'DNS not encrypted', sideText:'Switch to DoH to protect lookups'}
+      : !st.leak
+      ? {title:'Encrypted, but apps can bypass it', text:provName+' is active, but apps that use their own DNS server can still leak lookups.', dot:'#f7b84b', border:'#5a4219', bg:'#2a2316', pct:'94%', lat:prov.ms+' ms', side:'Partly protected', sideText:'DNS leak protection is off'}
+      : {title:'All DNS is encrypted', text:provName+' · tested 13:38 · no plain-text lookups and no leaks seen.', dot:'#5fd39a', border:'#2d6b48', bg:'#16281f', pct:'100%', lat:prov.ms+' ms', side:'Protected', sideText:'Kill switch on · '+P.l+' · IPv6 blocked'};
+    const via = enc ? prov.n+' · '+P.l.split(' ')[0] : prov.n+' · plain';
+    const qc = enc ? '#5fd39a' : '#ff8a8a';
+    return {
+      nav: nav('DNS'), status,
+      protos: PROTOS.map(p => ({...p, on: p.k===st.proto?'true':'false', bg: p.k===st.proto ? (p.k==='plain' ? '#3a2326' : '#2a3a48') : 'transparent', fg: p.k===st.proto ? '#eef1f4' : '#a3acb5', pick: () => this.setState({proto:p.k, prov: supported(PROV.find(x => x.n===st.prov)) || p.k==='plain' ? st.prov : 'Cloudflare'})})),
+      protoHelp: P.help,
+      providers: PROV.map(v => { const ok = supported(v); const on = v.n===st.prov; return {n:v.n, tag:v.tag, addr: ok ? v.addr[st.proto] : 'Does not offer '+P.full, on: on?'true':'false',
+        border: on ? '#3daee9' : '#33393f', bg: on ? '#1d2a35' : (ok ? '#1a1d20' : '#17191b'),
+        lat: v.ms===0 ? '' : (!ok ? '—' : (st.tested ? v.ms+' ms' : 'not tested')), latFg: v.ms>30 ? '#f7b84b' : '#5fd39a',
+        pick: () => ok && this.setState({prov:v.n})}; }),
+      testLabel: st.tested ? 'Re-test providers' : 'Test providers', testAll: () => this.setState({tested:true}),
+      primary: provName,
+      leakStr: st.leak?'true':'false', leakTrack: st.leak ? '#3daee9' : '#3a4046', leakKnob: st.leak ? '16px' : '2px',
+      leakProof: st.leak ? 'Verified · port 53 redirected for all apps' : 'Off · 2 apps queried 8.8.8.8 directly in the last hour',
+      leakProofFg: st.leak ? '#5fd39a' : '#f7b84b',
+      toggleLeak: () => this.setState({leak: !st.leak}),
+      queries: [
+        {at:'13:38:04',app:'code',d:'github.com',t:'A',ms:'14 ms'},
+        {at:'13:38:03',app:'firefox',d:'www.youtube.com',t:'HTTPS',ms:'cached'},
+        {at:'13:38:01',app:'node',d:'registry.npmjs.org',t:'AAAA',ms:'blocked v6'},
+        {at:'13:37:58',app:'spotify',d:'spclient.wg.spotify.com',t:'A',ms:'11 ms'},
+        {at:'13:37:55',app:'ssh',d:'build-01.internal',t:'A',ms:'3 ms',local:true},
+        {at:'13:37:52',app:'apt',d:'deb.debian.org',t:'A',ms:'cached'}
+      ].map(q => ({...q, via: q.local ? 'Internal · 10.20.0.2' : via, c: q.local ? '#a3acb5' : qc})),
+      policies: [
+        {d:'*.internal, *.corp.lan', to:'Company DNS 10.20.0.2 (over WireGuard)'},
+        {d:'*.local', to:'System resolver (mDNS)'},
+        {d:'Domains routed via Japan', to:'Resolve through the Japan proxy'}
+      ]
+    };
+  }
+}
+</script>
+
+
+</body></html>

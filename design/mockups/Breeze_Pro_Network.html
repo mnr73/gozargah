@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Breeze Pro — Network</title>
+<script src="4712385e-7938-4450-a520-dec49e79af78"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("9b6805a3-1c84-431e-803d-ed102e098aa9") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("9b6805a3-1c84-431e-803d-ed102e098aa9") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("9b6805a3-1c84-431e-803d-ed102e098aa9") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("9b6805a3-1c84-431e-803d-ed102e098aa9") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("e560c763-5cdc-4399-a39d-bb601d41eee7") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("86f56d68-b190-4820-a149-7cf2003e274c") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("f868fcab-5450-4484-a1c6-5b04cb0c9eca") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("5efa709e-cb96-4c4e-9b2b-64a409d52a29") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("328ca84e-c6bf-4d66-b2e4-2173be946454") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("f37e24c1-116b-43de-825f-eaf53b4cdf7e") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("e560c763-5cdc-4399-a39d-bb601d41eee7") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("86f56d68-b190-4820-a149-7cf2003e274c") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("f868fcab-5450-4484-a1c6-5b04cb0c9eca") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("5efa709e-cb96-4c4e-9b2b-64a409d52a29") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("328ca84e-c6bf-4d66-b2e4-2173be946454") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("f37e24c1-116b-43de-825f-eaf53b4cdf7e") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style>
+<style>
+body{margin:0;background:#141618}
+a{color:#3daee9}a:hover{color:#7cc8f0}
+button{font:inherit;color:inherit;cursor:pointer}
+select{font:inherit}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #eef1f4; background: #141618; min-height: 960px; display: flex; flex-wrap: wrap; font-size: 13px; line-height: 1.4">
+
+  <nav aria-label="Main" style="flex: 1 1 212px; max-width: 232px; background: #1a1d20; border-right: 1px solid #2b3035; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px">
+      <div style="width: 28px; height: 28px; border-radius: 7px; background: #3daee9; display: flex; align-items: center; justify-content: center; color: #0d1b24"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7c4 0 4 10 8 10s4-10 8-10"></path></svg></div>
+      <div style="font-weight: 700; font-size: 15px">Netloom</div>
+    </div>
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="8">
+      <a href="{{n.href}}" aria-current="{{n.cur}}" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; text-decoration: none; color: {{n.fg}}; background: {{n.bg}}; font-weight: {{n.fw}}">
+        <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="{{n.ic}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>{{n.label}}
+        <sc-if value="{{n.hasBadge}}" hint-placeholder-val="{{ false }}"><span style="margin-left: auto; background: #f5a524; color: #1d1404; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px">2</span></sc-if>
+      </a>
+    </sc-for>
+    <div style="margin-top: auto; background: #1f2326; border: 1px solid #2b3035; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: center; gap: 8px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: #5fd39a"></span>Protected</div>
+      <div style="color: #a3acb5; font-size: 12px">Kill switch on · DNS over HTTPS · IPv6 blocked</div>
+    </div>
+    <a href="Settings.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 6px; border-radius: 6px; color: #a3acb5; text-decoration: none">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #2b3035">
+      <h1 style="margin: 0; font-size: 18px; font-weight: 650">Network</h1>
+      <span style="color: #a3acb5; font-size: 12px">What your system looks like underneath Netloom</span>
+      <div style="margin-left: auto; display: flex; gap: 8px">
+        <button type="button" sc-camel-on-click="{{runCheck}}" style="height: 32px; padding: 0 12px; border-radius: 7px; background: #1f2326; border: 1px solid #33393f">{{checkLabel}}</button>
+        <button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; background: #1f2326; border: 1px solid #33393f">Open system network settings ↗</button>
+      </div>
+    </header>
+
+    <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 16px">
+      <section aria-label="Connection path" style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 14px; font-weight: 650">How you reach the internet</h2><span style="color: #8a949d; font-size: 12px">{{checkedAt}}</span></div>
+        <div style="display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px">
+          <sc-for list="{{path}}" as="p" hint-placeholder-count="5">
+            <div style="display: flex; align-items: center; gap: 6px">
+              <div style="background: #1a1d20; border: 1px solid {{p.border}}; border-radius: 8px; padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 130px">
+                <span style="color: #8a949d; font-size: 11px">{{p.k}}</span>
+                <span style="font-weight: 600">{{p.v}}</span>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: {{p.subFg}}">{{p.sub}}</span>
+              </div>
+              <sc-if value="{{p.arrow}}" hint-placeholder-val="{{ true }}"><span style="color: #5b646d; font-size: 16px" aria-hidden="true">→</span></sc-if>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px">
+          <sc-for list="{{checks}}" as="c" hint-placeholder-count="4">
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 12px">
+              <span style="width: 8px; height: 8px; border-radius: 50%; background: {{c.c}}"></span><span>{{c.l}}</span><span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; color: #a3acb5">{{c.v}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 16px">
+        <section aria-label="Interfaces" style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 14px; font-weight: 650">Interfaces</h2>
+          <div style="overflow-x: auto; border: 1px solid #2b3035; border-radius: 10px">
+            <div style="min-width: 640px">
+              <div style="display: grid; grid-template-columns: minmax(150px,1fr) 110px 150px minmax(170px,1.2fr); gap: 12px; padding: 8px 14px; color: #8a949d; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; background: #17191c"><span>Interface</span><span>Status</span><span>IPv4</span><span>Netloom handling</span></div>
+              <sc-for list="{{ifaces}}" as="i" hint-placeholder-count="5">
+                <button type="button" sc-camel-on-click="{{i.pick}}" aria-pressed="{{i.on}}" style="width: 100%; text-align: left; display: grid; grid-template-columns: minmax(150px,1fr) 110px 150px minmax(170px,1.2fr); gap: 12px; align-items: center; padding: 10px 14px; border: 0; border-top: 1px solid #262a2e; background: {{i.bg}}; box-shadow: {{i.ring}}; color: {{i.text}}">
+                  <span style="display: flex; flex-direction: column"><span style="font-weight: 600; font-family: 'JetBrains Mono', monospace">{{i.n}}</span><span style="color: #8a949d; font-size: 11px">{{i.type}}</span></span>
+                  <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{i.dot}}"></span>{{i.status}}</span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #cfd6dc">{{i.v4}}</span>
+                  <span style="font-size: 12px; color: {{i.hFg}}">{{i.handling}}</span>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+
+          <h2 style="margin: 10px 0 0; font-size: 14px; font-weight: 650">Routing table</h2>
+          <div style="background: #1a1d20; border: 1px solid #2b3035; border-radius: 10px; padding: 10px 14px; font-family: 'JetBrains Mono', monospace; font-size: 12px; display: flex; flex-direction: column; gap: 4px">
+            <sc-for list="{{routes}}" as="r" hint-placeholder-count="5">
+              <div style="display: grid; grid-template-columns: 150px 150px 90px minmax(0,1fr); gap: 10px"><span style="color: {{r.c}}">{{r.dst}}</span><span style="color: #a3acb5">{{r.via}}</span><span>{{r.dev}}</span><span style="color: #8a949d; font-family: Inter, system-ui, sans-serif">{{r.note}}</span></div>
+            </sc-for>
+          </div>
+          <div style="color: #8a949d; font-size: 12px">Netloom doesn't edit these routes. It marks each connection (nftables, fwmark 0x2a) and sends proxied traffic through its own table 100 → <span style="font-family: 'JetBrains Mono', monospace">netloom0</span>.</div>
+        </section>
+
+        <aside aria-label="Interface details" style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+          <section style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; align-items: center; gap: 10px"><span style="font-weight: 650; font-family: 'JetBrains Mono', monospace; font-size: 14px">{{sel.n}}</span><span style="color: #8a949d; font-size: 12px">{{sel.type}}</span></div>
+            <dl style="margin: 0; display: grid; grid-template-columns: 96px minmax(0,1fr); row-gap: 7px; column-gap: 10px; font-size: 12px">
+              <dt style="color: #8a949d">IPv4</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace">{{sel.v4}}</dd>
+              <dt style="color: #8a949d">IPv6</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; word-break: break-all">{{sel.v6}}</dd>
+              <dt style="color: #8a949d">Gateway</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace">{{sel.gw}}</dd>
+              <dt style="color: #8a949d">System DNS</dt><dd style="margin: 0"><span style="font-family: 'JetBrains Mono', monospace">{{sel.dns}}</span><div style="color: #8a949d">{{sel.dnsNote}}</div></dd>
+              <dt style="color: #8a949d">MAC · MTU</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace">{{sel.mac}}</dd>
+              <dt style="color: #8a949d">Traffic</dt><dd style="margin: 0">{{sel.traffic}}</dd>
+            </dl>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #a3acb5">Netloom handling
+              <sc-raw-select style="height: 32px; border-radius: 7px; border: 1px solid #33393f; background: #141618; color: #eef1f4; padding: 0 8px"><option>{{sel.handling}}</option><option>Follow profile rules</option><option>Always direct (trusted)</option><option>Ignore completely</option></sc-raw-select>
+            </label>
+          </section>
+
+          <section style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+            <h2 style="margin: 0 0 4px; font-size: 14px; font-weight: 650">Network changes</h2>
+            <sc-for list="{{changes}}" as="e" hint-placeholder-count="4">
+              <div style="display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid #262a2e; font-size: 12px">
+                <span style="font-family: 'JetBrains Mono', monospace; color: #8a949d">{{e.at}}</span>
+                <span style="display: flex; flex-direction: column"><span>{{e.t}}</span><span style="color: #8a949d">{{e.d}}</span></span>
+              </div>
+            </sc-for>
+            <label style="display: flex; align-items: center; gap: 8px; padding-top: 6px; font-size: 12px; color: #a3acb5"><input type="checkbox" checked=""> Switch to <b style="color: #eef1f4">Restricted Network</b> on unknown Wi-Fi</label>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:960}}">
+const NAV_D = [
+  ['Dashboard','Dashboard.dc.html','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+  ['Traffic Monitor','Monitor.dc.html','M3 12h4l3-8 4 16 3-8h4'],
+  ['Routing Rules','Rules.dc.html','M4 6h16M4 12h10M4 18h6'],
+  ['Proxies','Proxies.dc.html','M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'],
+  ['DNS','DNS.dc.html','M3 4h18v6H3zM3 14h18v6H3z'],
+  ['Security','Security.dc.html','M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z'],
+  ['Network','Network.dc.html','M12 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4M5 17a2 2 0 1 0 0 4a2 2 0 1 0 0-4M19 17a2 2 0 1 0 0 4a2 2 0 1 0 0-4M12 7v5M12 12l-6 5M12 12l6 5'],
+  ['Profiles','Profiles.dc.html','M9 4.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6']
+];
+function nav(active){ return NAV_D.map(x => { const on = x[0]===active; return {label:x[0], href: on ? '#' : x[1], d:x[2], cur: on?'page':'false', fg: on?'#eef1f4':'#a3acb5', bg: on?'#24303a':'transparent', fw: on?'600':'400', ic: on?'#3daee9':'currentColor', hasBadge: x[0]==='Traffic Monitor'}; }); }
+const IF = [
+  {n:'wlp3s0',type:'Wi-Fi · “Office-5G” · 866 Mbit/s',status:'Default route',up:true,v4:'192.168.1.34/24',v6:'2001:db8::4a (blocked by Netloom)',gw:'192.168.1.1',dns:'192.168.1.1',dnsNote:'Overridden — Netloom sends DNS via DoH',mac:'a4:c3:f0:1e:77:02 · 1500',traffic:'↓ 2.1 GB · ↑ 240 MB today',handling:'Follow profile rules'},
+  {n:'wg0',type:'WireGuard VPN · company',status:'Connected',up:true,v4:'10.20.0.88/16',v6:'—',gw:'— (point-to-point)',dns:'10.20.0.2',dnsNote:'Used for *.internal via domain policy',mac:'— · 1420',traffic:'↓ 640 KB · ↑ 1.9 MB today',handling:'Direct (rule #4) · never proxied'},
+  {n:'docker0',type:'Bridge · containers',status:'Up',up:true,v4:'172.17.0.1/16',v6:'—',gw:'—',dns:'—',dnsNote:'Containers inherit host DNS policy',mac:'02:42:9b:11:04:5e · 1500',traffic:'↓ 312 MB · ↑ 18 MB today',handling:'Follow profile rules'},
+  {n:'enp2s0',type:'Ethernet',status:'Cable unplugged',up:false,v4:'—',v6:'—',gw:'—',dns:'—',dnsNote:'',mac:'3c:7c:3f:a0:12:9d · 1500',traffic:'—',handling:'Follow profile rules'},
+  {n:'netloom0',type:'Netloom TUN · managed',status:'Active',up:true,v4:'198.19.0.1/30',v6:'—',gw:'—',dns:'127.0.0.53',dnsNote:'Netloom resolver',mac:'— · 9000',traffic:'↓ 1.7 GB · ↑ 196 MB today',handling:'Managed by Netloom'}
+];
+class Component extends DCLogic {
+  constructor(props){ super(props); this.state = {sel:'wlp3s0', checked:false}; }
+  renderVals(){
+    const s = this.state;
+    const sel = IF.find(i => i.n===s.sel);
+    return {
+      nav: nav('Network'), sel,
+      ifaces: IF.map(i => { const on = i.n===s.sel; return {...i, on: on?'true':'false', bg: on ? '#1d2a35' : '#1a1d20', ring: on ? 'inset 2px 0 0 #3daee9' : 'none', text: i.up ? '#eef1f4' : '#8a949d', dot: i.up ? '#5fd39a' : '#8a949d', hFg: i.n==='netloom0' ? '#8a949d' : (i.handling.indexOf('Direct')===0 ? '#5fd39a' : '#cfd6dc'), pick: () => this.setState({sel:i.n})}; }),
+      path: [
+        {k:'This computer',v:'sara-thinkpad',sub:'Netloom · Development',subFg:'#a3acb5',border:'#33393f',arrow:true},
+        {k:'Interface',v:'Wi-Fi wlp3s0',sub:'192.168.1.34',subFg:'#a3acb5',border:'#33393f',arrow:true},
+        {k:'Gateway',v:'Router',sub:'192.168.1.1 · 2 ms',subFg:'#a3acb5',border:'#33393f',arrow:true},
+        {k:'Proxy (default)',v:'Germany · VLESS',sub:'48 ms',subFg:'#8cbcff',border:'#2d4766',arrow:true},
+        {k:'Websites see',v:'203.0.113.58',sub:'Frankfurt, DE · real IP hidden',subFg:'#5fd39a',border:'#2d6b48',arrow:false}
+      ],
+      checks: [
+        {l:'Internet reachable',v: s.checked ? '17 ms' : '18 ms',c:'#5fd39a'},
+        {l:'Encrypted DNS',v:'DoH · ok',c:'#5fd39a'},
+        {l:'IPv6',v:'blocked by Netloom',c:'#5fd39a'},
+        {l:'Captive portal',v:'none',c:'#5fd39a'},
+        {l:'Direct public IP',v:'198.18.4.20',c:'#8a949d'},
+        {l:'Other VPNs',v:'wg0 (split, internal only)',c:'#8a949d'}
+      ],
+      checkLabel: s.checked ? 'Checked just now' : 'Check connectivity',
+      checkedAt: s.checked ? 'checked 14:09:31' : 'checked 13:38:02',
+      runCheck: () => this.setState({checked:true}),
+      routes: [
+        {dst:'default',via:'via 192.168.1.1',dev:'wlp3s0',note:'metric 600 · your normal internet',c:'#3daee9'},
+        {dst:'10.20.0.0/16',via:'—',dev:'wg0',note:'company VPN · direct by rule #4',c:'#eef1f4'},
+        {dst:'172.17.0.0/16',via:'—',dev:'docker0',note:'containers',c:'#eef1f4'},
+        {dst:'192.168.1.0/24',via:'—',dev:'wlp3s0',note:'local network · always direct',c:'#eef1f4'},
+        {dst:'table 100',via:'fwmark 0x2a',dev:'netloom0',note:'added by Netloom for proxied connections',c:'#8cbcff'}
+      ],
+      changes: [
+        {at:'12:58',t:'Joined Wi-Fi “Office-5G”',d:'Rules re-applied · leak test passed'},
+        {at:'12:57',t:'Ethernet unplugged',d:'Default route moved to wlp3s0'},
+        {at:'09:12',t:'wg0 connected',d:'Domain policy *.internal enabled'},
+        {at:'09:10',t:'Resumed from sleep',d:'Proxies reconnected in 1.4 s'}
+      ]
+    };
+  }
+}
+</script>
+
+
+</body></html>

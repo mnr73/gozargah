@@ -1,0 +1,573 @@
+//! Pure data model: what is stored in `config.json`. Validation lives here, never in the UI.
+//! `normalize` keeps old files loading (new fields get defaults); `validate` is the single gate before a config is used.
+
+use std::collections::HashSet;
+use std::net::IpAddr;
+
+use ipnet::IpNet;
+use serde::{Deserialize, Serialize};
+
+pub const SCHEMA: u32 = 1;
+pub const MAX_NAME: usize = 64;
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{path}: {msg}")]
+pub struct ValidationError {
+    pub path: String,
+    pub msg: String,
+}
+
+fn bad(path: impl Into<String>, msg: impl Into<String>) -> ValidationError {
+    ValidationError {
+        path: path.into(),
+        msg: msg.into(),
+    }
+}
+
+// ------------------------------------------------------------------ proxies
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProxyKind {
+    Socks5,
+    Http,
+    /// HTTP CONNECT over TLS to the proxy itself.
+    Https,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UdpMode {
+    /// Probe with UDP ASSOCIATE; unsupported => UDP for this proxy is dropped (never direct).
+    #[default]
+    Auto,
+    On,
+    Off,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Auth {
+    pub user: String,
+    pub pass: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Proxy {
+    pub id: String,
+    pub name: String,
+    pub kind: ProxyKind,
+    pub host: String,
+    pub port: u16,
+    #[serde(default)]
+    pub auth: Option<Auth>,
+    #[serde(default)]
+    pub udp: UdpMode,
+    #[serde(default)]
+    pub color: Option<String>,
+}
+
+// ------------------------------------------------------------------ rules
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Action {
+    Proxy { proxy_id: String },
+    Direct,
+    Block,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Proto {
+    Tcp,
+    Udp,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Matcher {
+    /// Executable path glob, e.g. `*/firefox*`.
+    App {
+        exe: String,
+    },
+    /// Executable file name glob (`firefox`), matched against the basename of the path.
+    AppName {
+        name: String,
+    },
+    /// Full command line glob.
+    Cmdline {
+        glob: String,
+    },
+    DomainExact {
+        domain: String,
+    },
+    /// `example.com` matches `example.com` and `*.example.com`.
+    DomainSuffix {
+        suffix: String,
+    },
+    DomainKeyword {
+        keyword: String,
+    },
+    DomainRegex {
+        regex: String,
+    },
+    Ip {
+        ip: IpAddr,
+    },
+    Cidr {
+        cidr: IpNet,
+    },
+    Port {
+        from: u16,
+        to: u16,
+    },
+    Protocol {
+        proto: Proto,
+    },
+    /// The process of a connection could not be identified (short-lived sockets, races).
+    UnknownProcess,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rule {
+    pub id: String,
+    #[serde(default)]
+    pub priority: i32,
+    #[serde(default)]
+    pub group: Option<String>,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    /// ALL matchers must match (AND). An empty list matches everything.
+    #[serde(default)]
+    pub matchers: Vec<Matcher>,
+    pub action: Action,
+    /// Unix seconds; the rule is ignored from this moment on.
+    #[serde(default)]
+    pub expires_at: Option<u64>,
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+// ------------------------------------------------------------------ profiles + settings
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Profile {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub color: Option<String>,
+    #[serde(default)]
+    pub rules: Vec<Rule>,
+    /// What happens when no rule matches.
+    pub default_action: Action,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ipv6Mode {
+    #[default]
+    Block,
+    /// Leave IPv6 alone (traffic is NOT captured and bypasses rules). Shown as such in status.
+    Pass,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settings {
+    /// Capture is applied only while this is true. A fresh install starts disabled: nothing changes
+    /// on the system until the user explicitly enables Gozargah.
+    #[serde(default)]
+    pub enabled: bool,
+    /// What happens to IPv6 while capture is enabled. The relay is IPv4-only for now, so `Block`
+    /// is the safe default: otherwise IPv6 traffic would silently bypass every rule.
+    #[serde(default)]
+    pub ipv6: Ipv6Mode,
+    /// TPROXY listener port (TCP and UDP).
+    #[serde(default = "default_listen_port")]
+    pub listen_port: u16,
+    /// Send private/LAN ranges direct without asking the rules.
+    #[serde(default = "yes")]
+    pub lan_bypass: bool,
+    /// Processes whose traffic is never captured (e.g. the v2rayN/sing-box core): exe globs.
+    /// Needed to avoid routing loops; matched by executable, NOT by uid.
+    #[serde(default)]
+    pub bypass_exes: Vec<String>,
+    /// Keep this many connections in the in-memory table.
+    #[serde(default = "default_conn_log")]
+    pub conn_log_size: usize,
+    /// How often upstream proxies are probed, seconds.
+    #[serde(default = "default_health_secs")]
+    pub health_interval_secs: u64,
+    /// URL (host:port/path over plain HTTP) used by health probes to learn the exit IP.
+    #[serde(default = "default_probe")]
+    pub probe_target: String,
+}
+
+fn default_listen_port() -> u16 {
+    7890
+}
+fn default_conn_log() -> usize {
+    5000
+}
+fn default_health_secs() -> u64 {
+    30
+}
+fn default_probe() -> String {
+    "ifconfig.me:80/ip".into()
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            ipv6: Ipv6Mode::Block,
+            listen_port: default_listen_port(),
+            lan_bypass: true,
+            bypass_exes: vec![],
+            conn_log_size: default_conn_log(),
+            health_interval_secs: default_health_secs(),
+            probe_target: default_probe(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Config {
+    pub schema: u32,
+    #[serde(default)]
+    pub proxies: Vec<Proxy>,
+    pub profiles: Vec<Profile>,
+    pub active_profile: String,
+    #[serde(default)]
+    pub settings: Settings,
+}
+
+impl Default for Config {
+    /// A fresh install is closed on purpose: no proxies, default action Block would cut the user off,
+    /// so the first profile is "Direct" and nothing is captured differently until the user adds a proxy.
+    fn default() -> Self {
+        Self {
+            schema: SCHEMA,
+            proxies: vec![],
+            profiles: vec![Profile {
+                id: "direct".into(),
+                name: "Direct".into(),
+                color: Some("#4cc38a".into()),
+                rules: vec![],
+                default_action: Action::Direct,
+            }],
+            active_profile: "direct".into(),
+            settings: Settings::default(),
+        }
+    }
+}
+
+impl Config {
+    pub fn proxy(&self, id: &str) -> Option<&Proxy> {
+        self.proxies.iter().find(|p| p.id == id)
+    }
+    pub fn profile(&self, id: &str) -> Option<&Profile> {
+        self.profiles.iter().find(|p| p.id == id)
+    }
+    pub fn active(&self) -> &Profile {
+        self.profile(&self.active_profile)
+            .expect("validated config always has its active profile")
+    }
+
+    /// Fill what an older file may lack and drop nothing. Currently only the schema number.
+    pub fn normalize(mut self) -> Self {
+        if self.schema == 0 {
+            self.schema = SCHEMA;
+        }
+        self
+    }
+
+    pub fn validate(&self) -> Result<(), ValidationError> {
+        if self.schema > SCHEMA {
+            return Err(bad(
+                "schema",
+                format!(
+                    "file schema {} is newer than supported {SCHEMA}",
+                    self.schema
+                ),
+            ));
+        }
+        let mut ids = HashSet::new();
+        for (i, p) in self.proxies.iter().enumerate() {
+            let at = format!("proxies[{i}]");
+            check_id(&p.id, &format!("{at}.id"))?;
+            if !ids.insert(&p.id) {
+                return Err(bad(
+                    format!("{at}.id"),
+                    format!("duplicate proxy id {:?}", p.id),
+                ));
+            }
+            check_name(&p.name, &format!("{at}.name"))?;
+            if p.host.trim().is_empty() || p.host.contains(char::is_whitespace) {
+                return Err(bad(format!("{at}.host"), "empty or contains spaces"));
+            }
+            if p.port == 0 {
+                return Err(bad(format!("{at}.port"), "must be 1..65535"));
+            }
+            if p.kind == ProxyKind::Socks5
+                && p.auth
+                    .as_ref()
+                    .is_some_and(|a| a.user.len() > 255 || a.pass.len() > 255)
+            {
+                return Err(bad(
+                    format!("{at}.auth"),
+                    "SOCKS5 user/pass are limited to 255 bytes",
+                ));
+            }
+        }
+        if self.profiles.is_empty() {
+            return Err(bad("profiles", "at least one profile is required"));
+        }
+        let mut pids = HashSet::new();
+        for (i, pr) in self.profiles.iter().enumerate() {
+            let at = format!("profiles[{i}]");
+            check_id(&pr.id, &format!("{at}.id"))?;
+            if !pids.insert(&pr.id) {
+                return Err(bad(
+                    format!("{at}.id"),
+                    format!("duplicate profile id {:?}", pr.id),
+                ));
+            }
+            check_name(&pr.name, &format!("{at}.name"))?;
+            self.check_action(&pr.default_action, &format!("{at}.default_action"))?;
+            let mut rids = HashSet::new();
+            for (j, r) in pr.rules.iter().enumerate() {
+                let rat = format!("{at}.rules[{j}]");
+                check_id(&r.id, &format!("{rat}.id"))?;
+                if !rids.insert(&r.id) {
+                    return Err(bad(
+                        format!("{rat}.id"),
+                        format!("duplicate rule id {:?}", r.id),
+                    ));
+                }
+                self.check_action(&r.action, &format!("{rat}.action"))?;
+                for (k, m) in r.matchers.iter().enumerate() {
+                    check_matcher(m, &format!("{rat}.matchers[{k}]"))?;
+                }
+            }
+        }
+        if !pids.contains(&self.active_profile) {
+            return Err(bad(
+                "active_profile",
+                format!("no profile {:?}", self.active_profile),
+            ));
+        }
+        let s = &self.settings;
+        if s.listen_port == 0 {
+            return Err(bad("settings.listen_port", "must be 1..65535"));
+        }
+        if !(100..=1_000_000).contains(&s.conn_log_size) {
+            return Err(bad("settings.conn_log_size", "must be 100..1000000"));
+        }
+        if !(5..=3600).contains(&s.health_interval_secs) {
+            return Err(bad("settings.health_interval_secs", "must be 5..3600"));
+        }
+        Ok(())
+    }
+
+    fn check_action(&self, a: &Action, at: &str) -> Result<(), ValidationError> {
+        if let Action::Proxy { proxy_id } = a {
+            if self.proxy(proxy_id).is_none() {
+                return Err(bad(at, format!("unknown proxy {proxy_id:?}")));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn check_id(id: &str, at: &str) -> Result<(), ValidationError> {
+    let ok = !id.is_empty()
+        && id.len() <= 48
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if ok {
+        Ok(())
+    } else {
+        Err(bad(at, "ids are 1..48 chars of [A-Za-z0-9_-]"))
+    }
+}
+
+fn check_name(n: &str, at: &str) -> Result<(), ValidationError> {
+    if n.trim().is_empty() || n.chars().count() > MAX_NAME {
+        Err(bad(at, format!("name must be 1..{MAX_NAME} characters")))
+    } else {
+        Ok(())
+    }
+}
+
+fn check_matcher(m: &Matcher, at: &str) -> Result<(), ValidationError> {
+    let nonempty = |s: &str, what: &str| {
+        if s.trim().is_empty() {
+            Err(bad(at, format!("{what} is empty")))
+        } else {
+            Ok(())
+        }
+    };
+    match m {
+        Matcher::App { exe } => nonempty(exe, "exe"),
+        Matcher::AppName { name } => nonempty(name, "name"),
+        Matcher::Cmdline { glob } => nonempty(glob, "glob"),
+        Matcher::DomainExact { domain } => nonempty(domain, "domain"),
+        Matcher::DomainSuffix { suffix } => nonempty(suffix, "suffix"),
+        Matcher::DomainKeyword { keyword } => nonempty(keyword, "keyword"),
+        Matcher::DomainRegex { regex } => regex::Regex::new(regex)
+            .map(|_| ())
+            .map_err(|e| bad(at, format!("bad regex: {e}"))),
+        Matcher::Port { from, to } => {
+            if *from == 0 || from > to {
+                Err(bad(at, "port range must satisfy 1 <= from <= to"))
+            } else {
+                Ok(())
+            }
+        }
+        Matcher::Ip { .. }
+        | Matcher::Cidr { .. }
+        | Matcher::Protocol { .. }
+        | Matcher::UnknownProcess => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg_with_proxy() -> Config {
+        let mut c = Config::default();
+        c.proxies.push(Proxy {
+            id: "v2".into(),
+            name: "v2rayN".into(),
+            kind: ProxyKind::Socks5,
+            host: "127.0.0.1".into(),
+            port: 10808,
+            auth: None,
+            udp: UdpMode::Auto,
+            color: None,
+        });
+        c
+    }
+
+    #[test]
+    fn default_config_is_valid_and_open() {
+        let c = Config::default();
+        c.validate().unwrap();
+        assert_eq!(c.active().default_action, Action::Direct);
+    }
+
+    #[test]
+    fn round_trip_json_is_stable() {
+        let mut c = cfg_with_proxy();
+        c.profiles[0].rules.push(Rule {
+            id: "r1".into(),
+            priority: 5,
+            group: Some("dev".into()),
+            enabled: true,
+            matchers: vec![
+                Matcher::App {
+                    exe: "*/curl".into(),
+                },
+                Matcher::Cidr {
+                    cidr: "10.0.0.0/8".parse().unwrap(),
+                },
+                Matcher::Port { from: 80, to: 443 },
+            ],
+            action: Action::Proxy {
+                proxy_id: "v2".into(),
+            },
+            expires_at: Some(1_900_000_000),
+            note: None,
+        });
+        c.validate().unwrap();
+        let s = serde_json::to_string_pretty(&c).unwrap();
+        let back: Config = serde_json::from_str(&s).unwrap();
+        assert_eq!(c, back);
+        assert!(s.contains(r#""type": "cidr""#));
+    }
+
+    #[test]
+    fn old_files_without_new_fields_still_load() {
+        let json = r#"{"schema":1,"profiles":[{"id":"p","name":"P","default_action":{"type":"direct"}}],"active_profile":"p"}"#;
+        let c: Config = serde_json::from_str(json).unwrap();
+        c.validate().unwrap();
+        assert!(c.settings.lan_bypass);
+        assert_eq!(c.settings.listen_port, 7890);
+    }
+
+    #[test]
+    fn rejects_unknown_proxy_and_duplicates_and_bad_input() {
+        let mut c = cfg_with_proxy();
+        c.profiles[0].default_action = Action::Proxy {
+            proxy_id: "nope".into(),
+        };
+        assert!(c.validate().unwrap_err().path.ends_with("default_action"));
+
+        let mut c = cfg_with_proxy();
+        c.proxies.push(c.proxies[0].clone());
+        assert!(c.validate().unwrap_err().msg.contains("duplicate"));
+
+        let mut c = cfg_with_proxy();
+        c.proxies[0].port = 0;
+        assert!(c.validate().is_err());
+
+        let mut c = cfg_with_proxy();
+        c.proxies[0].host = "a b".into();
+        assert!(c.validate().is_err());
+
+        let c = Config {
+            active_profile: "ghost".into(),
+            ..Config::default()
+        };
+        assert_eq!(c.validate().unwrap_err().path, "active_profile");
+
+        let mut c = Config::default();
+        c.profiles[0].rules.push(Rule {
+            id: "r".into(),
+            priority: 0,
+            group: None,
+            enabled: true,
+            matchers: vec![Matcher::DomainRegex { regex: "(".into() }],
+            action: Action::Block,
+            expires_at: None,
+            note: None,
+        });
+        assert!(c.validate().unwrap_err().msg.contains("regex"));
+
+        let mut c = Config::default();
+        c.profiles[0].rules.push(Rule {
+            id: "r".into(),
+            priority: 0,
+            group: None,
+            enabled: true,
+            matchers: vec![Matcher::Port { from: 90, to: 80 }],
+            action: Action::Block,
+            expires_at: None,
+            note: None,
+        });
+        assert!(c.validate().is_err());
+    }
+
+    #[test]
+    fn newer_schema_is_refused_not_downgraded() {
+        let c = Config {
+            schema: SCHEMA + 1,
+            ..Config::default()
+        };
+        assert!(c.validate().unwrap_err().msg.contains("newer"));
+    }
+
+    #[test]
+    fn ids_are_restricted() {
+        assert!(check_id("a-b_1", "x").is_ok());
+        assert!(check_id("a b", "x").is_err());
+        assert!(check_id("", "x").is_err());
+        assert!(check_id("اب", "x").is_err());
+    }
+}

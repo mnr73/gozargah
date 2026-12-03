@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Breeze Pro — Dashboard</title>
+<script src="3586d881-5b37-45bc-a37a-5de3a1ec3d26"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("f654110b-d118-4504-85b3-43908f08218e") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("f654110b-d118-4504-85b3-43908f08218e") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("f654110b-d118-4504-85b3-43908f08218e") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("f654110b-d118-4504-85b3-43908f08218e") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("83310276-9743-42ec-891f-2f70ed5427ca") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("a5eb662a-de6c-4c1e-98a1-71838d2f380d") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("849e412c-62df-4adf-9581-f2a57e38f2d0") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("1f3ca7e6-89b2-4645-96c7-a3639c14eb09") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("03750cef-b83f-44d7-a80e-4e12b94c79c6") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("475997cc-03be-40ef-af72-8630da59230d") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("83310276-9743-42ec-891f-2f70ed5427ca") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("a5eb662a-de6c-4c1e-98a1-71838d2f380d") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("849e412c-62df-4adf-9581-f2a57e38f2d0") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("1f3ca7e6-89b2-4645-96c7-a3639c14eb09") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("03750cef-b83f-44d7-a80e-4e12b94c79c6") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("475997cc-03be-40ef-af72-8630da59230d") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style>
+<style>
+body{margin:0;background:#141618}
+a{color:#3daee9}a:hover{color:#7cc8f0}
+button{font:inherit;color:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #eef1f4; background: #141618; min-height: 900px; display: flex; flex-wrap: wrap; font-size: 13px; line-height: 1.4">
+
+  <nav aria-label="Main" style="flex: 1 1 212px; max-width: 232px; background: #1a1d20; border-right: 1px solid #2b3035; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px">
+      <div style="width: 28px; height: 28px; border-radius: 7px; background: #3daee9; display: flex; align-items: center; justify-content: center; color: #0d1b24">
+        <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7c4 0 4 10 8 10s4-10 8-10"></path></svg>
+      </div>
+      <div style="font-weight: 700; font-size: 15px">Netloom</div>
+    </div>
+    <a href="#" aria-current="page" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: #eef1f4; background: #24303a; text-decoration: none; font-weight: 600">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#3daee9" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>Dashboard</a>
+    <a href="Monitor.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: #a3acb5; text-decoration: none">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>Traffic Monitor
+      <span style="margin-left: auto; background: #f5a524; color: #1d1404; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px">2</span></a>
+    <a href="Rules.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: #a3acb5; text-decoration: none">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"></path></svg>Routing Rules</a>
+    <a href="Proxies.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: #a3acb5; text-decoration: none">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Proxies</a>
+    <a href="DNS.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: #a3acb5; text-decoration: none">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"></rect><rect x="3" y="14" width="18" height="6" rx="1.5"></rect></svg>DNS</a>
+    <a href="Security.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: #a3acb5; text-decoration: none">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"></path></svg>Security</a>
+    <a href="Network.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: #a3acb5; text-decoration: none">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="5" r="2"></circle><circle cx="5" cy="19" r="2"></circle><circle cx="19" cy="19" r="2"></circle><path d="M12 7v5M12 12l-6 5M12 12l6 5"></path></svg>Network</a>
+    <a href="Profiles.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: #a3acb5; text-decoration: none">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"></path></svg>Profiles</a>
+    <a href="Settings.dc.html" style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: #a3acb5; text-decoration: none">
+      <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid #2b3035">
+      <h1 style="margin: 0; font-size: 18px; font-weight: 650">Dashboard</h1>
+      <span style="color: #8a949d; font-size: 12px">Tuesday 24 Nov · 13:38</span>
+      <div style="margin-left: auto; display: flex; gap: 10px; align-items: center">
+        <button type="button" style="height: 32px; padding: 0 12px; border-radius: 7px; background: #1f2326; border: 1px solid #33393f; display: flex; align-items: center; gap: 8px">
+          <span style="width: 8px; height: 8px; border-radius: 50%; background: #5fd39a"></span>System proxy on
+        </button>
+        <button type="button" aria-label="Switch profile" style="display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 12px; background: #1f2326; border: 1px solid #33393f; border-radius: 7px">
+          <span style="width: 8px; height: 8px; border-radius: 50%; background: #f5a524"></span><span style="font-weight: 600">Development</span><span style="color: #a3acb5; font-size: 12px">Interactive · DoH</span>
+          <svg width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="#a3acb5" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 16px">
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px">
+        <div style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+          <div style="color: #8a949d; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em">Active profile</div>
+          <div style="font-size: 18px; font-weight: 650">Development</div>
+          <div style="color: #a3acb5; font-size: 12px">Interactive mode · unmatched traffic is held until you decide</div>
+        </div>
+        <div style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+          <div style="color: #8a949d; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em">Leak protection</div>
+          <div style="font-size: 18px; font-weight: 650; color: #5fd39a; display: flex; align-items: center; gap: 8px">
+            <svg width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"></path><path d="M8.5 12l2.5 2.5 4.5-5"></path></svg>Protected</div>
+          <div style="color: #a3acb5; font-size: 12px">Kill switch · fail-closed · IPv6 blocked · verified 13:37</div>
+        </div>
+        <div style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+          <div style="color: #8a949d; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em">DNS</div>
+          <div style="font-size: 18px; font-weight: 650">Cloudflare <span style="font-size: 12px; font-weight: 600; color: #5fd39a; background: rgba(76,195,138,0.14); padding: 2px 7px; border-radius: 5px; vertical-align: middle">DoH</span></div>
+          <div style="color: #a3acb5; font-size: 12px">1,284 queries in the last hour · 100% encrypted · 0 fallbacks</div>
+        </div>
+        <div style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+          <div style="color: #8a949d; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em">Default proxy</div>
+          <div style="font-size: 18px; font-weight: 650">Germany <span style="color: #8a949d; font-size: 13px; font-weight: 500">VLESS</span></div>
+          <div style="color: #a3acb5; font-size: 12px">Connected · 48 ms · exit IP <span style="font-family: 'JetBrains Mono', monospace">203.0.113.58</span></div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px">
+        <section style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 650">Traffic · last 30 minutes</h2>
+            <span style="color: #a3acb5; font-size: 12px"><span style="display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #3daee9"></span> Download 1.84 GB</span>
+            <span style="color: #a3acb5; font-size: 12px"><span style="display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #9a7cf0"></span> Upload 212 MB</span>
+          </div>
+          <div aria-hidden="true" style="display: flex; align-items: flex-end; gap: 4px; height: 150px; border-bottom: 1px solid #33393f">
+            <sc-for list="{{bars}}" as="b" hint-placeholder-count="30">
+              <div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 100%">
+                <div style="height: {{b.up}}; background: #9a7cf0; border-radius: 2px 2px 0 0"></div>
+                <div style="height: {{b.down}}; background: #3daee9; border-radius: 2px 2px 0 0"></div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display: flex; justify-content: space-between; color: #8a949d; font-size: 11px"><span>13:08</span><span>13:23</span><span>Now</span></div>
+        </section>
+
+        <section style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 14px; font-weight: 650">9 active connections</h2>
+          <div style="display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px" aria-hidden="true">
+            <div style="flex: 4; background: #6aa8ff"></div><div style="flex: 2; background: #4cc38a"></div><div style="flex: 1; background: #ff6b6b"></div><div style="flex: 2; background: #f5a524"></div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <div style="display: flex; flex-direction: column"><span style="font-size: 20px; font-weight: 650; color: #8cbcff">4</span><span style="color: #a3acb5; font-size: 12px">Through proxies</span></div>
+            <div style="display: flex; flex-direction: column"><span style="font-size: 20px; font-weight: 650; color: #5fd39a">2</span><span style="color: #a3acb5; font-size: 12px">Direct (by rule)</span></div>
+            <div style="display: flex; flex-direction: column"><span style="font-size: 20px; font-weight: 650; color: #ff8a8a">1</span><span style="color: #a3acb5; font-size: 12px">Blocked by rule</span></div>
+            <div style="display: flex; flex-direction: column"><span style="font-size: 20px; font-weight: 650; color: #f7b84b">2</span><span style="color: #a3acb5; font-size: 12px">Awaiting decision</span></div>
+          </div>
+        </section>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px">
+        <section style="background: #1f2326; border: 1px solid #5a4219; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 8px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 650">Needs your decision</h2>
+            <span style="background: #f5a524; color: #1d1404; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px">2</span>
+            <a href="Monitor.dc.html" style="margin-left: auto; font-size: 12px">Open in Traffic Monitor</a>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px; background: #24282c; border-radius: 8px; flex-wrap: wrap">
+            <span style="width: 30px; height: 30px; border-radius: 7px; background: #2f353a; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">VS</span>
+            <div style="flex: 1; min-width: 160px"><div style="font-weight: 600">Visual Studio Code → github.com</div><div style="color: #8a949d; font-size: 12px; font-family: 'JetBrains Mono', monospace">140.82.121.4 : 443 TCP · 4s ago</div></div>
+            <button type="button" style="height: 28px; padding: 0 10px; border-radius: 6px; background: #1f2a38; border: 1px solid #2d4766; color: #8cbcff; font-size: 12px; font-weight: 600">Via Germany</button>
+            <button type="button" style="height: 28px; padding: 0 10px; border-radius: 6px; background: #182a21; border: 1px solid #2d5c43; color: #5fd39a; font-size: 12px; font-weight: 600">Direct</button>
+            <button type="button" style="height: 28px; padding: 0 10px; border-radius: 6px; background: transparent; border: 1px solid #33393f; font-size: 12px">Keep blocked</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px; background: #24282c; border-radius: 8px; flex-wrap: wrap">
+            <span style="width: 30px; height: 30px; border-radius: 7px; background: #2f353a; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">Py</span>
+            <div style="flex: 1; min-width: 160px"><div style="font-weight: 600">python3 (sync-agent) → 198.51.100.77</div><div style="color: #8a949d; font-size: 12px; font-family: 'JetBrains Mono', monospace">no hostname · 4444 TCP · 2s ago</div></div>
+            <button type="button" style="height: 28px; padding: 0 10px; border-radius: 6px; background: #1f2a38; border: 1px solid #2d4766; color: #8cbcff; font-size: 12px; font-weight: 600">Via Germany</button>
+            <button type="button" style="height: 28px; padding: 0 10px; border-radius: 6px; background: #182a21; border: 1px solid #2d5c43; color: #5fd39a; font-size: 12px; font-weight: 600">Direct</button>
+            <button type="button" style="height: 28px; padding: 0 10px; border-radius: 6px; background: transparent; border: 1px solid #33393f; font-size: 12px">Keep blocked</button>
+          </div>
+        </section>
+
+        <section style="background: #1f2326; border: 1px solid #2b3035; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; align-items: center"><h2 style="margin: 0; font-size: 14px; font-weight: 650">Recent events</h2><a href="#" style="margin-left: auto; font-size: 12px">All events</a></div>
+          <sc-for list="{{events}}" as="e" hint-placeholder-count="5">
+            <div style="display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; border-bottom: 1px solid #262a2e">
+              <span style="width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex: none; background: {{e.c}}"></span>
+              <div style="flex: 1; min-width: 0"><div>{{e.t}}</div><div style="color: #8a949d; font-size: 12px">{{e.d}}</div></div>
+              <span style="color: #8a949d; font-size: 12px; font-family: 'JetBrains Mono', monospace">{{e.at}}</span>
+            </div>
+          </sc-for>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:900}}">
+const D = [22,30,28,45,60,52,38,34,70,88,64,40,36,42,55,80,96,74,50,44,38,48,62,58,46,40,52,66,72,58];
+const U = [4,6,5,8,10,9,6,5,12,14,10,6,5,7,9,12,16,12,8,7,6,8,10,9,7,6,8,10,12,9];
+class Component extends DCLogic {
+  renderVals(){
+    return {
+      bars: D.map((d,i) => ({down: Math.round(d*1.25)+'px', up: Math.round(U[i]*1.25)+'px'})),
+      events: [
+        {c:'#f5a524', t:'Awaiting decision: code → github.com', d:'No rule matched · Interactive mode held it blocked', at:'13:38'},
+        {c:'#ff6b6b', t:'Blocked by rule #2 Block telemetry', d:'firefox → incoming.telemetry.mozilla.org', at:'13:36'},
+        {c:'#3daee9', t:'Proxy Germany reconnected', d:'Latency back to 48 ms after 6 s outage · fail-closed held traffic', at:'13:21'},
+        {c:'#4cc38a', t:'Network changed: Wi-Fi “Office-5G”', d:'Rules re-applied · DNS leak test passed', at:'12:58'},
+        {c:'#8a949d', t:'Profile switched to Development', d:'From Strict Security · 3 connections re-evaluated', at:'12:40'}
+      ]
+    };
+  }
+}
+</script>
+
+
+</body></html>
