@@ -1,0 +1,8 @@
+#!/bin/sh
+# The ONLY privileged entry point of the desktop app. It is started through pkexec (polkit asks for the password with the
+# message from ir.shivadev.gozargah.policy), so it must stay tiny and accept nothing but fixed words.
+set -eu
+case "${1:-}" in
+    start) exec systemctl enable --now gozargahd.service ;;
+    *) echo "usage: gozargah-service start" >&2; exit 2 ;;
+esac

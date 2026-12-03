@@ -1,0 +1,15 @@
+#!/bin/sh
+# Installing must NEVER change the network: this script creates a group and nothing else. The service is not started here
+# (the app starts it, or `sudo systemctl enable --now gozargahd`), and capture is off until the user turns it on.
+set -e
+if [ "$1" = configure ]; then
+    getent group gozargah >/dev/null || addgroup --system gozargah >/dev/null
+    if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+    cat <<'MSG'
+Gozargah is installed. Nothing was started and no network setting was changed.
+  Allow your user to control it:   sudo usermod -aG gozargah "$USER"   (then log out and in)
+  Start the service:               sudo systemctl enable --now gozargahd
+  If anything ever goes wrong:     sudo /usr/lib/gozargah/panic-reset.sh
+MSG
+fi
+exit 0

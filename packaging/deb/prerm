@@ -1,0 +1,14 @@
+#!/bin/sh
+# Before the files go away: stop the service (SIGTERM removes the firewall rules itself) and then run the reset script
+# anyway, so a crashed or killed daemon (fail-closed rules left on purpose) can never leave the machine cut off.
+set -e
+case "$1" in
+    remove|upgrade|deconfigure)
+        if [ -d /run/systemd/system ]; then
+            systemctl stop gozargahd.service || true
+            if [ "$1" = remove ]; then systemctl disable gozargahd.service >/dev/null 2>&1 || true; fi
+        fi
+        if [ "$1" = remove ] && [ -x /usr/lib/gozargah/panic-reset.sh ]; then /usr/lib/gozargah/panic-reset.sh || true; fi
+        ;;
+esac
+exit 0

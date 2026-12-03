@@ -8,3 +8,4 @@ Icon=gozargah
 Terminal=false
 Categories=Network;Security;
 StartupWMClass=gozargah-desktop
+Keywords=proxy;socks;vpn;dns;firewall;

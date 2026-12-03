@@ -91,6 +91,9 @@ fn describe_start_failure(code: Option<i32>, stderr: &str) -> String {
     }
 }
 
+/// The packaged helper that polkit knows by path (ir.shivadev.gozargah.policy); it runs `systemctl enable --now gozargahd`.
+const SERVICE_HELPER: &str = "/usr/lib/gozargah/gozargah-service";
+
 /// Ask polkit to start the system service. The only privileged action of the shell, and it goes through pkexec, so the
 /// desktop's own authentication dialog decides. Waits until the daemon's socket answers, so "success" means it runs.
 #[tauri::command]
@@ -102,7 +105,7 @@ async fn start_service() -> Result<(), String> {
         ));
     }
     let out = tokio::process::Command::new("pkexec")
-        .args(["systemctl", "enable", "--now", "gozargahd"])
+        .args([SERVICE_HELPER, "start"])
         .output()
         .await
         .map_err(|e| format!("Could not run pkexec: {e}"))?;
