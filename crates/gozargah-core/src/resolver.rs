@@ -26,6 +26,9 @@ const LOG_CAP: usize = 2000;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LogEntry {
+    /// Position in the log, assigned when the entry is stored; lets a subscriber ask for "everything after N".
+    #[serde(default)]
+    pub seq: u64,
     pub at_ms: u64,
     pub name: String,
     pub qtype: u16,
@@ -75,6 +78,7 @@ pub struct Resolver {
     cache: Mutex<HashMap<(String, u16), CacheEntry>>,
     order: Mutex<VecDeque<(String, u16)>>,
     log: Mutex<VecDeque<LogEntry>>,
+    log_seq: std::sync::atomic::AtomicU64,
     stats: Mutex<DnsStats>,
     next_canary: AtomicU64,
     canary_seen: Mutex<HashMap<String, u64>>,
@@ -128,6 +132,7 @@ impl Resolver {
             cache: Default::default(),
             order: Default::default(),
             log: Default::default(),
+            log_seq: Default::default(),
             stats: Default::default(),
             next_canary: AtomicU64::new(1),
             canary_seen: Default::default(),
@@ -142,6 +147,17 @@ impl Resolver {
             .checked_div(answered)
             .map_or(100, |p| p as u8);
         s
+    }
+
+    /// Entries newer than `seq`, oldest first (at most the log capacity).
+    pub fn log_since(&self, seq: u64) -> Vec<LogEntry> {
+        self.log
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|e| e.seq > seq)
+            .cloned()
+            .collect()
     }
 
     pub fn log(&self, limit: usize) -> Vec<LogEntry> {
@@ -201,6 +217,11 @@ impl Resolver {
                 s.upstream = upstream;
             }
         }
+        let mut e = e;
+        e.seq = self
+            .log_seq
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            + 1;
         let mut l = self.log.lock().unwrap();
         if l.len() >= LOG_CAP {
             l.pop_front();
@@ -265,6 +286,7 @@ impl Resolver {
             return w::empty_reply(query, w::RCODE_FORMERR);
         };
         let entry = |rcode: u8, answers: Vec<String>, source| LogEntry {
+            seq: 0,
             at_ms: ctx.now_ms,
             name: q.name.clone(),
             qtype: q.qtype,
@@ -392,6 +414,7 @@ impl Resolver {
     ) -> Vec<u8> {
         tracing::warn!("dns {}: {err}", q.name);
         let e = LogEntry {
+            seq: 0,
             at_ms: ctx.now_ms,
             name: q.name.clone(),
             qtype: q.qtype,
@@ -420,6 +443,7 @@ impl Resolver {
                 if let Ok(r) = plain_query(asked, query).await {
                     tracing::warn!("dns {}: DoH failed ({err}); answered in CLEAR TEXT by {asked} (fallback_plain is on)", q.name);
                     let e = LogEntry {
+                        seq: 0,
                         at_ms: ctx.now_ms,
                         name: q.name.clone(),
                         qtype: q.qtype,
@@ -699,6 +723,7 @@ mod tests {
     fn encrypted_percentage() {
         let r = Resolver::new();
         let e = |s| LogEntry {
+            seq: 0,
             at_ms: 0,
             name: "x".into(),
             qtype: 1,

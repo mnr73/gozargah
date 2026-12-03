@@ -2,6 +2,7 @@
 //! Rule: modules marked "pure" never touch the OS and are covered by unit tests.
 
 pub mod app;
+pub mod auth;
 pub mod conntable; // pure
 pub mod control;
 pub mod dnsserver;

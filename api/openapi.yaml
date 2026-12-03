@@ -1,0 +1,678 @@
+openapi: 3.0.3
+info:
+  title: Gozargah API
+  version: "1.0.0"
+  description: |
+    API of gozargahd (گذرگاه). One JSON shape for every error: `{"error": {"code": "...", "message": "..."}}`.
+
+    **Transports.** Unix socket `/run/gozargah/api.sock` (group `gozargah`, no password), loopback TCP (session required) and
+    a remote TLS listener (session + TOTP required). Passwords of upstream proxies are write-only: responses carry
+    `has_password` instead.
+
+    **Authentication over TCP.** `POST /auth/login` returns a token and sets an HttpOnly `gzg_session` cookie. Send the
+    token as `Authorization: Bearer <token>` or rely on the cookie (state-changing cookie requests need a same-origin `Origin`).
+    The first password can only be set on the machine itself (`gzg auth set-password`).
+servers:
+  - url: /api/v1
+tags:
+  - {name: auth}
+  - {name: status}
+  - {name: proxies}
+  - {name: rules}
+  - {name: profiles}
+  - {name: connections}
+  - {name: dns}
+  - {name: security}
+  - {name: settings}
+  - {name: network}
+  - {name: events}
+security:
+  - bearer: []
+  - cookie: []
+paths:
+  /auth/info:
+    get:
+      tags: [auth]
+      operationId: authInfo
+      summary: What a login form needs; whether the caller is already authenticated
+      security: []
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/AuthInfo"}}}}
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Log in with the password (and a TOTP code once TOTP is enabled)
+      security: []
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/Login"}}}
+      responses:
+        "200": {description: session created, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "429": {description: too many failed attempts (Retry-After header), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: End the session
+      responses:
+        "200": {description: ok}
+  /auth/password:
+    post:
+      tags: [auth]
+      operationId: setPassword
+      summary: Change the password (the first one can only be set through the Unix socket). Revokes every session.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/PasswordChange"}}}
+      responses:
+        "200": {description: ok}
+        "403": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /auth/totp/enroll:
+    post:
+      tags: [auth]
+      operationId: totpEnroll
+      summary: Start TOTP enrolment; returns the secret once. It is enforced only after /auth/totp/confirm.
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/TotpEnrolment"}}}}
+  /auth/totp/confirm:
+    post:
+      tags: [auth]
+      operationId: totpConfirm
+      summary: Prove the authenticator works; TOTP becomes mandatory for logins
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [code], properties: {code: {type: string, example: "123456"}}}}}
+      responses:
+        "200": {description: ok}
+        "422": {$ref: "#/components/responses/Error"}
+  /auth/totp/disable:
+    post:
+      tags: [auth]
+      operationId: totpDisable
+      summary: Turn TOTP off (needs the current password over the network)
+      requestBody:
+        content: {application/json: {schema: {type: object, properties: {current_password: {type: string}}}}}
+      responses:
+        "200": {description: ok}
+        "403": {$ref: "#/components/responses/Error"}
+  /openapi.yaml:
+    get:
+      tags: [auth]
+      operationId: openapi
+      summary: This document
+      security: []
+      responses:
+        "200": {description: the OpenAPI document, content: {application/yaml: {schema: {type: string}}}}
+  /status:
+    get:
+      tags: [status]
+      operationId: getStatus
+      summary: Dashboard summary including the VERIFIED security state
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Status"}}}}
+  /capture/enable:
+    post:
+      tags: [status]
+      operationId: enableCapture
+      summary: Install the firewall rules (listeners start first); returns the new status
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Status"}}}}
+        "500": {$ref: "#/components/responses/Error"}
+  /capture/disable:
+    post:
+      tags: [status]
+      operationId: disableCapture
+      summary: Remove the firewall rules; traffic flows normally again
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Status"}}}}
+  /config:
+    get:
+      tags: [settings]
+      operationId: getConfig
+      summary: The whole configuration (proxy passwords removed)
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: object}}}}
+  /proxies:
+    get:
+      tags: [proxies]
+      operationId: listProxies
+      summary: Proxies with their health
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/ProxyStatus"}}}}}
+    post:
+      tags: [proxies]
+      operationId: createProxy
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ProxyInput"}}}
+      responses:
+        "201": {description: created, content: {application/json: {schema: {$ref: "#/components/schemas/Id"}}}}
+        "422": {$ref: "#/components/responses/Error"}
+  /proxies/{id}:
+    parameters: [{$ref: "#/components/parameters/Id"}]
+    get:
+      tags: [proxies]
+      operationId: getProxy
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/ProxyStatus"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+    put:
+      tags: [proxies]
+      operationId: updateProxy
+      summary: Replace a proxy. Omit `password` to keep the stored one.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ProxyInput"}}}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Id"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+    delete:
+      tags: [proxies]
+      operationId: deleteProxy
+      summary: Refused while a rule, default action or the DNS route uses it
+      responses:
+        "204": {description: deleted}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /proxies/{id}/test:
+    post:
+      tags: [proxies]
+      operationId: testProxy
+      summary: Probe now - latency, exit address, UDP support
+      parameters: [{$ref: "#/components/parameters/Id"}]
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/ProxyHealth"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+  /rules:
+    get:
+      tags: [rules]
+      operationId: listRules
+      summary: Rules of the active profile (or `?profile=`), by priority
+      parameters: [{name: profile, in: query, schema: {type: string}}]
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/RuleList"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+    post:
+      tags: [rules]
+      operationId: createRule
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/RuleInput"}}}
+      responses:
+        "201": {description: created, content: {application/json: {schema: {$ref: "#/components/schemas/Id"}}}}
+        "422": {$ref: "#/components/responses/Error"}
+  /rules/{id}:
+    parameters: [{$ref: "#/components/parameters/Id"}]
+    put:
+      tags: [rules]
+      operationId: updateRule
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/RuleInput"}}}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Id"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+    delete:
+      tags: [rules]
+      operationId: deleteRule
+      responses:
+        "204": {description: deleted}
+        "404": {$ref: "#/components/responses/Error"}
+  /rules/{id}/move:
+    post:
+      tags: [rules]
+      operationId: moveRule
+      summary: Set a rule's priority (lower is checked first)
+      parameters: [{$ref: "#/components/parameters/Id"}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [priority], properties: {priority: {type: integer}}}}}
+      responses:
+        "200": {description: ok}
+        "404": {$ref: "#/components/responses/Error"}
+  /rules/{id}/enabled:
+    post:
+      tags: [rules]
+      operationId: setRuleEnabled
+      parameters: [{$ref: "#/components/parameters/Id"}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [enabled], properties: {enabled: {type: boolean}}}}}
+      responses:
+        "200": {description: ok}
+        "404": {$ref: "#/components/responses/Error"}
+  /rules/from-connection/{conn_id}:
+    post:
+      tags: [rules]
+      operationId: createRuleFromConnection
+      summary: Build a rule from a connection in the table (default match - its application and destination)
+      parameters: [{name: conn_id, in: path, required: true, schema: {type: integer, format: int64}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/FromConnection"}}}
+      responses:
+        "201": {description: created, content: {application/json: {schema: {$ref: "#/components/schemas/Id"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /profiles:
+    get:
+      tags: [profiles]
+      operationId: listProfiles
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/ProfileList"}}}}
+    post:
+      tags: [profiles]
+      operationId: createProfile
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ProfileInput"}}}
+      responses:
+        "201": {description: created, content: {application/json: {schema: {$ref: "#/components/schemas/Id"}}}}
+        "422": {$ref: "#/components/responses/Error"}
+  /profiles/{id}:
+    parameters: [{$ref: "#/components/parameters/Id"}]
+    patch:
+      tags: [profiles]
+      operationId: updateProfile
+      summary: "Rename, recolour (`color: null` clears it) or change the default action"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ProfilePatch"}}}
+      responses:
+        "200": {description: ok}
+        "404": {$ref: "#/components/responses/Error"}
+    delete:
+      tags: [profiles]
+      operationId: deleteProfile
+      summary: The active profile cannot be deleted
+      responses:
+        "204": {description: deleted}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /profiles/{id}/activate:
+    post:
+      tags: [profiles]
+      operationId: activateProfile
+      parameters: [{$ref: "#/components/parameters/Id"}]
+      responses:
+        "200": {description: ok}
+        "404": {$ref: "#/components/responses/Error"}
+  /connections:
+    get:
+      tags: [connections]
+      operationId: listConnections
+      summary: Newest first, filtered, cursor-paginated (`next_before` -> `before`)
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 100}}
+        - {name: before, in: query, schema: {type: integer, format: int64}, description: only ids lower than this}
+        - {name: exe, in: query, schema: {type: string}, description: substring of the executable path}
+        - {name: domain, in: query, schema: {type: string}, description: substring of the destination name}
+        - {name: action, in: query, schema: {type: string, enum: [direct, block, proxy]}}
+        - {name: proxy, in: query, schema: {type: string}}
+        - {name: proto, in: query, schema: {type: string, enum: [tcp, udp]}}
+        - {name: port, in: query, schema: {type: integer}}
+        - {name: open, in: query, schema: {type: boolean}}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/ConnectionPage"}}}}
+        "422": {$ref: "#/components/responses/Error"}
+  /connections/{id}:
+    get:
+      tags: [connections]
+      operationId: getConnection
+      summary: One connection with its decision trace and a human explanation
+      parameters: [{name: id, in: path, required: true, schema: {type: integer, format: int64}}]
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/ConnectionDetail"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+  /dns/settings:
+    get:
+      tags: [dns]
+      operationId: getDns
+      summary: DNS settings, resolver statistics and the protections found in the running ruleset
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: object}}}}
+  /dns/queries:
+    get:
+      tags: [dns]
+      operationId: listDnsQueries
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, default: 100, maximum: 2000}}
+        - {name: since, in: query, schema: {type: integer, format: int64}, description: entries newer than this seq, oldest first}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/DnsLogEntry"}}}}}
+  /dns/resolve:
+    post:
+      tags: [dns]
+      operationId: resolveName
+      summary: Resolve a name through the full path exactly as an application would
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [name], properties: {name: {type: string}, qtype: {type: string, enum: [A, AAAA]}}}}}
+      responses:
+        "200": {description: ok}
+        "422": {$ref: "#/components/responses/Error"}
+  /dns/leak-test:
+    post:
+      tags: [dns]
+      operationId: runLeakTests
+      summary: Run every leak test now (DNS, IP, IPv6, UDP, kill switch)
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: array, items: {type: object}}}}}
+    get:
+      tags: [dns]
+      operationId: getLeakTests
+      summary: Results of the last run
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: array, items: {type: object}}}}}
+  /security:
+    get:
+      tags: [security]
+      operationId: getSecurity
+      summary: Verified state, features read from the running ruleset, leak tests, and the settings behind them
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: object}}}}
+  /security/verify:
+    post:
+      tags: [security]
+      operationId: verifySecurity
+      summary: Re-read the firewall now, repair it if it drifted, and report
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: object}}}}
+  /settings:
+    get:
+      tags: [settings]
+      operationId: getSettings
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: object}}}}
+    patch:
+      tags: [settings]
+      operationId: patchSettings
+      summary: Partial update; capture is re-applied when something it depends on changed
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/SettingsPatch"}}}
+      responses:
+        "200": {description: the new settings}
+        "422": {$ref: "#/components/responses/Error"}
+  /bypass:
+    put:
+      tags: [settings]
+      operationId: setBypass
+      summary: Replace the list of executables that are never captured (the proxy core)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [exes], properties: {exes: {type: array, items: {type: string}}}}}}
+      responses:
+        "200": {description: ok}
+        "422": {$ref: "#/components/responses/Error"}
+  /network:
+    get:
+      tags: [network]
+      operationId: getNetwork
+      summary: Interfaces, addresses, IPv4 routes, default route, resolvers (read-only)
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: object}}}}
+  /events:
+    get:
+      tags: [events]
+      operationId: events
+      summary: WebSocket - typed JSON messages
+      description: |
+        Upgrade to a WebSocket. Optional `?channels=connections,events,status,dns`.
+        Client messages: `{"op":"subscribe","channels":[...]}`, `{"op":"ping"}`.
+        Server messages (`type`): `hello`, `status` (full object, when it changed), `connections` (`opened`, `closed`; batched every 500 ms),
+        `events` (`items`), `dns` (`entries`, each with `seq`), `lagged` (`missed`: refetch with REST), `subscribed`, `pong`, `error`.
+      responses:
+        "101": {description: switching protocols}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+    cookie: {type: apiKey, in: cookie, name: gzg_session}
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string}}
+  responses:
+    Error:
+      description: error
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string, enum: [invalid, not_found, unauthorized, forbidden, setup_required, rate_limited, too_large, system]}
+            message: {type: string}
+    Id: {type: object, required: [id], properties: {id: {type: string}}}
+    AuthInfo:
+      type: object
+      required: [password_set, totp_enabled, authenticated, transport, api_version]
+      properties:
+        password_set: {type: boolean}
+        totp_enabled: {type: boolean}
+        authenticated: {type: boolean}
+        transport: {type: string, enum: [unix, loopback, remote]}
+        api_version: {type: integer}
+    Login:
+      type: object
+      required: [password]
+      properties: {password: {type: string}, totp: {type: string, example: "123456"}}
+    Session:
+      type: object
+      required: [token, expires_in]
+      properties: {token: {type: string}, expires_in: {type: integer}}
+    PasswordChange:
+      type: object
+      required: [new_password]
+      properties: {current_password: {type: string}, new_password: {type: string, minLength: 10}}
+    TotpEnrolment:
+      type: object
+      properties: {secret: {type: string}, otpauth_uri: {type: string}, enforced: {type: boolean}, next: {type: string}}
+    Action:
+      oneOf:
+        - {type: object, required: [type, proxy_id], properties: {type: {type: string, enum: [proxy]}, proxy_id: {type: string}}}
+        - {type: object, required: [type], properties: {type: {type: string, enum: [direct]}}}
+        - {type: object, required: [type], properties: {type: {type: string, enum: [block]}}}
+    Matcher:
+      type: object
+      required: [type]
+      description: "`type` is one of app (exe), app_name (name), cmdline (glob), domain_exact (domain), domain_suffix (suffix), domain_keyword (keyword), domain_regex (regex), ip (ip), cidr (cidr), port (from,to), protocol (proto: tcp|udp), unknown_process"
+      properties:
+        type: {type: string, enum: [app, app_name, cmdline, domain_exact, domain_suffix, domain_keyword, domain_regex, ip, cidr, port, protocol, unknown_process]}
+      additionalProperties: true
+    ProxyInput:
+      type: object
+      required: [name, kind, host, port]
+      properties:
+        id: {type: string, description: "[A-Za-z0-9_-]{1,48}; generated when omitted"}
+        name: {type: string}
+        kind: {type: string, enum: [socks5, http, https]}
+        host: {type: string}
+        port: {type: integer, minimum: 1, maximum: 65535}
+        username: {type: string, nullable: true}
+        password: {type: string, writeOnly: true}
+        udp: {type: string, enum: [auto, "on", "off"], default: auto}
+        color: {type: string, nullable: true}
+    Proxy:
+      type: object
+      required: [id, name, kind, host, port, has_password, udp]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        kind: {type: string, enum: [socks5, http, https]}
+        host: {type: string}
+        port: {type: integer}
+        username: {type: string, nullable: true}
+        has_password: {type: boolean}
+        udp: {type: string, enum: [auto, "on", "off"]}
+        color: {type: string, nullable: true}
+    ProxyHealth:
+      type: object
+      properties:
+        state: {type: string, enum: [unknown, up, degraded, down]}
+        latency_ms: {type: integer, nullable: true}
+        exit_ip: {type: string, nullable: true}
+        udp: {type: boolean, nullable: true}
+        last_ok_ms: {type: integer, nullable: true}
+        last_error: {type: string, nullable: true}
+        fails: {type: integer}
+    ProxyStatus:
+      type: object
+      properties:
+        proxy: {$ref: "#/components/schemas/Proxy"}
+        health: {$ref: "#/components/schemas/ProxyHealth"}
+    Rule:
+      type: object
+      required: [id, priority, enabled, matchers, action]
+      properties:
+        id: {type: string}
+        priority: {type: integer}
+        group: {type: string, nullable: true}
+        enabled: {type: boolean}
+        matchers: {type: array, items: {$ref: "#/components/schemas/Matcher"}}
+        action: {$ref: "#/components/schemas/Action"}
+        expires_at: {type: integer, nullable: true, description: unix seconds}
+        note: {type: string, nullable: true}
+    RuleInput:
+      type: object
+      required: [action]
+      properties:
+        id: {type: string}
+        group: {type: string, nullable: true}
+        enabled: {type: boolean, default: true}
+        matchers: {type: array, items: {$ref: "#/components/schemas/Matcher"}, description: ALL must match; empty matches everything}
+        action: {$ref: "#/components/schemas/Action"}
+        expires_at: {type: integer, nullable: true}
+        note: {type: string, nullable: true}
+        priority: {type: integer, description: default - after every existing rule}
+        profile: {type: string, description: "create only: default is the active profile"}
+    RuleList:
+      type: object
+      properties:
+        profile: {type: string}
+        default_action: {$ref: "#/components/schemas/Action"}
+        rules: {type: array, items: {$ref: "#/components/schemas/Rule"}}
+    FromConnection:
+      type: object
+      required: [action]
+      properties:
+        action: {$ref: "#/components/schemas/Action"}
+        match_on: {type: array, items: {type: string, enum: [app, domain, ip, port, proto]}}
+        note: {type: string}
+        priority: {type: integer}
+    ProfileInput:
+      type: object
+      required: [name, default_action]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        color: {type: string, nullable: true}
+        default_action: {$ref: "#/components/schemas/Action"}
+    ProfilePatch:
+      type: object
+      properties:
+        name: {type: string}
+        color: {type: string, nullable: true}
+        default_action: {$ref: "#/components/schemas/Action"}
+    ProfileList:
+      type: object
+      properties:
+        active: {type: string}
+        profiles:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string}
+              name: {type: string}
+              color: {type: string, nullable: true}
+              rules: {type: integer}
+              default_action: {$ref: "#/components/schemas/Action"}
+    Connection:
+      type: object
+      properties:
+        id: {type: integer, format: int64}
+        pid: {type: integer, nullable: true}
+        uid: {type: integer, nullable: true}
+        exe: {type: string, nullable: true}
+        src: {type: string}
+        dst_ip: {type: string}
+        dst_domain: {type: string, nullable: true}
+        dst_port: {type: integer}
+        proto: {type: string, enum: [tcp, udp]}
+        action: {$ref: "#/components/schemas/Action"}
+        rule_id: {type: string, nullable: true}
+        proxy_id: {type: string, nullable: true}
+        bytes_up: {type: integer}
+        bytes_down: {type: integer}
+        started_ms: {type: integer}
+        ended_ms: {type: integer, nullable: true}
+        trace: {type: array, items: {type: object}}
+        error: {type: string, nullable: true}
+    ConnectionPage:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/Connection"}}
+        next_before: {type: integer, format: int64, nullable: true}
+    ConnectionDetail:
+      type: object
+      properties:
+        connection: {$ref: "#/components/schemas/Connection"}
+        explanation: {type: array, items: {type: string}}
+    DnsLogEntry:
+      type: object
+      properties:
+        seq: {type: integer, format: int64}
+        at_ms: {type: integer}
+        name: {type: string}
+        qtype: {type: integer}
+        rcode: {type: integer}
+        answers: {type: array, items: {type: string}}
+        latency_ms: {type: integer}
+        source: {type: string}
+        exe: {type: string, nullable: true}
+        pid: {type: integer, nullable: true}
+    SettingsPatch:
+      type: object
+      properties:
+        lan_bypass: {type: boolean}
+        ipv6: {type: string, enum: [block, pass]}
+        kill_switch: {type: string, enum: ["on", "off"]}
+        listen_port: {type: integer}
+        dns_enabled: {type: boolean}
+        dns_provider: {type: string, description: "cloudflare | google | quad9 | adguard | custom"}
+        dns_custom_url: {type: string}
+        dns_bootstrap: {type: array, items: {type: string}}
+        dns_route: {type: object, description: '{"type":"auto"} | {"type":"direct"} | {"type":"proxy","proxy_id":"..."}'}
+        dns_fallback_plain: {type: boolean}
+        dns_block_dot: {type: boolean}
+        dns_block_known_doh: {type: boolean}
+        dns_ca_file: {type: string}
+        dns_port: {type: integer}
+    Status:
+      type: object
+      description: Everything the dashboard needs. `security.state` is read back from the running firewall, never assumed.
+      properties:
+        enabled: {type: boolean}
+        active_profile: {type: string}
+        profile_name: {type: string}
+        listen_port: {type: integer}
+        security: {type: object}
+        features: {type: object}
+        dns: {type: object}
+        kill_switch: {type: string}
+        leak_tests: {type: array, items: {type: object}}
+        ipv6: {type: string}
+        proxies: {type: array, items: {$ref: "#/components/schemas/ProxyStatus"}}
+        connections: {type: integer}
+        version: {type: string}

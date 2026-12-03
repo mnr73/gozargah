@@ -22,6 +22,10 @@ struct Cli {
         global = true
     )]
     socket: PathBuf,
+    /// Unix socket of the HTTP API (used by `gzg auth`).
+    /// Default: `api.sock` next to --socket.
+    #[arg(long, env = "GOZARGAH_API_SOCKET", global = true)]
+    api_socket: Option<PathBuf>,
     /// Print raw JSON instead of tables.
     #[arg(long, global = true)]
     json: bool,
@@ -51,6 +55,11 @@ enum Cmd {
     },
     /// Processes that are never captured (the proxy core itself). Replaces the list.
     Bypass { exes: Vec<String> },
+    /// Password and TOTP for the HTTP API (loopback / remote access).
+    Auth {
+        #[command(subcommand)]
+        cmd: AuthCmd,
+    },
     /// Recent connections, newest first.
     Conns {
         #[arg(short, long, default_value_t = 30)]
@@ -206,6 +215,93 @@ enum ProfileCmd {
     Rm {
         id: String,
     },
+}
+
+#[derive(Subcommand)]
+enum AuthCmd {
+    /// Is a password set, is TOTP enabled.
+    Info,
+    /// Set or change the API password (asked without echo, or read from stdin when piped).
+    SetPassword,
+    /// Start TOTP enrolment: prints the secret and an otpauth:// URI for your authenticator app.
+    TotpEnroll,
+    /// Finish enrolment with a code from the app; from then on logins need a code.
+    TotpConfirm { code: String },
+    /// Turn TOTP off.
+    TotpDisable,
+}
+
+/// One HTTP/1.1 request over the API's Unix socket (the socket needs no login: file permissions decide).
+async fn api(cli: &Cli, method: &str, path: &str, body: Option<Value>) -> Result<Value> {
+    use tokio::io::AsyncReadExt;
+    let sock = cli.api_socket.clone().unwrap_or_else(|| {
+        cli.socket
+            .parent()
+            .unwrap_or_else(|| std::path::Path::new("."))
+            .join("api.sock")
+    });
+    let mut st = tokio::net::UnixStream::connect(&sock).await.map_err(|e| {
+        anyhow!(
+            "cannot reach the API socket {} ({e}); is gozargahd running?",
+            sock.display()
+        )
+    })?;
+    let b = body.map(|b| b.to_string()).unwrap_or_default();
+    let req = format!(
+        "{method} /api/v1{path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{b}",
+        b.len()
+    );
+    st.write_all(req.as_bytes()).await?;
+    let mut buf = Vec::new();
+    st.read_to_end(&mut buf).await?;
+    let text = String::from_utf8_lossy(&buf).into_owned();
+    let (head, rest) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
+    let status: u16 = head
+        .lines()
+        .next()
+        .and_then(|l| l.split_whitespace().nth(1))
+        .and_then(|c| c.parse().ok())
+        .ok_or_else(|| anyhow!("malformed answer from the API"))?;
+    let mut body = rest.to_string();
+    if head.to_lowercase().contains("transfer-encoding: chunked") {
+        let (mut out, mut r) = (String::new(), rest);
+        while let Some((len, tail)) = r.split_once("\r\n") {
+            let n = usize::from_str_radix(len.trim(), 16).unwrap_or(0);
+            if n == 0 || tail.len() < n {
+                break;
+            }
+            out.push_str(&tail[..n]);
+            r = tail.get(n + 2..).unwrap_or("");
+        }
+        body = out;
+    }
+    let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+    if status >= 400 {
+        bail!(
+            "{}",
+            v["error"]["message"].as_str().unwrap_or("request failed")
+        );
+    }
+    Ok(v)
+}
+
+/// Read a password: without echo on a terminal, one line from stdin otherwise. Never from the command line.
+fn read_password(prompt: &str) -> Result<String> {
+    use std::io::{BufRead, IsTerminal, Write};
+    let tty = std::io::stdin().is_terminal();
+    let mut line = String::new();
+    if tty {
+        eprint!("{prompt}");
+        std::io::stderr().flush()?;
+        let _ = std::process::Command::new("stty").arg("-echo").status();
+        let r = std::io::stdin().lock().read_line(&mut line);
+        let _ = std::process::Command::new("stty").arg("echo").status();
+        eprintln!();
+        r?;
+    } else {
+        std::io::stdin().lock().read_line(&mut line)?;
+    }
+    Ok(line.trim_end_matches(['\r', '\n']).to_string())
 }
 
 async fn ask(cli: &Cli, req: Request) -> Result<Value> {
@@ -805,6 +901,74 @@ async fn main() -> Result<()> {
                 println!("removed {id}");
             }
         },
+        Cmd::Auth { cmd } => {
+            match cmd {
+                AuthCmd::Info => {
+                    let d = api(&cli, "GET", "/auth/info", None).await?;
+                    if !out(&cli, &d) {
+                        println!(
+                            "password: {}   TOTP: {}",
+                            if d["password_set"] == true {
+                                "set"
+                            } else {
+                                "NOT set"
+                            },
+                            if d["totp_enabled"] == true {
+                                "enabled"
+                            } else {
+                                "off"
+                            }
+                        );
+                    }
+                }
+                AuthCmd::SetPassword => {
+                    let pw = read_password("new password (min 10 characters): ")?;
+                    if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+                        let again = read_password("again: ")?;
+                        if again != pw {
+                            bail!("the two entries differ");
+                        }
+                    }
+                    api(
+                        &cli,
+                        "POST",
+                        "/auth/password",
+                        Some(serde_json::json!({"new_password": pw})),
+                    )
+                    .await?;
+                    println!("password set; every existing login session was ended");
+                }
+                AuthCmd::TotpEnroll => {
+                    let d = api(&cli, "POST", "/auth/totp/enroll", None).await?;
+                    if !out(&cli, &d) {
+                        println!("secret:  {}", s(&d, "secret"));
+                        println!("uri:     {}", s(&d, "otpauth_uri"));
+                        println!("Add it to your authenticator app, then run: gzg auth totp-confirm <code>");
+                        println!("Until then TOTP is NOT required.");
+                    }
+                }
+                AuthCmd::TotpConfirm { code } => {
+                    api(
+                        &cli,
+                        "POST",
+                        "/auth/totp/confirm",
+                        Some(serde_json::json!({"code": code})),
+                    )
+                    .await?;
+                    println!("TOTP is enabled: logins over the network now need a code");
+                }
+                AuthCmd::TotpDisable => {
+                    api(
+                        &cli,
+                        "POST",
+                        "/auth/totp/disable",
+                        Some(serde_json::json!({})),
+                    )
+                    .await?;
+                    println!("TOTP is off");
+                }
+            }
+        }
         Cmd::Bypass { exes } => {
             ask(&cli, Request::BypassSet { exes: exes.clone() }).await?;
             println!(

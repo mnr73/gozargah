@@ -47,3 +47,12 @@ The host is the owner's daily machine and it reaches the internet through v2rayN
 - Never trust a green test you have not seen fail: for the resolver-reply bug the regression test was verified by re-introducing the bug (25/25 lost) and then fixing it.
 - Sockets that answer clients (DNS listeners, TPROXY listener) must carry `BYPASS_MARK`, or replies to non-LAN addresses are captured.
 - Keep `cargo fmt` in mind before any scripted edit: use `read_file`+`patch`, or regex with an assert.
+
+## HTTP API (phase 3)
+- Crate `crates/gozargah-api`; spec `api/openapi.yaml` is the single source of truth, `scripts/gen-api-types.sh` makes `api/schema.d.ts`.
+  Adding a route = router + spec. A unit test fails when the router and the spec list different paths; `scripts/api-contract-test.py` fails when a response no longer matches its schema (add the new call there).
+- Run lab tests: `scripts/test.sh -p gozargah-api` (unit + integration), `scripts/run-all-tests.sh` (includes `e2e-api.sh`).
+- Daemon env: `GOZARGAH_API_SOCKET` (default next to the control socket), `GOZARGAH_API_LISTEN=127.0.0.1:7878`, `GOZARGAH_API_TLS=addr:port`,
+  `GOZARGAH_API_TLS_NAMES`, `GOZARGAH_API_CERT/KEY`, `GOZARGAH_UI_DIR`, `GOZARGAH_API_ORIGINS`, `GOZARGAH_AUTH` (auth.json).
+- First password: `gzg auth set-password` (Unix socket only). TOTP: `gzg auth totp-enroll` then `totp-confirm <code>`.
+- Never return `Proxy.auth.pass` from the API (use `ProxyView`); never add an endpoint that takes a shell command or a raw nft string.

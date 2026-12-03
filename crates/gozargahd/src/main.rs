@@ -5,11 +5,15 @@
 //! `GOZARGAH_KEEP_RULES=1`, in which case the rules stay and, with no relay, capture fails closed.
 //! A crash (SIGKILL) always leaves rules in place = fail-closed; the next start replaces or removes them.
 
+use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
+use gozargah_api::{ApiState, Options};
 use gozargah_core::app::App;
+use gozargah_core::auth::AuthStore;
 use gozargah_core::control;
 use gozargah_core::net::now_ms;
 use gozargah_core::store::Store;
@@ -74,6 +78,103 @@ async fn main() -> Result<()> {
     );
 
     tokio::spawn(control::serve(app.clone(), listener));
+
+    // HTTP/WebSocket API. Credentials live next to the config. Every listener is optional and OFF unless asked for.
+    let state_dir = cfg_path
+        .parent()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let auth = Arc::new(
+        AuthStore::open(env_path(
+            "GOZARGAH_AUTH",
+            &state_dir.join("auth.json").to_string_lossy(),
+        ))
+        .context("opening the credential store")?,
+    );
+    let secure = std::env::var_os("GOZARGAH_API_TLS").is_some();
+    let api = ApiState::new(
+        app.clone(),
+        auth.clone(),
+        Options {
+            static_dir: std::env::var_os("GOZARGAH_UI_DIR").map(PathBuf::from),
+            allowed_origins: std::env::var("GOZARGAH_API_ORIGINS")
+                .map(|v| {
+                    v.split(',')
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default(),
+            secure_cookie: secure,
+        },
+    );
+    // The API is a convenience layer: if its socket cannot be created the daemon keeps capturing and says so.
+    let api_sock = std::env::var_os("GOZARGAH_API_SOCKET").map_or_else(
+        || {
+            sock_path
+                .parent()
+                .unwrap_or_else(|| std::path::Path::new("."))
+                .join("api.sock")
+        },
+        PathBuf::from,
+    );
+    match gozargah_api::serve::bind_unix(&api_sock, group_id("gozargah")).await {
+        Ok(l) => {
+            tokio::spawn(gozargah_api::serve::serve_unix(api.clone(), l));
+            tracing::info!("api: unix socket {}", api_sock.display());
+        }
+        Err(e) => tracing::error!(
+            "api: cannot bind {}: {e}; the HTTP API is NOT available",
+            api_sock.display()
+        ),
+    }
+    if let Ok(addr) = std::env::var("GOZARGAH_API_LISTEN") {
+        let addr: SocketAddr = addr
+            .parse()
+            .with_context(|| format!("GOZARGAH_API_LISTEN={addr:?}"))?;
+        let api2 = api.clone();
+        tokio::spawn(async move {
+            if let Err(e) = gozargah_api::serve::serve_tcp(api2, addr).await {
+                tracing::error!("api tcp listener: {e}");
+            }
+        });
+        tracing::info!("api: http://{addr} (loopback only; login required)");
+    }
+    if let Ok(addr) = std::env::var("GOZARGAH_API_TLS") {
+        let addr: SocketAddr = addr
+            .parse()
+            .with_context(|| format!("GOZARGAH_API_TLS={addr:?}"))?;
+        let names: Vec<String> = std::env::var("GOZARGAH_API_TLS_NAMES")
+            .map(|v| {
+                v.split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let cert = std::env::var_os("GOZARGAH_API_CERT").map(PathBuf::from);
+        let key = std::env::var_os("GOZARGAH_API_KEY").map(PathBuf::from);
+        let tls = gozargah_api::tls::load(cert.as_deref(), key.as_deref(), &state_dir, &names)
+            .context("TLS certificate for the remote API")?;
+        if !auth.info().totp_enabled {
+            tracing::warn!("api: remote listener is up but TOTP is not enrolled, so nobody can log in remotely yet");
+        }
+        tracing::info!(
+            "api: https://{addr}  certificate sha256 {}{}",
+            tls.fingerprint,
+            if tls.generated {
+                " (self-signed, just generated)"
+            } else {
+                ""
+            }
+        );
+        let api2 = api.clone();
+        tokio::spawn(async move {
+            if let Err(e) = gozargah_api::serve::serve_tls(api2, addr, tls.config).await {
+                tracing::error!("api tls listener: {e}");
+            }
+        });
+    }
 
     if let Err(e) = app.startup().await {
         // stay up so the user can see the error with `gzg status` and fix it; capture is NOT active

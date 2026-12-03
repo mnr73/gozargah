@@ -271,6 +271,7 @@ if [ "$DRY" = 1 ]; then say "  [dry-run] systemd-run transient unit with the pac
      -p LockPersonality=yes -p MemoryDenyWriteExecute=yes -p RestrictAddressFamilies="AF_UNIX AF_INET AF_INET6 AF_NETLINK" \
      -p SystemCallArchitectures=native -p RuntimeDirectory=gozargah-test \
      -E GOZARGAH_CONFIG="$URUN/unit-config.json" -E GOZARGAH_SOCKET="$URUN/unit.sock" -E RUST_LOG=info \
+     -E GOZARGAH_API_LISTEN=127.0.0.1:17878 -E GOZARGAH_API_TLS=127.0.0.1:17879 \
      "$BIN/gozargahd" >/dev/null 2>"$SRERR"
   sleep 1.5
   if systemctl is-active --quiet $unit; then
@@ -281,6 +282,20 @@ if [ "$DRY" = 1 ]; then say "  [dry-run] systemd-run transient unit with the pac
     GOZARGAH_SOCKET="$URUN/unit.sock" "$GZG" bypass '*/sing-box' '*/xray' '*/v2rayN' >/dev/null 2>&1
     out=$(GOZARGAH_SOCKET="$URUN/unit.sock" "$GZG" enable 2>&1)
     case "$(GOZARGAH_SOCKET="$URUN/unit.sock" "$GZG" status 2>&1)" in *VERIFIED*) pass "8b. enable works under the hardened unit (nft, ip, netlink, SO_MARK, TPROXY sockets all permitted)";; *) fail "8b. enable failed under the unit: $(echo "$out" | head -2)"; journalctl -u $unit -n 8 --no-pager 2>/dev/null | sed 's/^/        /';; esac
+    # the HTTP API under the same hardening: unix socket, loopback login wall, TLS with the generated certificate
+    [ -S "$URUN/api.sock" ] && pass "8c1. API socket exists under the hardened unit ($(stat -c %a "$URUN/api.sock"))" || fail "8c1. no API socket in $URUN"
+    code=$(curl -s -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:17878/api/v1/status)
+    [ "$code" = 401 ] && pass "8c2. loopback API refuses an unauthenticated request (401)" || fail "8c2. loopback API answered $code"
+    code=$(curl -s -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:17878/api/v1/openapi.yaml)
+    [ "$code" = 200 ] && pass "8c3. the OpenAPI document is public" || fail "8c3. openapi.yaml answered $code"
+    code=$(curl -s -m 5 -k -o /dev/null -w '%{http_code}' https://127.0.0.1:17879/api/v1/auth/info)
+    [ "$code" = 200 ] && pass "8c4. the TLS listener answers (self-signed certificate was generated in $URUN)" || fail "8c4. TLS listener answered $code"
+    code=$(curl -s -m 5 -o /dev/null -w '%{http_code}' https://127.0.0.1:17879/api/v1/auth/info)
+    [ "$code" != 200 ] && pass "8c5. curl WITHOUT -k refuses the self-signed certificate (it is not silently trusted)" || fail "8c5. the certificate verified without -k?"
+    code=$(curl -s -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:17879/api/v1/auth/info)
+    [ "$code" != 200 ] && pass "8c6. plain HTTP on the TLS port is not served" || fail "8c6. plain HTTP was served on the TLS port"
+    fp=$(openssl x509 -in "$URUN/cert.pem" -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2)
+    [ -n "$fp" ] && grep -q "$fp" <(journalctl -u $unit --no-pager 2>/dev/null) && pass "8c7. the certificate fingerprint was logged for first-use verification" || note "8c7. fingerprint not found in the journal (openssl/journal unavailable?)"
     internet_ok && pass "8c. internet works under the hardened unit" || { fail "8c. internet DOWN: restoring"; systemctl stop $unit; cleanup; exit 4; }
     systemctl stop $unit; sleep 1
     nft list tables | grep -q 'inet gozargah' && fail "8d. rules were left behind after stopping the unit" || pass "8d. stopping the unit (SIGTERM) removed the rules"

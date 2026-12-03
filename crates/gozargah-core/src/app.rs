@@ -314,6 +314,73 @@ impl App {
         })
     }
 
+    /// Replace a proxy in place (same id). Rules and the DNS route keep pointing at it.
+    pub fn proxy_update(&self, id: &str, mut p: Proxy) -> Result<(), AppError> {
+        self.mutate(|c| {
+            let slot = c
+                .proxies
+                .iter_mut()
+                .find(|x| x.id == id)
+                .ok_or_else(|| AppError::NotFound(format!("proxy {id}")))?;
+            p.id = id.to_string();
+            // an update that omits the password keeps the stored one (the API never returns it)
+            if let (Some(new), Some(old)) = (p.auth.as_mut(), slot.auth.as_ref()) {
+                if new.pass.is_empty() && new.user == old.user {
+                    new.pass = old.pass.clone();
+                }
+            }
+            *slot = p;
+            Ok(())
+        })
+    }
+
+    /// Replace a rule's content, keeping its id and profile. Priority is only changed when given.
+    pub fn rule_update(
+        &self,
+        id: &str,
+        mut r: Rule,
+        priority: Option<i32>,
+    ) -> Result<(), AppError> {
+        self.mutate(|c| {
+            for p in &mut c.profiles {
+                if let Some(slot) = p.rules.iter_mut().find(|x| x.id == id) {
+                    r.id = id.to_string();
+                    r.priority = priority.unwrap_or(slot.priority);
+                    *slot = r;
+                    return Ok(());
+                }
+            }
+            Err(AppError::NotFound(format!("rule {id}")))
+        })
+    }
+
+    /// Rename / recolour a profile and change its default action. Rules are managed through the rule calls.
+    pub fn profile_update(
+        &self,
+        id: &str,
+        name: Option<String>,
+        color: Option<Option<String>>,
+        default_action: Option<Action>,
+    ) -> Result<(), AppError> {
+        self.mutate(|c| {
+            let p = c
+                .profiles
+                .iter_mut()
+                .find(|p| p.id == id)
+                .ok_or_else(|| AppError::NotFound(format!("profile {id}")))?;
+            if let Some(n) = name {
+                p.name = n;
+            }
+            if let Some(col) = color {
+                p.color = col;
+            }
+            if let Some(a) = default_action {
+                p.default_action = a;
+            }
+            Ok(())
+        })
+    }
+
     pub fn profile_add(&self, mut p: Profile) -> Result<String, AppError> {
         self.mutate(|c| {
             if p.id.is_empty() {

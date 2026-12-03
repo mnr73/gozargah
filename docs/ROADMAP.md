@@ -7,7 +7,7 @@
 | 0 | **Spike (فاز تستی)**: اثبات capture، تشخیص پروسه، SOCKS5، fail-closed، DNS | `phases/phase-0-spike.md` | [x] lab کامل + تست host واقعی (۵۰/۵۰)
 | 1 | Core daemon: relay، rules، proxies، profiles، CLI، systemd | `phases/phase-1-core.md` | [x] کد، lab، و اجرای واقعی زیر systemd با hardening (host)
 | 2 | DNS (DoH)، قوانین دامنه‌ای، kill switch، IPv6، leak tests | `phases/phase-2-dns-and-leak-protection.md` | [x] lab + host (DoH واقعی از Cloudflare روی پراکسی)؛ مرورگر/Flatpak/Docker-FORWARD/TUN مانده
-| 3 | API (REST + WS)، Unix socket، وب ریموت با TLS+TOTP | `phases/phase-3-api.md` | [ ] |
+| 3 | API (REST + WS)، Unix socket، وب ریموت با TLS+TOTP | `phases/phase-3-api.md` | [x] lab + contract/امنیت + host (۵۶/۵۶، unit با hardening) |
 | 4 | UI مشترک Vue + Tauri دسکتاپ + وب | `phases/phase-4-ui.md` | [ ] |
 | — | **MVP = فازهای ۰ تا ۴** | | |
 | 5 | Firewall policies، Interactive، Learning mode | `phases/phase-5-firewall-interactive.md` | [ ] |
@@ -32,3 +32,5 @@
 | 2026-12-03 | 2 | resolver داخلی + DoH (TLS واقعی، گواهی تأییدشده) + sniffing + kill switch + IPv6 block + leak tests + netlink watcher. ۹۶ تست واحد + ۷ suite e2e سبز. ۳ باگ واقعی پیدا و اصلاح شد (resolver reply capture، flush cache، self-trigger). مانده: DoH اینترنتی، مرورگر واقعی، host |
 
 | 2026-12-03 | 0-2 | تست host واقعی (v2rayN، systemd-resolved، docker): ۵۰ PASS / ۰ FAIL؛ بدون loop، صفر نشت DNS، kill switch، یونیت hardened، بازگشت کامل وضعیت |
+| 2026-12-03 | 3 | API: REST (۴۴ عملیات) + WebSocket + Unix/loopback/TLS، argon2 + TOTP، rate-limit، CSRF/Origin؛ contract test با spec؛ همه تست‌ها سبز |
+| 2026-12-03 | 3 | تست host با API زیر unit سخت‌گیرانهٔ systemd: ۵۶ PASS / ۰ FAIL |

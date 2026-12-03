@@ -18,6 +18,9 @@ tracing.workspace = true
 rustls.workspace = true
 tokio-rustls.workspace = true
 rustls-pki-types.workspace = true
+argon2.workspace = true
+ring.workspace = true
+data-encoding.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

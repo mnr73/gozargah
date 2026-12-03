@@ -93,6 +93,9 @@ pub struct Reply {
     pub data: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// Machine-readable failure class for the HTTP API: `not_found`, `invalid` or `system`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
 }
 
 fn ok(v: impl Serialize) -> Reply {
@@ -100,6 +103,7 @@ fn ok(v: impl Serialize) -> Reply {
         ok: true,
         data: Some(serde_json::to_value(v).unwrap_or(Value::Null)),
         error: None,
+        kind: None,
     }
 }
 fn err(e: impl ToString) -> Reply {
@@ -107,12 +111,27 @@ fn err(e: impl ToString) -> Reply {
         ok: false,
         data: None,
         error: Some(e.to_string()),
+        kind: Some("invalid".into()),
     }
+}
+fn not_found(e: impl ToString) -> Reply {
+    let mut r = err(e);
+    r.kind = Some("not_found".into());
+    r
 }
 fn res<T: Serialize>(r: Result<T, AppError>) -> Reply {
     match r {
         Ok(v) => ok(v),
-        Err(e) => err(e),
+        Err(e) => {
+            let kind = match &e {
+                AppError::NotFound(_) => "not_found",
+                AppError::Invalid(_) | AppError::Store(_) => "invalid",
+                AppError::System(_) => "system",
+            };
+            let mut r = err(e);
+            r.kind = Some(kind.into());
+            r
+        }
     }
 }
 
@@ -159,7 +178,7 @@ pub async fn handle(app: &Arc<App>, req: Request) -> Reply {
                     rules.sort_by_key(|r| r.priority);
                     ok(json!({"profile": p.id, "default_action": p.default_action, "rules": rules}))
                 }
-                None => err("no such profile"),
+                None => not_found("no such profile"),
             }
         }
         Request::RuleAdd {
@@ -233,7 +252,7 @@ pub async fn handle(app: &Arc<App>, req: Request) -> Reply {
         Request::Conns { limit } => ok(app.conns.recent(limit.unwrap_or(50).min(5000))),
         Request::Why { id } => match app.conns.get(id) {
             Some(c) => ok(json!({"connection": &c, "explanation": describe_trace(&c.trace)})),
-            None => err(format!("connection {id} is not in the table (too old?)")),
+            None => not_found(format!("connection {id} is not in the table (too old?)")),
         },
         Request::Follow => err("follow is handled by the connection loop"),
     }

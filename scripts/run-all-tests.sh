@@ -16,6 +16,7 @@ echo "## e2e: network changes";        mkdir -p "$T/g"; GZG_LOG_DIR="$T/g" run n
 echo "## e2e: emergency restore script";  mkdir -p "$T/r1"; GZG_LOG_DIR="$T/r1" RESTORE="$PWD/scripts/restore-network.sh" run restore scripts/netns-lab.sh crates/gozargahd/tests/e2e-restore.sh
 echo "## e2e: existing flows survive enable/disable"; mkdir -p "$T/r2"; GZG_LOG_DIR="$T/r2" run existing scripts/netns-lab.sh crates/gozargahd/tests/e2e-existing-flows.sh
 echo "## e2e: inbound services unaffected"; mkdir -p "$T/r3"; GZG_LOG_DIR="$T/r3" run inbound scripts/netns-lab.sh crates/gozargahd/tests/e2e-inbound.sh
+echo "## e2e: HTTP/WebSocket API against the real daemon"; mkdir -p "$T/r4"; GZG_LOG_DIR="$T/r4" run api scripts/netns-lab.sh crates/gozargahd/tests/e2e-api.sh
 echo "## phase-0 spike tests (regression, output is checked)"
 spike() { n=$1; shift; mkdir -p "$T/$n"; GZG_LOG_DIR="$T/$n" timeout 60 scripts/netns-lab.sh spike/tests/$n.sh </dev/null >"$T/$n.out" 2>&1
   for want in "$@"; do grep -qF -- "$want" "$T/$n.out" || { echo "FAIL  $n: missing [$want]"; bad=$((bad+1)); return; }; done; echo "PASS  $n"; }

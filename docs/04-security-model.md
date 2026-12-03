@@ -32,3 +32,8 @@
 - ✅ DNS leak: redirect + guard counter؛ تست با کنترل منفی (حذف قانون ⇒ FAIL). ✅ SERVFAIL بدون fallback. ✅ DoT بلاک. ✅ IPv6 Block با کنترل.
 - ✅ Kill switch (غیر TCP/UDP + IPv6)؛ قوانین بعد از SIGTERM می‌مانند. ❌ پیش از boot / بعد از ری‌استارت سیستم نمی‌ماند (نیاز به unit زودهنگام).
 - ⚠️ Leak test `ip` و `udp` بدون شواهد `Unknown` می‌گویند. ⚠️ مرورگرهای دارای DoH داخلی resolver ما را دور می‌زنند؛ فقط `block_known_doh` (لیست ثابت) و sniffing.
+
+## وضعیت پیاده‌سازی (فاز ۳، lab)
+- ✅ سه transport: Unix socket (بدون login، مجوز فایل)، loopback با login، TLS ریموت. HTTP ساده روی آدرس غیر-loopback رد می‌شود.
+- ✅ رمز اول فقط از Unix socket؛ ریموت بدون TOTP فعال‌شده login نمی‌دهد؛ TOTP یک‌بارمصرف؛ rate-limit؛ session با hash؛ CSRF/Origin؛ رمز پراکسی‌ها هرگز برنمی‌گردد.
+- ⚠️ گواهی self-signed است (TOFU با fingerprint در لاگ)؛ با مرورگر واقعی و UI امتحان نشده. بدون تست بار.
