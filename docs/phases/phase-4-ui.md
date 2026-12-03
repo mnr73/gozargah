@@ -28,3 +28,16 @@ Vue 3 `<script setup lang="ts">`، Vite، Tailwind 4، Pinia، vue-router. doubl
 ## معیار خروج
 - همهٔ عملیات MVP از UI دسکتاپ و مرورگر قابل انجام؛ ظاهر نزدیک به طرح.
 - build دسکتاپ روی KDE و GNOME (با AppIndicator) و یک WM سبک تست شده.
+
+## Progress (part 2)
+
+Done and verified in a browser against a real daemon (scripts/ui-dev.sh, demo lab, password demo-password-1):
+Dashboard, Traffic Monitor (+ create rule from a connection, undo), Routing Rules (wizard, edit, toggle, delete, drag reorder),
+Proxies, DNS, Security (rows read back from the firewall), Profiles, Network.
+
+Bugs found by using it: open connections fell out of the 1000-row window (now kept); Network showed a live interface as
+down (now ioctl IFF_UP|IFF_RUNNING in the right namespace); Card/TextInput attribute handling.
+
+NOT done yet: Settings page, TOTP/password change in the UI, mobile layout, production build served by the daemon
+(GOZARGAH_UI_DIR), Tauri shell, Network page visual review.
+Gate: fmt, clippy -D warnings, run-all-tests (failed suites: 0), contract test (0 violations), vue-tsc, eslint, 29 vitest, vite build.

@@ -9,6 +9,7 @@ import { computed, ref, shallowRef } from "vue";
 
 import { defineStore } from "pinia";
 
+import { mergeConnections, windowed } from "@/modules/summary";
 import { ApiError, api, openEvents } from "@/modules/transport";
 import type { Connection, ConnectionPage, DnsLogEntry, Status } from "@/modules/types";
 import { useSessionStore } from "@/stores/session";
@@ -52,8 +53,11 @@ export const useLiveStore = defineStore("live", () => {
     }
 
     async function loadConns() {
-        const page = await api<ConnectionPage>("GET", `/connections?limit=${MAX_CONNS}`);
-        conns.value = page.items as Connection[];
+        const [recent, open] = await Promise.all([
+            api<ConnectionPage>("GET", `/connections?limit=${MAX_CONNS}`),
+            api<ConnectionPage>("GET", `/connections?limit=${MAX_CONNS}&open=true`),
+        ]);
+        conns.value = mergeConnections(recent.items as Connection[], open.items as Connection[]);
     }
 
     async function loadDns() {
@@ -75,8 +79,8 @@ export const useLiveStore = defineStore("live", () => {
         let list = conns.value;
         if (m.opened?.length) {
             const have = new Set(list.map((c) => c.id));
-            list = [...m.opened.filter((c) => !have.has(c.id)).reverse(), ...list].slice(
-                0,
+            list = windowed(
+                [...m.opened.filter((c) => !have.has(c.id)).reverse(), ...list],
                 MAX_CONNS,
             );
         }

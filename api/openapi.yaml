@@ -417,7 +417,7 @@ paths:
       operationId: getNetwork
       summary: Interfaces, addresses, IPv4 routes, default route, resolvers (read-only)
       responses:
-        "200": {description: ok, content: {application/json: {schema: {type: object}}}}
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Network"}}}}
   /events:
     get:
       tags: [events]
@@ -651,6 +651,44 @@ components:
         source: {type: string}
         exe: {type: string, nullable: true}
         pid: {type: integer, nullable: true}
+    NetAddress:
+      type: object
+      required: [family, ip, prefix]
+      properties: {family: {type: string, enum: [ipv4, ipv6]}, ip: {type: string}, prefix: {type: integer}}
+    NetInterface:
+      type: object
+      required: [name, kind, state, up, addresses]
+      properties:
+        name: {type: string}
+        kind: {type: string, description: "loopback | ethernet | wifi | virtual | ..."}
+        state: {type: string}
+        up: {type: boolean}
+        mtu: {type: integer, nullable: true}
+        mac: {type: string, nullable: true}
+        addresses: {type: array, items: {$ref: "#/components/schemas/NetAddress"}}
+    NetRoute:
+      type: object
+      required: [destination, prefix, interface, metric, up]
+      properties:
+        destination: {type: string}
+        prefix: {type: integer}
+        gateway: {type: string, nullable: true}
+        interface: {type: string}
+        metric: {type: integer}
+        up: {type: boolean}
+    Network:
+      type: object
+      required: [interfaces, routes, resolvers]
+      properties:
+        interfaces: {type: array, items: {$ref: "#/components/schemas/NetInterface"}}
+        routes: {type: array, items: {$ref: "#/components/schemas/NetRoute"}}
+        default_route: {allOf: [{$ref: "#/components/schemas/NetRoute"}], nullable: true}
+        resolvers: {type: array, items: {type: string}}
+    DnsRoute:
+      oneOf:
+        - {type: object, required: [type], properties: {type: {type: string, enum: [auto]}}}
+        - {type: object, required: [type], properties: {type: {type: string, enum: [direct]}}}
+        - {type: object, required: [type, proxy_id], properties: {type: {type: string, enum: [proxy]}, proxy_id: {type: string}}}
     SettingsPatch:
       type: object
       properties:
@@ -662,7 +700,7 @@ components:
         dns_provider: {type: string, description: "cloudflare | google | quad9 | adguard | custom"}
         dns_custom_url: {type: string}
         dns_bootstrap: {type: array, items: {type: string}}
-        dns_route: {type: object, description: '{"type":"auto"} | {"type":"direct"} | {"type":"proxy","proxy_id":"..."}'}
+        dns_route: {$ref: "#/components/schemas/DnsRoute"}
         dns_fallback_plain: {type: boolean}
         dns_block_dot: {type: boolean}
         dns_block_known_doh: {type: boolean}

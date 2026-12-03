@@ -10,12 +10,6 @@ fn prefix_v4(mask: u32) -> u8 {
     mask.count_ones() as u8
 }
 
-fn read(path: &str) -> Option<String> {
-    std::fs::read_to_string(path)
-        .ok()
-        .map(|s| s.trim().to_string())
-}
-
 /// `(name, address, prefix length)` for every IPv4/IPv6 address on the machine.
 fn addresses() -> Vec<(String, String, u8, &'static str)> {
     let mut out = Vec::new();
@@ -102,6 +96,60 @@ fn interface_names() -> Vec<String> {
     out
 }
 
+/// Flags, MTU and hardware address of one interface, asked from the kernel for THIS network namespace (ioctl). Reading
+/// /sys/class/net/<n>/ instead can describe the host's interface of the same name when running inside a namespace.
+struct IfInfo {
+    flags: u32,
+    mtu: Option<u32>,
+    mac: Option<String>,
+}
+
+fn if_info(name: &str) -> Option<IfInfo> {
+    if name.len() >= libc::IFNAMSIZ {
+        return None;
+    }
+    // SAFETY: a plain datagram socket used only for ioctls; the ifreq is zeroed, the name is NUL-terminated and shorter
+    // than IFNAMSIZ, and each union field is read only after the ioctl that fills it succeeded.
+    unsafe {
+        let fd = libc::socket(libc::AF_INET, libc::SOCK_DGRAM | libc::SOCK_CLOEXEC, 0);
+        if fd < 0 {
+            return None;
+        }
+        let mut req: libc::ifreq = std::mem::zeroed();
+        for (i, b) in name.bytes().enumerate() {
+            req.ifr_name[i] = b as libc::c_char;
+        }
+        let flags = if libc::ioctl(fd, libc::SIOCGIFFLAGS, &mut req) == 0 {
+            Some(req.ifr_ifru.ifru_flags as u16 as u32)
+        } else {
+            None
+        };
+        let mtu = if libc::ioctl(fd, libc::SIOCGIFMTU, &mut req) == 0 {
+            u32::try_from(req.ifr_ifru.ifru_mtu).ok()
+        } else {
+            None
+        };
+        let mac = if libc::ioctl(fd, libc::SIOCGIFHWADDR, &mut req) == 0 {
+            let d = req.ifr_ifru.ifru_hwaddr.sa_data;
+            let m = format!(
+                "{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}",
+                d[0] as u8, d[1] as u8, d[2] as u8, d[3] as u8, d[4] as u8, d[5] as u8
+            );
+            (m != "00:00:00:00:00:00").then_some(m)
+        } else {
+            None
+        };
+        libc::close(fd);
+        flags.map(|flags| IfInfo { flags, mtu, mac })
+    }
+}
+
+/// `up` means administratively up AND carrier present (IFF_UP and IFF_RUNNING); loopback has no carrier concept.
+fn is_up(flags: u32, name: &str) -> bool {
+    let up = flags & libc::IFF_UP as u32 != 0;
+    up && (name == "lo" || flags & libc::IFF_RUNNING as u32 != 0)
+}
+
 pub fn interfaces() -> Vec<Value> {
     let addrs = addresses();
     let mut names = interface_names();
@@ -110,13 +158,14 @@ pub fn interfaces() -> Vec<Value> {
         .into_iter()
         .map(|n| {
             let base = format!("/sys/class/net/{n}");
-            let state = read(&format!("{base}/operstate")).unwrap_or_else(|| "unknown".into());
+            let info = if_info(&n);
+            let up = info.as_ref().is_some_and(|i| is_up(i.flags, &n));
             json!({
                 "name": n,
-                "state": state,
-                "up": state == "up" || (n == "lo" && state == "unknown"),
-                "mtu": read(&format!("{base}/mtu")).and_then(|v| v.parse::<u32>().ok()),
-                "mac": read(&format!("{base}/address")).filter(|m| m != "00:00:00:00:00:00"),
+                "state": if up { "up" } else { "down" },
+                "up": up,
+                "mtu": info.as_ref().and_then(|i| i.mtu),
+                "mac": info.as_ref().and_then(|i| i.mac.clone()),
                 "kind": if n == "lo" { "loopback" } else if std::path::Path::new(&format!("{base}/wireless")).exists() { "wifi" }
                         else if std::path::Path::new(&format!("{base}/bridge")).exists() { "bridge" }
                         else if std::path::Path::new(&format!("{base}/tun_flags")).exists() { "tun" }
@@ -215,5 +264,23 @@ mod tests {
             .unwrap()
             .iter()
             .any(|a| a["ip"] == "127.0.0.1" && a["prefix"] == 8));
+    }
+
+    #[test]
+    fn loopback_is_up_with_mtu_and_up_means_up_and_running() {
+        let lo = interfaces()
+            .into_iter()
+            .find(|i| i["name"] == "lo")
+            .expect("lo exists");
+        assert_eq!(lo["up"], true, "{lo}");
+        assert_eq!(lo["state"], "up");
+        assert!(lo["mtu"].as_u64().unwrap() > 1000);
+        // flag logic: admin-up alone (no carrier) is NOT up, except for loopback
+        let (up, running) = (libc::IFF_UP as u32, libc::IFF_RUNNING as u32);
+        assert!(is_up(up | running, "eth0"));
+        assert!(!is_up(up, "eth0"));
+        assert!(!is_up(running, "eth0"));
+        assert!(is_up(up, "lo"));
+        assert!(!is_up(0, "lo"));
     }
 }

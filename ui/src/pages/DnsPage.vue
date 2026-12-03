@@ -1,7 +1,346 @@
 <script setup lang="ts">
+import { computed, ref, watch } from "vue";
+
+import Badge from "@/components/Badge.vue";
+import Btn from "@/components/Btn.vue";
+import Card from "@/components/Card.vue";
+import Dot from "@/components/Dot.vue";
+import Empty from "@/components/Empty.vue";
+import Field from "@/components/Field.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import SelectInput from "@/components/SelectInput.vue";
+import Switch from "@/components/Switch.vue";
+import TextInput from "@/components/TextInput.vue";
+
+import { IconDns } from "@/icons";
+import {
+    PROVIDERS,
+    bootstrapError,
+    bootstrapList,
+    customUrlError,
+    parseRoute,
+    qtypeName,
+    rcodeText,
+    routeValue,
+} from "@/modules/dns";
+import { clock, exeName } from "@/modules/format";
+import { ApiError, api } from "@/modules/transport";
+import type { SettingsPatch } from "@/modules/types";
+import { useLiveStore } from "@/stores/live";
+
+interface DnsSettings {
+    provider: string;
+    custom_url?: string | null;
+    custom_bootstrap?: string[];
+    route: { type: string; proxy_id?: string };
+    fallback_plain: boolean;
+    enabled: boolean;
+}
+
+const live = useLiveStore();
+const settings = ref<DnsSettings | null>(null);
+const provider = ref("cloudflare");
+const customUrl = ref("");
+const bootstrap = ref("");
+const route = ref("auto");
+const fallback = ref(false);
+const saving = ref(false);
+const saved = ref(false);
+const error = ref("");
+const touched = ref(false);
+const lookupName = ref("");
+const lookupResult = ref("");
+const looking = ref(false);
+
+const recent = computed(() => live.dns.slice(0, 100));
+const answerText = (q: { answers: string[]; rcode: number }) =>
+    q.answers.length ? q.answers.join(", ") : rcodeText(q.rcode);
+const stats = computed(() => live.status?.dns.stats);
+const proxies = computed(() => live.status?.proxies ?? []);
+const isCustom = computed(() => provider.value === "custom");
+const urlError = computed(() => (isCustom.value ? customUrlError(customUrl.value) : ""));
+const bsError = computed(() => bootstrapError(bootstrap.value));
+const dirty = computed(() => {
+    const s = settings.value;
+    if (!s) return false;
+    return (
+        provider.value !== s.provider ||
+        route.value !== routeValue(s.route) ||
+        fallback.value !== s.fallback_plain ||
+        (isCustom.value &&
+            (customUrl.value !== (s.custom_url ?? "") ||
+                bootstrap.value !== (s.custom_bootstrap ?? []).join(", ")))
+    );
+});
+const routeOptions = computed(() => [
+    { value: "auto", label: "Automatic: same route as the app" },
+    { value: "direct", label: "Direct" },
+    ...proxies.value.map((p) => ({
+        value: `proxy:${p.proxy.id}`,
+        label: `Through ${p.proxy.name}`,
+    })),
+]);
+
+function fill(s: DnsSettings) {
+    settings.value = s;
+    provider.value = s.provider;
+    customUrl.value = s.custom_url ?? "";
+    bootstrap.value = (s.custom_bootstrap ?? []).join(", ");
+    route.value = routeValue(s.route);
+    fallback.value = s.fallback_plain;
+}
+
+async function load() {
+    try {
+        fill((await api<{ settings: DnsSettings }>("GET", "/dns/settings")).settings);
+    } catch (e) {
+        error.value = e instanceof ApiError ? e.message : "Could not load the DNS settings";
+    }
+}
+void load();
+void live.loadDns();
+watch(
+    () => live.status?.dns.provider,
+    (p) => p && !dirty.value && void load(),
+);
+
+async function save() {
+    touched.value = true;
+    if (urlError.value || bsError.value) return;
+    saving.value = true;
+    error.value = "";
+    saved.value = false;
+    try {
+        const patch: SettingsPatch = {
+            dns_provider: provider.value,
+            dns_route: parseRoute(route.value),
+            dns_fallback_plain: fallback.value,
+        };
+        if (isCustom.value) {
+            patch.dns_custom_url = customUrl.value.trim();
+            patch.dns_bootstrap = bootstrapList(bootstrap.value);
+        }
+        await api("PATCH", "/settings", patch);
+        await Promise.all([load(), live.loadStatus()]);
+        saved.value = true;
+    } catch (e) {
+        error.value = e instanceof ApiError ? e.message : "Could not save the DNS settings";
+    } finally {
+        saving.value = false;
+    }
+}
+
+async function setEnabled(v: boolean) {
+    error.value = "";
+    try {
+        await api("PATCH", "/settings", { dns_enabled: v });
+        await Promise.all([load(), live.loadStatus()]);
+    } catch (e) {
+        error.value = e instanceof ApiError ? e.message : "Could not change DNS protection";
+    }
+}
+
+async function lookup() {
+    const name = lookupName.value.trim();
+    if (!name) return;
+    looking.value = true;
+    lookupResult.value = "";
+    try {
+        const r = await api<{ answers: string[]; rcode: number }>("POST", "/dns/resolve", { name });
+        lookupResult.value = answerText(r);
+        await live.loadDns();
+    } catch (e) {
+        lookupResult.value = e instanceof ApiError ? e.message : "The lookup failed";
+    } finally {
+        looking.value = false;
+    }
+}
+
+const sourceTone = (s: string) => (s === "doh" ? "direct" : s === "cache" ? "neutral" : "warn");
+const sourceText = (s: string) =>
+    s === "doh" ? "Encrypted (DoH)" : s === "cache" ? "Cache" : s === "plain" ? "Plain text" : s;
 </script>
 
 <template>
-    <PageHeader title="Dns" />
+    <PageHeader title="DNS">
+        <template #meta>
+            <span class="inline-flex items-center gap-1.5 text-xs text-soft">
+                <Dot :tone="live.status?.features.dns_redirect ? 'ok' : 'off'" />
+                {{
+                    live.status?.features.dns_redirect
+                        ? "Redirect is in the firewall"
+                        : "DNS redirect is not active"
+                }}
+            </span>
+        </template>
+    </PageHeader>
+
+    <div
+        class="grid gap-4 px-6 py-4 [grid-template-columns:repeat(auto-fit,minmax(420px,1fr))] items-start"
+    >
+        <Card>
+            <div class="grid grid-cols-3 gap-3 text-center">
+                <div>
+                    <div class="text-xl font-semibold">{{ stats?.total ?? 0 }}</div>
+                    <div class="text-[11px] text-muted">queries since start</div>
+                </div>
+                <div>
+                    <div
+                        class="text-xl font-semibold"
+                        :class="(stats?.encrypted_pct ?? 100) < 100 && 'text-warn'"
+                    >
+                        {{ stats?.encrypted_pct ?? 0 }}%
+                    </div>
+                    <div class="text-[11px] text-muted">encrypted</div>
+                </div>
+                <div>
+                    <div class="text-xl font-semibold" :class="stats?.failures ? 'text-block' : ''">
+                        {{ stats?.failures ?? 0 }}
+                    </div>
+                    <div class="text-[11px] text-muted">failures</div>
+                </div>
+            </div>
+            <div class="text-xs text-soft">
+                <span v-if="stats?.upstream"
+                    >Upstream <span class="font-mono text-ink">{{ stats.upstream }}</span> · </span
+                >{{ stats?.cache ?? 0 }} answered from cache, {{ stats?.plain_fallbacks ?? 0 }} sent
+                in plain text
+            </div>
+            <div v-if="stats?.last_error" class="font-mono text-xs break-words text-block">
+                {{ stats.last_error }}
+            </div>
+        </Card>
+
+        <Card>
+            <div class="flex items-center gap-3">
+                <div class="flex-1">
+                    <div class="font-semibold">Encrypted DNS</div>
+                    <div class="text-xs text-soft">
+                        Every app's DNS is redirected to the resolver below, even apps that
+                        hard-code 8.8.8.8.
+                    </div>
+                </div>
+                <Switch
+                    :model-value="live.status?.dns.enabled ?? false"
+                    label="Encrypted DNS"
+                    @update:model-value="setEnabled"
+                />
+            </div>
+            <Field label="Provider" for="dns-provider">
+                <SelectInput
+                    id="dns-provider"
+                    v-model="provider"
+                    :options="PROVIDERS.map((p) => ({ value: p.value, label: p.label }))"
+                />
+            </Field>
+            <template v-if="isCustom">
+                <Field label="DoH address" for="dns-url" :error="touched ? urlError : undefined">
+                    <TextInput
+                        id="dns-url"
+                        v-model="customUrl"
+                        mono
+                        placeholder="https://dns.example/dns-query"
+                    />
+                </Field>
+                <Field
+                    label="Bootstrap addresses"
+                    for="dns-bs"
+                    hint="Only used to find the DoH server's own address"
+                    :error="touched ? bsError : undefined"
+                >
+                    <TextInput
+                        id="dns-bs"
+                        v-model="bootstrap"
+                        mono
+                        placeholder="1.1.1.1, 9.9.9.9"
+                    />
+                </Field>
+            </template>
+            <Field label="Reach the resolver" for="dns-route">
+                <SelectInput id="dns-route" v-model="route" :options="routeOptions" />
+            </Field>
+            <div class="flex items-start gap-3">
+                <Switch v-model="fallback" label="Allow unencrypted fallback" class="mt-0.5" />
+                <div>
+                    <div class="text-sm font-semibold">Allow unencrypted fallback</div>
+                    <div class="text-xs" :class="fallback ? 'text-warn' : 'text-muted'">
+                        {{
+                            fallback
+                                ? "On: if encrypted DNS fails, lookups are sent in plain text and can be read by your network."
+                                : "Off: if encrypted DNS fails, lookups fail instead of leaking in plain text."
+                        }}
+                    </div>
+                </div>
+            </div>
+            <p
+                v-if="error"
+                role="alert"
+                class="m-0 rounded-lg border border-line-strong bg-raised p-3 text-xs text-block"
+            >
+                {{ error }}
+            </p>
+            <div class="flex items-center gap-3">
+                <Btn tone="primary" :loading="saving" :disabled="!dirty" @click="save"
+                    >Save and apply</Btn
+                >
+                <span v-if="saved && !dirty" class="text-xs text-direct" role="status"
+                    >Applied</span
+                >
+                <span v-else-if="dirty" class="text-xs text-muted">Unsaved changes</span>
+            </div>
+        </Card>
+
+        <Card>
+            <div class="font-semibold">Look up a name</div>
+            <p class="m-0 text-xs text-soft">
+                Asks the resolver Gozargah runs, the same one every app uses. Useful to check a rule
+                or a provider.
+            </p>
+            <form class="flex gap-2" @submit.prevent="lookup">
+                <TextInput
+                    v-model="lookupName"
+                    mono
+                    placeholder="example.com"
+                    class="flex-1"
+                    aria-label="Name to look up"
+                />
+                <Btn type="submit" :loading="looking" :disabled="!lookupName.trim()">Look up</Btn>
+            </form>
+            <div v-if="lookupResult" class="font-mono text-xs break-words" role="status">
+                {{ lookupResult }}
+            </div>
+        </Card>
+    </div>
+
+    <section class="px-6 pb-6" aria-label="Live queries">
+        <div class="mb-2 text-sm font-semibold">Recent queries</div>
+        <div class="overflow-x-auto rounded-[10px] border border-line bg-card">
+            <div class="min-w-[720px]">
+                <div
+                    class="grid gap-3 border-b border-line bg-header px-4 py-2 text-[11px] font-semibold tracking-wide text-muted uppercase [grid-template-columns:70px_minmax(110px,0.8fr)_minmax(180px,1.6fr)_56px_minmax(150px,1.4fr)_130px_60px]"
+                >
+                    <span>Time</span><span>App</span><span>Name</span><span>Type</span
+                    ><span>Answer</span><span>Source</span><span class="text-end">ms</span>
+                </div>
+                <Empty v-if="!recent.length" :icon="IconDns" title="No queries yet"
+                    >Lookups appear here as programs resolve names.</Empty
+                >
+                <div
+                    v-for="q in recent"
+                    :key="q.seq"
+                    class="grid items-center gap-3 border-b border-line-soft px-4 py-1.5 text-xs [grid-template-columns:70px_minmax(110px,0.8fr)_minmax(180px,1.6fr)_56px_minmax(150px,1.4fr)_130px_60px]"
+                >
+                    <span class="font-mono text-muted">{{ clock(q.at_ms) }}</span>
+                    <span class="truncate">{{ q.exe ? exeName(q.exe) : "unknown" }}</span>
+                    <span class="truncate font-mono">{{ q.name }}</span>
+                    <span class="font-mono text-muted">{{ qtypeName(q.qtype) }}</span>
+                    <span class="truncate font-mono text-soft">{{ answerText(q) }}</span>
+                    <Badge :tone="sourceTone(q.source)" class="self-center justify-self-start">{{
+                        sourceText(q.source)
+                    }}</Badge>
+                    <span class="text-end font-mono text-muted">{{ q.latency_ms }}</span>
+                </div>
+            </div>
+        </div>
+    </section>
 </template>

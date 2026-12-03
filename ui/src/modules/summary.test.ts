@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bars, counts, protection } from "./summary";
+import { bars, counts, mergeConnections, protection, windowed } from "./summary";
 import type { Connection, Status } from "./types";
 
 const conn = (id: number, type: "proxy" | "direct" | "block", ended = false) =>
@@ -71,5 +71,21 @@ describe("summary", () => {
         expect(b[2].down).toBe(90);
         expect(b[3].down).toBe(50);
         expect(bars([], 3).every((x) => x.up === 0 && x.down === 0)).toBe(true);
+    });
+});
+
+describe("windowed history", () => {
+    it("keeps the newest rows and every open connection, however old", () => {
+        // newest first: ids 10..1; id 2 is an old connection that is still open
+        const list = Array.from({ length: 10 }, (_, i) => conn(10 - i, "direct", 10 - i !== 2));
+        const w = windowed(list, 3);
+        expect(w.map((c) => c.id)).toEqual([10, 9, 8, 2]);
+        expect(counts(w).active).toBe(1);
+        expect(windowed(list, 20)).toBe(list);
+    });
+    it("merges recent and open lists without duplicates, newest first", () => {
+        const recent = [conn(9, "direct", true), conn(8, "direct", true)];
+        const open = [conn(8, "direct", true), conn(2, "proxy")];
+        expect(mergeConnections(recent, open).map((c) => c.id)).toEqual([9, 8, 2]);
     });
 });

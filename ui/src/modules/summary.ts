@@ -75,3 +75,20 @@ export function bars(samples: { up: number; down: number }[], n = 30) {
     const max = Math.max(1, ...padded.map((s) => s.up + s.down));
     return padded.map((s) => ({ up: (s.up / max) * 100, down: (s.down / max) * 100 }));
 }
+
+/**
+ * Keep the newest `max` connections AND every open one. The table is a window over history, but "active" must be
+ * true: a long-lived connection (SSH, a download) is older than thousands of short ones and must not fall out of it.
+ */
+export function windowed(list: Connection[], max: number): Connection[] {
+    if (list.length <= max) return list;
+    const head = list.slice(0, max);
+    const kept = new Set(head.map((c) => c.id));
+    return [...head, ...list.slice(max).filter((c) => c.ended_ms == null && !kept.has(c.id))];
+}
+
+/** Merge two lists by id (the first wins), newest first. */
+export function mergeConnections(a: Connection[], b: Connection[]): Connection[] {
+    const seen = new Set(a.map((c) => c.id));
+    return [...a, ...b.filter((c) => !seen.has(c.id))].sort((x, y) => y.id - x.id);
+}

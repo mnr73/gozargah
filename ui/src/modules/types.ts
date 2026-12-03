@@ -19,6 +19,9 @@ export type DnsLogEntry = S["DnsLogEntry"];
 export type ProfileList = S["ProfileList"];
 export type SettingsPatch = S["SettingsPatch"];
 export type AuthInfo = S["AuthInfo"];
+export type Network = S["Network"];
+export type NetInterface = S["NetInterface"];
+export type NetRoute = S["NetRoute"];
 
 /** The status object is deliberately loose in the schema (nested objects), so the parts the UI reads are typed here. */
 export type Verified =

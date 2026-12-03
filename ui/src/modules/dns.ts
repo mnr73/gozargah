@@ -1,0 +1,130 @@
+/** Pure helpers of the DNS and Security pages. */
+import type { Features, LeakTest } from "@/modules/types";
+
+export const PROVIDERS = [
+    { value: "cloudflare", label: "Cloudflare", host: "cloudflare-dns.com" },
+    { value: "google", label: "Google", host: "dns.google" },
+    { value: "quad9", label: "Quad9", host: "dns.quad9.net" },
+    { value: "adguard", label: "AdGuard", host: "dns.adguard-dns.com" },
+    { value: "custom", label: "Custom DoH server", host: "" },
+];
+
+export const QTYPE: Record<number, string> = {
+    1: "A",
+    2: "NS",
+    5: "CNAME",
+    15: "MX",
+    16: "TXT",
+    28: "AAAA",
+    33: "SRV",
+    65: "HTTPS",
+};
+export const qtypeName = (n: number) => QTYPE[n] ?? String(n);
+
+const RCODE: Record<number, string> = { 0: "No addresses", 2: "Server failure", 3: "No such name" };
+export const rcodeText = (n: number) => RCODE[n] ?? `error ${n}`;
+
+export type DnsRoute = { type: "auto" } | { type: "direct" } | { type: "proxy"; proxy_id: string };
+
+export function routeValue(r: { type: string; proxy_id?: string } | undefined): string {
+    return !r ? "auto" : r.type === "proxy" ? `proxy:${r.proxy_id}` : r.type;
+}
+
+export function parseRoute(v: string): DnsRoute {
+    if (v.startsWith("proxy:")) return { type: "proxy", proxy_id: v.slice(6) };
+    return v === "direct" ? { type: "direct" } : { type: "auto" };
+}
+
+/** A DoH URL must be https and have a host. */
+export function customUrlError(v: string): string {
+    if (!v.trim()) return "Enter the address of the DoH server";
+    try {
+        const u = new URL(v.trim());
+        if (u.protocol !== "https:") return "A DoH address must start with https://";
+        return u.hostname ? "" : "Missing host name";
+    } catch {
+        return "This is not a valid address";
+    }
+}
+
+export function bootstrapList(v: string): string[] {
+    return v.split(/[\s,]+/).filter(Boolean);
+}
+
+export function bootstrapError(v: string): string {
+    const bad = bootstrapList(v).find(
+        (x) =>
+            !/^(\d{1,3}\.){3}\d{1,3}$/.test(x) && !(x.includes(":") && /^[0-9a-fA-F:]+$/.test(x)),
+    );
+    return bad ? `"${bad}" is not an IP address` : "";
+}
+
+export type CheckState = "on" | "off";
+
+export interface Check {
+    id: string;
+    title: string;
+    detail: string;
+    /** Read back from the running firewall, not from the setting. */
+    active: boolean;
+    packets?: number;
+}
+
+/** What the firewall really holds, in the order the Security page shows it. */
+export function checks(f: Features): Check[] {
+    return [
+        {
+            id: "dns_redirect",
+            title: "DNS redirect",
+            detail: "All DNS from every app goes to the encrypted resolver",
+            active: f.dns_redirect,
+        },
+        {
+            id: "dns_leak_guard",
+            title: "DNS leak guard",
+            detail: "Plain DNS that escapes the redirect is dropped",
+            active: f.dns_leak_guard,
+            packets: f.dns_leak_packets,
+        },
+        {
+            id: "dot_block",
+            title: "DNS-over-TLS block",
+            detail: "Apps cannot bypass the resolver with port 853",
+            active: f.dot_block,
+        },
+        {
+            id: "doh_block",
+            title: "Known DoH servers block",
+            detail: "Apps cannot use their own DoH provider",
+            active: f.doh_block,
+        },
+        {
+            id: "ipv6_block",
+            title: "IPv6 block",
+            detail: "Stops IPv6 from bypassing IPv4 rules",
+            active: f.ipv6_block,
+            packets: f.ipv6_block_packets,
+        },
+        {
+            id: "kill_switch",
+            title: "Kill switch",
+            detail: "Cuts all other traffic if Gozargah stops",
+            active: f.kill_switch,
+            packets: f.ks_packets,
+        },
+    ];
+}
+
+export const LEAK_TITLE: Record<string, string> = {
+    dns: "DNS leak",
+    ip: "IP address",
+    ipv6: "IPv6 leak",
+    udp: "UDP leak",
+    kill_switch: "Kill switch",
+};
+
+export function leakSummary(tests: LeakTest[]): { pass: number; fail: number; unknown: number } {
+    const n = { pass: 0, fail: 0, unknown: 0 };
+    for (const t of tests) n[t.outcome]++;
+    return n;
+}

@@ -814,6 +814,47 @@ export interface components {
             exe?: string | null;
             pid?: number | null;
         };
+        NetAddress: {
+            /** @enum {string} */
+            family: "ipv4" | "ipv6";
+            ip: string;
+            prefix: number;
+        };
+        NetInterface: {
+            name: string;
+            /** @description loopback | ethernet | wifi | virtual | ... */
+            kind: string;
+            state: string;
+            up: boolean;
+            mtu?: number | null;
+            mac?: string | null;
+            addresses: components["schemas"]["NetAddress"][];
+        };
+        NetRoute: {
+            destination: string;
+            prefix: number;
+            gateway?: string | null;
+            interface: string;
+            metric: number;
+            up: boolean;
+        };
+        Network: {
+            interfaces: components["schemas"]["NetInterface"][];
+            routes: components["schemas"]["NetRoute"][];
+            default_route?: components["schemas"]["NetRoute"] | null;
+            resolvers: string[];
+        };
+        DnsRoute: {
+            /** @enum {string} */
+            type: "auto";
+        } | {
+            /** @enum {string} */
+            type: "direct";
+        } | {
+            /** @enum {string} */
+            type: "proxy";
+            proxy_id: string;
+        };
         SettingsPatch: {
             lan_bypass?: boolean;
             /** @enum {string} */
@@ -826,8 +867,7 @@ export interface components {
             dns_provider?: string;
             dns_custom_url?: string;
             dns_bootstrap?: string[];
-            /** @description {"type":"auto"} | {"type":"direct"} | {"type":"proxy","proxy_id":"..."} */
-            dns_route?: Record<string, never>;
+            dns_route?: components["schemas"]["DnsRoute"];
             dns_fallback_plain?: boolean;
             dns_block_dot?: boolean;
             dns_block_known_doh?: boolean;
@@ -1864,7 +1904,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["Network"];
                 };
             };
         };
