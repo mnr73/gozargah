@@ -26,3 +26,9 @@
 
 ## وب ریموت
 - فقط TLS (self-signed تولیدشده یا گواهی کاربر)، password (argon2) + TOTP، rate-limit، bind روی interface انتخابی، CSRF/Origin check برای WebSocket.
+
+
+## وضعیت پیاده‌سازی (فاز ۲، lab)
+- ✅ DNS leak: redirect + guard counter؛ تست با کنترل منفی (حذف قانون ⇒ FAIL). ✅ SERVFAIL بدون fallback. ✅ DoT بلاک. ✅ IPv6 Block با کنترل.
+- ✅ Kill switch (غیر TCP/UDP + IPv6)؛ قوانین بعد از SIGTERM می‌مانند. ❌ پیش از boot / بعد از ری‌استارت سیستم نمی‌ماند (نیاز به unit زودهنگام).
+- ⚠️ Leak test `ip` و `udp` بدون شواهد `Unknown` می‌گویند. ⚠️ مرورگرهای دارای DoH داخلی resolver ما را دور می‌زنند؛ فقط `block_known_doh` (لیست ثابت) و sniffing.

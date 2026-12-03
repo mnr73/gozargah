@@ -56,10 +56,24 @@ pub async fn udp_marked(v6: bool) -> io::Result<UdpSocket> {
     Ok(s)
 }
 
+/// Loopback-only listeners for the internal DNS resolver. Every packet they send (the replies) carries the bypass
+/// mark: without it a reply to a client whose address is not in a LAN range would be captured and TPROXY'd away.
+pub fn dns_sockets(port: u16) -> io::Result<(std::net::UdpSocket, std::net::TcpListener)> {
+    let udp = std::net::UdpSocket::bind(("127.0.0.1", port))?;
+    set_mark(udp.as_raw_fd(), BYPASS_MARK)?;
+    udp.set_nonblocking(true)?;
+    let tcp = std::net::TcpListener::bind(("127.0.0.1", port))?;
+    set_mark(tcp.as_raw_fd(), BYPASS_MARK)?; // accepted sockets inherit it
+    tcp.set_nonblocking(true)?;
+    Ok((udp, tcp))
+}
+
 /// TCP listener that accepts TPROXY-redirected connections for ANY destination address.
 pub fn tproxy_tcp_listener(port: u16) -> io::Result<tokio::net::TcpListener> {
     let s = TcpSocket::new_v4()?;
     setsockopt_int(s.as_raw_fd(), libc::SOL_IP, libc::IP_TRANSPARENT, 1)?;
+    // accepted (transparent) connections inherit the mark: the relay's replies to the client must not be captured
+    set_mark(s.as_raw_fd(), BYPASS_MARK)?;
     s.set_reuseaddr(true)?;
     s.bind(SocketAddr::from(([0, 0, 0, 0], port)))?;
     s.listen(1024)

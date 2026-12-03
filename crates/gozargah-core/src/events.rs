@@ -26,6 +26,9 @@ pub enum Event {
         state: ProxyState,
     },
     ConfigChanged,
+    /// The verified security state or feature set changed.
+    SecurityChanged,
+    LeakTests,
     NetworkChanged,
 }
 

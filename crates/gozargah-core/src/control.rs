@@ -66,6 +66,19 @@ pub enum Request {
     Conns {
         limit: Option<usize>,
     },
+    Settings {
+        patch: crate::app::SettingsPatch,
+    },
+    DnsStatus,
+    DnsLog {
+        limit: Option<usize>,
+    },
+    /// Resolve a name through the full path (cache, DoH, route) exactly as an application would get it.
+    DnsQuery {
+        name: String,
+        qtype: Option<String>,
+    },
+    LeakTest,
     Why {
         id: u64,
     },
@@ -170,6 +183,53 @@ pub async fn handle(app: &Arc<App>, req: Request) -> Reply {
             Ok(()) => res(app.reapply().await),
             Err(e) => err(e),
         },
+        Request::Settings { patch } => res(app.settings_set(patch).await.map(|_| app.status())),
+        Request::DnsStatus => {
+            let s = app.status();
+            ok(
+                serde_json::json!({"dns": s.dns, "features": s.features, "cache_ips": app.domains.len()}),
+            )
+        }
+        Request::DnsLog { limit } => ok(app.resolver.log(limit.unwrap_or(50).min(2000))),
+        Request::DnsQuery { name, qtype } => {
+            let t = match qtype
+                .as_deref()
+                .unwrap_or("A")
+                .to_ascii_uppercase()
+                .as_str()
+            {
+                "A" => crate::dnswire::TYPE_A,
+                "AAAA" => crate::dnswire::TYPE_AAAA,
+                o => return err(format!("qtype must be A or AAAA, not {o}")),
+            };
+            let cfg = app.cfg();
+            let down = app.health.down_set();
+            let ctx = crate::resolver::Ctx {
+                dns: &cfg.settings.dns,
+                proxies: &cfg.proxies,
+                down: &down,
+                now_ms: crate::net::now_ms(),
+                exe: Some("gzg".into()),
+                pid: None,
+                asked: None,
+            };
+            let q = crate::dnswire::build_query(0x4747, &name, t);
+            let a2 = app.clone();
+            let r = app
+                .resolver
+                .handle(&q, &ctx, &move |ip, n, ttl| {
+                    a2.domains
+                        .insert(ip, n, u64::from(ttl) * 1000, crate::net::now_ms())
+                })
+                .await;
+            let answers: Vec<String> = crate::dnswire::answers(&r)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|a| a.ip.map(|i| i.to_string()).or(a.cname))
+                .collect();
+            ok(json!({"rcode": crate::dnswire::rcode(&r), "answers": answers}))
+        }
+        Request::LeakTest => ok(app.run_leak_tests().await),
         Request::Conns { limit } => ok(app.conns.recent(limit.unwrap_or(50).min(5000))),
         Request::Why { id } => match app.conns.get(id) {
             Some(c) => ok(json!({"connection": &c, "explanation": describe_trace(&c.trace)})),

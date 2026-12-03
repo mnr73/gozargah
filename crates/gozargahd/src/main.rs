@@ -53,11 +53,12 @@ async fn main() -> Result<()> {
                 .unwrap_or_else(|_| "gozargahd=info,gozargah_core=info".into()),
         )
         .with_target(false)
+        .with_writer(std::io::stderr)
         .init();
 
     let cfg_path = env_path("GOZARGAH_CONFIG", "/var/lib/gozargah/config.json");
     let sock_path = env_path("GOZARGAH_SOCKET", "/run/gozargah/control.sock");
-    let keep_rules = std::env::var("GOZARGAH_KEEP_RULES").is_ok_and(|v| v == "1");
+    let keep_env = std::env::var("GOZARGAH_KEEP_RULES").is_ok_and(|v| v == "1");
 
     // A broken config file stops startup; it is never replaced by defaults.
     let app = App::open(Store::new(&cfg_path))
@@ -101,12 +102,44 @@ async fn main() -> Result<()> {
         }
     });
 
+    // network changes: re-apply, verify, re-run the leak tests
+    let a = app.clone();
+    tokio::spawn(async move {
+        loop {
+            let a2 = a.clone();
+            if let Err(e) = gozargah_core::netwatch::watch(move || {
+                let a3 = a2.clone();
+                async move { a3.network_changed().await }
+            })
+            .await
+            {
+                tracing::error!("network watcher stopped: {e}; retrying");
+            }
+            tokio::time::sleep(Duration::from_secs(5)).await;
+        }
+    });
+
+    // leak tests: shortly after start and then every 10 minutes
+    let a = app.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        loop {
+            a.run_leak_tests().await;
+            tokio::time::sleep(Duration::from_secs(600)).await;
+        }
+    });
+
     let mut term = signal(SignalKind::terminate())?;
     let mut int = signal(SignalKind::interrupt())?;
     tokio::select! {
         _ = term.recv() => tracing::info!("SIGTERM"),
         _ = int.recv() => tracing::info!("SIGINT"),
     }
+    // with the kill switch ON the rules outlive the daemon (the machine is cut off instead of leaking); `gzg disable`
+    // is the explicit way to remove them
+    let keep_rules = keep_env
+        || app.cfg().settings.kill_switch == gozargah_core::model::KillSwitch::On
+            && app.cfg().settings.enabled;
     app.shutdown(!keep_rules).await;
     let _ = std::fs::remove_file(&sock_path);
     tracing::info!(

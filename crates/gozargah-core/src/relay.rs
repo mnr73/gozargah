@@ -113,6 +113,44 @@ async fn identify(app: &Arc<App>, proto: Proto, src: SocketAddrV4, dst: SocketAd
 
 // ---------------------------------------------------------------- TCP
 
+/// Ports where the client speaks first with TLS or HTTP. Other protocols (SSH, SMTP, ...) wait for the server, so
+/// peeking there would only add a delay.
+const SNIFF_PORTS: [u16; 4] = [80, 443, 8080, 8443];
+const SNIFF_WAIT: Duration = Duration::from_millis(400);
+
+async fn sniff_domain(client: &TcpStream) -> Option<String> {
+    use crate::sniff::{sniff, Sniff};
+    let mut buf = vec![0u8; 4096];
+    let deadline = tokio::time::Instant::now() + SNIFF_WAIT;
+    let mut last = 0usize;
+    loop {
+        let n = match tokio::time::timeout_at(deadline, client.peek(&mut buf)).await {
+            Ok(Ok(n)) if n > 0 => n,
+            _ => return None,
+        };
+        match sniff(&buf[..n]) {
+            Sniff::Domain(d) => return Some(d),
+            Sniff::None => return None,
+            Sniff::NeedMore if n == buf.len() => return None,
+            Sniff::NeedMore => {
+                if n == last {
+                    // peek returns immediately with the same bytes: wait for more to arrive
+                    if tokio::time::timeout_at(
+                        deadline,
+                        tokio::time::sleep(Duration::from_millis(10)),
+                    )
+                    .await
+                    .is_err()
+                    {
+                        return None;
+                    }
+                }
+                last = n;
+            }
+        }
+    }
+}
+
 async fn handle_tcp(app: Arc<App>, client: TcpStream, peer: SocketAddr) {
     let Ok(dst) = client.local_addr() else { return };
     let (Some(src4), Some(dst4)) = (v4(peer), v4(dst)) else {
@@ -120,10 +158,21 @@ async fn handle_tcp(app: Arc<App>, client: TcpStream, peer: SocketAddr) {
     };
     let proc = identify(&app, Proto::Tcp, src4, dst4).await;
     let now = now_ms();
-    let domain = app.domains.lookup(dst.ip(), now);
+    let mut domain = app.domains.lookup(dst.ip(), now);
+    let mut sniffed = false;
+    if domain.is_none() && app.cfg().active().uses_domains() && SNIFF_PORTS.contains(&dst.port()) {
+        // DNS did not teach us this address (the app has its own DoH, a hard-coded IP, ...): read the name from the
+        // first bytes of the connection without consuming them. Used for RULE MATCHING only; the proxy still gets the
+        // address the application chose.
+        domain = sniff_domain(&client).await;
+        sniffed = domain.is_some();
+    }
     let decision = app.decide(&facts(&proc, Proto::Tcp, dst, domain.clone()));
     let action = decision.action.clone();
     let rec = open_record(&app, &proc, peer, dst, Proto::Tcp, domain, decision.clone());
+    if sniffed {
+        tracing::debug!(conn = rec.id, "domain learned by sniffing");
+    }
     tracing::debug!(conn = rec.id, exe = ?proc.exe, %dst, ?action, "tcp");
 
     let upstream = match &action {
@@ -154,7 +203,12 @@ async fn handle_tcp(app: Arc<App>, client: TcpStream, peer: SocketAddr) {
                 );
                 return;
             };
-            match connect_via(p, &target_for(&app, dst, now)).await {
+            let target = if sniffed {
+                Target::Addr(dst)
+            } else {
+                target_for(&app, dst, now)
+            };
+            match connect_via(p, &target).await {
                 Ok(s) => {
                     app.report_proxy_success(proxy_id);
                     Ok(s)

@@ -63,6 +63,66 @@ enum Cmd {
     Why { id: u64 },
     /// Print the whole config as JSON.
     Config,
+    /// DNS: resolver status, query log, test resolution, provider.
+    Dns {
+        #[command(subcommand)]
+        cmd: DnsCmd,
+    },
+    /// Security switches: ipv6, kill switch, LAN bypass.
+    Set {
+        #[command(subcommand)]
+        cmd: SetCmd,
+    },
+    /// Run the leak tests now (DNS, IP, IPv6, UDP, kill switch).
+    LeakTest,
+}
+
+#[derive(Subcommand)]
+enum DnsCmd {
+    /// Resolver state: provider, route, encrypted share, failures, fallbacks.
+    Status,
+    /// Recent queries, newest first.
+    Log {
+        #[arg(short, long, default_value_t = 30)]
+        limit: usize,
+    },
+    /// Resolve a name through the full path, exactly as an application would.
+    Query {
+        name: String,
+        #[arg(default_value = "A")]
+        qtype: String,
+    },
+    /// cloudflare | google | quad9 | adguard | custom (with --url)
+    Provider {
+        id: String,
+        #[arg(long)]
+        url: Option<String>,
+        /// Addresses of a custom server, for direct connections (comma separated).
+        #[arg(long, value_delimiter = ',')]
+        bootstrap: Vec<std::net::IpAddr>,
+    },
+    /// Where DoH requests travel: auto | direct | proxy:<id>
+    Route { route: String },
+    /// Allow clear-text fallback when DoH fails (off by default; every use is counted).
+    Fallback { state: String },
+    /// Drop DNS-over-TLS (port 853): on | off
+    BlockDot { state: String },
+    /// Drop HTTPS to well-known public DoH resolvers: on | off
+    BlockKnownDoh { state: String },
+    /// Turn the whole DNS interception on or off.
+    Intercept { state: String },
+    /// PEM file with an extra trusted CA for the DoH server.
+    Ca { path: String },
+}
+
+#[derive(Subcommand)]
+enum SetCmd {
+    /// block | pass
+    Ipv6 { mode: String },
+    /// on | off
+    KillSwitch { state: String },
+    /// on | off
+    LanBypass { state: String },
 }
 
 #[derive(Subcommand)]
@@ -197,6 +257,24 @@ fn print_status(d: &Value) {
         s(d, "listen_port"),
         s(d, "connections")
     );
+    let f = &d["features"];
+    let on = |b: &Value| if *b == true { "yes" } else { "NO" };
+    if d["enabled"] == true {
+        println!("verified in the running ruleset: dns-redirect {}  ipv6-block {}  kill-switch {}  dot-block {}", on(&f["dns_redirect"]), on(&f["ipv6_block"]), on(&f["kill_switch"]), on(&f["dot_block"]));
+        println!(
+            "dns: {}% encrypted, {} queries, {} fallbacks, {} failures   kill switch setting: {}",
+            s(&d["dns"]["stats"], "encrypted_pct"),
+            s(&d["dns"]["stats"], "total"),
+            s(&d["dns"]["stats"], "plain_fallbacks"),
+            s(&d["dns"]["stats"], "failures"),
+            s(d, "kill_switch")
+        );
+        if let Some(ts) = d["leak_tests"].as_array() {
+            for t in ts {
+                println!("leak test {:<12} {}", s(t, "kind"), s(t, "outcome"));
+            }
+        }
+    }
     if let Some(ps) = d["proxies"].as_array() {
         for p in ps {
             let h = &p["health"];
@@ -283,6 +361,205 @@ async fn main() -> Result<()> {
                 },
             )
             .await?;
+            if !out(&cli, &d) {
+                print_status(&d)
+            }
+        }
+        Cmd::LeakTest => {
+            let d = ask(&cli, Request::LeakTest).await?;
+            if !out(&cli, &d) {
+                let mut bad = 0;
+                for t in d.as_array().cloned().unwrap_or_default() {
+                    let o = s(&t, "outcome");
+                    if o == "fail" {
+                        bad += 1;
+                    }
+                    println!(
+                        "{:<8} {:<12} {}",
+                        match o.as_str() {
+                            "pass" => "PASS",
+                            "fail" => "FAIL",
+                            _ => "unknown",
+                        },
+                        s(&t, "kind"),
+                        s(&t, "detail")
+                    );
+                }
+                if bad > 0 {
+                    std::process::exit(2);
+                }
+            }
+        }
+        Cmd::Set { cmd } => {
+            use gozargah_core::app::SettingsPatch;
+            use gozargah_core::model::{Ipv6Mode, KillSwitch};
+            let onoff = |v: &str| -> Result<bool> {
+                match v {
+                    "on" => Ok(true),
+                    "off" => Ok(false),
+                    o => bail!("expected on or off, not {o:?}"),
+                }
+            };
+            let mut p = SettingsPatch::default();
+            match cmd {
+                SetCmd::Ipv6 { mode } => {
+                    p.ipv6 = Some(match mode.as_str() {
+                        "block" => Ipv6Mode::Block,
+                        "pass" => Ipv6Mode::Pass,
+                        o => bail!("mode must be block or pass, not {o:?}"),
+                    })
+                }
+                SetCmd::KillSwitch { state } => {
+                    p.kill_switch = Some(if onoff(state)? {
+                        KillSwitch::On
+                    } else {
+                        KillSwitch::Off
+                    })
+                }
+                SetCmd::LanBypass { state } => p.lan_bypass = Some(onoff(state)?),
+            }
+            let d = ask(&cli, Request::Settings { patch: p }).await?;
+            if !out(&cli, &d) {
+                print_status(&d)
+            }
+        }
+        Cmd::Dns { cmd } => {
+            use gozargah_core::app::SettingsPatch;
+            let onoff = |v: &str| -> Result<bool> {
+                match v {
+                    "on" => Ok(true),
+                    "off" => Ok(false),
+                    o => bail!("expected on or off, not {o:?}"),
+                }
+            };
+            let mut p = SettingsPatch::default();
+            match cmd {
+                DnsCmd::Status => {
+                    let d = ask(&cli, Request::DnsStatus).await?;
+                    if !out(&cli, &d) {
+                        let (x, st, f) = (&d["dns"], &d["dns"]["stats"], &d["features"]);
+                        println!(
+                            "DNS interception: {}   provider: {}   route: {}",
+                            if x["enabled"] == true { "on" } else { "off" },
+                            s(x, "provider"),
+                            match x["route"]["type"].as_str() {
+                                Some("proxy") => format!("proxy:{}", s(&x["route"], "proxy_id")),
+                                Some(t) => t.to_string(),
+                                None => "-".into(),
+                            }
+                        );
+                        println!("upstream: {}", s(st, "upstream"));
+                        println!("queries: {} (doh {}, cache {}, plain fallbacks {}, failures {})   encrypted: {}%", s(st, "total"), s(st, "doh"), s(st, "cache"), s(st, "plain_fallbacks"), s(st, "failures"), s(st, "encrypted_pct"));
+                        println!(
+                            "fallback to clear text: {}",
+                            if x["fallback_plain"] == true {
+                                "ON (answers may be unencrypted)"
+                            } else {
+                                "off"
+                            }
+                        );
+                        if !st["last_error"].is_null() {
+                            println!("last error: {}", s(st, "last_error"));
+                        }
+                        let tick = |b: &Value| if *b == true { "present" } else { "ABSENT" };
+                        println!("in the running ruleset: redirect {}, leak guard {} ({} packets caught), DoT block {}, known-DoH block {}", tick(&f["dns_redirect"]), tick(&f["dns_leak_guard"]), s(f, "dns_leak_packets"), tick(&f["dot_block"]), tick(&f["doh_block"]));
+                    }
+                    return Ok(());
+                }
+                DnsCmd::Log { limit } => {
+                    let d = ask(
+                        &cli,
+                        Request::DnsLog {
+                            limit: Some(*limit),
+                        },
+                    )
+                    .await?;
+                    if !out(&cli, &d) {
+                        println!(
+                            "{:<28} {:>5} {:<8} {:>6}  {:<14} answer",
+                            "name", "type", "source", "ms", "app"
+                        );
+                        for e in d.as_array().cloned().unwrap_or_default() {
+                            let exe = e["exe"]
+                                .as_str()
+                                .map(|x| x.rsplit('/').next().unwrap_or(x).to_string())
+                                .unwrap_or_else(|| "-".into());
+                            let ans = e["answers"]
+                                .as_array()
+                                .map(|a| {
+                                    a.iter()
+                                        .filter_map(|x| x.as_str())
+                                        .collect::<Vec<_>>()
+                                        .join(",")
+                                })
+                                .unwrap_or_default();
+                            println!(
+                                "{:<28} {:>5} {:<8} {:>6}  {:<14} {}",
+                                s(&e, "name"),
+                                s(&e, "qtype"),
+                                s(&e, "source"),
+                                s(&e, "latency_ms"),
+                                exe,
+                                ans
+                            );
+                        }
+                    }
+                    return Ok(());
+                }
+                DnsCmd::Query { name, qtype } => {
+                    let d = ask(
+                        &cli,
+                        Request::DnsQuery {
+                            name: name.clone(),
+                            qtype: Some(qtype.clone()),
+                        },
+                    )
+                    .await?;
+                    if !out(&cli, &d) {
+                        println!(
+                            "rcode {}  {}",
+                            s(&d, "rcode"),
+                            d["answers"]
+                                .as_array()
+                                .map(|a| a
+                                    .iter()
+                                    .filter_map(|x| x.as_str())
+                                    .collect::<Vec<_>>()
+                                    .join(" "))
+                                .unwrap_or_default()
+                        );
+                    }
+                    return Ok(());
+                }
+                DnsCmd::Provider { id, url, bootstrap } => {
+                    p.dns_provider = Some(id.clone());
+                    if let Some(u) = url {
+                        p.dns_custom_url = Some(u.clone());
+                    }
+                    if !bootstrap.is_empty() {
+                        p.dns_bootstrap = Some(bootstrap.clone());
+                    }
+                }
+                DnsCmd::Route { route } => {
+                    use gozargah_core::model::DnsRoute;
+                    p.dns_route = Some(match route.as_str() {
+                        "auto" => DnsRoute::Auto,
+                        "direct" => DnsRoute::Direct,
+                        r => match r.strip_prefix("proxy:") {
+                            Some(id) if !id.is_empty() => DnsRoute::Proxy {
+                                proxy_id: id.into(),
+                            },
+                            _ => bail!("route must be auto, direct or proxy:<id>"),
+                        },
+                    });
+                }
+                DnsCmd::Fallback { state } => p.dns_fallback_plain = Some(onoff(state)?),
+                DnsCmd::BlockDot { state } => p.dns_block_dot = Some(onoff(state)?),
+                DnsCmd::BlockKnownDoh { state } => p.dns_block_known_doh = Some(onoff(state)?),
+                DnsCmd::Intercept { state } => p.dns_enabled = Some(onoff(state)?),
+                DnsCmd::Ca { path } => p.dns_ca_file = Some(path.clone()),
+            }
+            let d = ask(&cli, Request::Settings { patch: p }).await?;
             if !out(&cli, &d) {
                 print_status(&d)
             }

@@ -166,6 +166,96 @@ pub struct Profile {
     pub default_action: Action,
 }
 
+/// Where DNS-over-HTTPS requests travel.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum DnsRoute {
+    /// The first configured proxy that is not down. With NO proxies configured: direct. With proxies configured
+    /// but all down: the query FAILS (it never silently goes direct).
+    #[default]
+    Auto,
+    Direct,
+    Proxy {
+        proxy_id: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KillSwitch {
+    /// Stopping the daemon removes every rule (traffic flows normally).
+    #[default]
+    Off,
+    /// Also blocks protocols that cannot be proxied (ICMP, SCTP, ...), and keeps the rules when the daemon is
+    /// stopped by a signal, so the machine is cut off instead of leaking. `gzg disable` still removes everything.
+    On,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DnsSettings {
+    /// Answer DNS ourselves (all port-53 traffic is intercepted) and resolve it over DoH.
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    /// A preset id (`cloudflare`, `google`, `quad9`, `adguard`) or `custom`.
+    #[serde(default = "default_provider")]
+    pub provider: String,
+    /// Used when `provider` is `custom`: `https://host[:port]/path`.
+    #[serde(default)]
+    pub custom_url: Option<String>,
+    /// Addresses of the custom server, used for direct connections (a proxy resolves the name itself).
+    #[serde(default)]
+    pub custom_bootstrap: Vec<IpAddr>,
+    #[serde(default)]
+    pub route: DnsRoute,
+    /// When DoH fails, forward the query in clear text to the resolver the app asked. OFF by default: a DoH
+    /// failure is a SERVFAIL, never a silent downgrade. Every fallback is counted and shown.
+    #[serde(default)]
+    pub fallback_plain: bool,
+    /// Drop DNS-over-TLS / QUIC (port 853) so apps cannot reach an unmanaged encrypted resolver.
+    #[serde(default = "yes")]
+    pub block_dot: bool,
+    /// Drop HTTPS to well-known public DoH resolver addresses, so browsers fall back to the system resolver.
+    #[serde(default)]
+    pub block_known_doh: bool,
+    /// Extra CA bundle (PEM) trusted for the DoH server, on top of the system store. For private servers and tests.
+    #[serde(default)]
+    pub ca_file: Option<String>,
+    #[serde(default = "default_cache")]
+    pub cache_size: usize,
+    /// Local port of the internal resolver (127.0.0.1, UDP and TCP). Port 53 traffic is redirected here.
+    #[serde(default = "default_dns_port")]
+    pub port: u16,
+}
+
+fn default_dns_port() -> u16 {
+    7891
+}
+
+fn default_provider() -> String {
+    "cloudflare".into()
+}
+fn default_cache() -> usize {
+    4096
+}
+
+impl Default for DnsSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            provider: default_provider(),
+            custom_url: None,
+            custom_bootstrap: vec![],
+            route: DnsRoute::Auto,
+            fallback_plain: false,
+            block_dot: true,
+            block_known_doh: false,
+            ca_file: None,
+            cache_size: default_cache(),
+            port: default_dns_port(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Ipv6Mode {
@@ -185,6 +275,16 @@ pub struct Settings {
     /// is the safe default: otherwise IPv6 traffic would silently bypass every rule.
     #[serde(default)]
     pub ipv6: Ipv6Mode,
+    #[serde(default)]
+    pub dns: DnsSettings,
+    #[serde(default)]
+    pub kill_switch: KillSwitch,
+    /// Name the DNS leak test resolves end-to-end through DoH.
+    #[serde(default = "default_leak_name")]
+    pub leak_dns_name: String,
+    /// `[addr]:port` the IPv6 leak test tries to reach. It must be a stable public IPv6 endpoint.
+    #[serde(default = "default_v6_target")]
+    pub leak_v6_target: String,
     /// TPROXY listener port (TCP and UDP).
     #[serde(default = "default_listen_port")]
     pub listen_port: u16,
@@ -206,6 +306,12 @@ pub struct Settings {
     pub probe_target: String,
 }
 
+fn default_leak_name() -> String {
+    "example.com".into()
+}
+fn default_v6_target() -> String {
+    "[2001:4860:4860::8888]:53".into()
+}
 fn default_listen_port() -> u16 {
     7890
 }
@@ -224,6 +330,10 @@ impl Default for Settings {
         Self {
             enabled: false,
             ipv6: Ipv6Mode::Block,
+            dns: DnsSettings::default(),
+            kill_switch: KillSwitch::Off,
+            leak_dns_name: default_leak_name(),
+            leak_v6_target: default_v6_target(),
             listen_port: default_listen_port(),
             lan_bypass: true,
             bypass_exes: vec![],
@@ -262,6 +372,23 @@ impl Default for Config {
             active_profile: "direct".into(),
             settings: Settings::default(),
         }
+    }
+}
+
+impl Profile {
+    /// True when any enabled rule matches on a domain (only then is sniffing worth its small delay).
+    pub fn uses_domains(&self) -> bool {
+        self.rules.iter().filter(|r| r.enabled).any(|r| {
+            r.matchers.iter().any(|m| {
+                matches!(
+                    m,
+                    Matcher::DomainExact { .. }
+                        | Matcher::DomainSuffix { .. }
+                        | Matcher::DomainKeyword { .. }
+                        | Matcher::DomainRegex { .. }
+                )
+            })
+        })
     }
 }
 
@@ -369,6 +496,39 @@ impl Config {
         }
         if !(5..=3600).contains(&s.health_interval_secs) {
             return Err(bad("settings.health_interval_secs", "must be 5..3600"));
+        }
+        let d = &s.dns;
+        if crate::doh::server_for(d).is_err() {
+            return Err(bad(
+                "settings.dns.provider",
+                crate::doh::server_for(d).err().unwrap_or_default(),
+            ));
+        }
+        if let DnsRoute::Proxy { proxy_id } = &d.route {
+            if self.proxy(proxy_id).is_none() {
+                return Err(bad(
+                    "settings.dns.route",
+                    format!("unknown proxy {proxy_id:?}"),
+                ));
+            }
+        }
+        if d.port == 0 || d.port == s.listen_port || d.port == 53 {
+            return Err(bad(
+                "settings.dns.port",
+                "must be 1..65535, not 53 and different from listen_port",
+            ));
+        }
+        if s.kill_switch == KillSwitch::On && s.ipv6 != Ipv6Mode::Block {
+            return Err(bad(
+                "settings.kill_switch",
+                "the kill switch requires ipv6 = block (IPv6 is not captured)",
+            ));
+        }
+        if !(16..=100_000).contains(&d.cache_size) {
+            return Err(bad("settings.dns.cache_size", "must be 16..100000"));
+        }
+        if d.ca_file.as_deref().is_some_and(|f| f.trim().is_empty()) {
+            return Err(bad("settings.dns.ca_file", "empty path"));
         }
         Ok(())
     }

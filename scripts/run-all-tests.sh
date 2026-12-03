@@ -10,6 +10,9 @@ echo "## e2e: tcp/proxy/fail-closed"; mkdir -p "$T/a"; GZG_LOG_DIR="$T/a" run e2
 echo "## e2e: udp (supported)";       mkdir -p "$T/b"; GZG_LOG_DIR="$T/b" run udp scripts/netns-lab.sh crates/gozargahd/tests/e2e-udp.sh
 echo "## e2e: udp (no upstream support)"; mkdir -p "$T/c"; GZG_SOCKS_OPTS=noudp GZG_LOG_DIR="$T/c" run udp-noudp scripts/netns-lab.sh crates/gozargahd/tests/e2e-udp.sh
 echo "## e2e: bypass list";           mkdir -p "$T/d"; GZG_LOG_DIR="$T/d" run bypass scripts/netns-lab.sh crates/gozargahd/tests/e2e-bypass.sh
+echo "## e2e: phase 2 DNS/DoH/leak/kill switch"; mkdir -p "$T/e"; GZG_LOG_DIR="$T/e" run dns scripts/netns-lab.sh crates/gozargahd/tests/e2e-dns.sh
+echo "## e2e: DoH through the proxy";  mkdir -p "$T/f"; GZG_LOG_DIR="$T/f" run dnsproxy scripts/netns-lab.sh crates/gozargahd/tests/e2e-dns-proxy.sh
+echo "## e2e: network changes";        mkdir -p "$T/g"; GZG_LOG_DIR="$T/g" run netchange scripts/netns-lab.sh crates/gozargahd/tests/e2e-netchange.sh
 echo "## phase-0 spike tests (regression, output is checked)"
 spike() { n=$1; shift; mkdir -p "$T/$n"; GZG_LOG_DIR="$T/$n" timeout 60 scripts/netns-lab.sh spike/tests/$n.sh </dev/null >"$T/$n.out" 2>&1
   for want in "$@"; do grep -qF -- "$want" "$T/$n.out" || { echo "FAIL  $n: missing [$want]"; bad=$((bad+1)); return; }; done; echo "PASS  $n"; }

@@ -31,8 +31,13 @@ export SOCKS_PID=$!
 $B python3 "$LAB_DIR/spike/lab/dns_server.py" 198.51.100.5 >"$LOGD/dns.log" 2>&1 &
 $B python3 "$LAB_DIR/spike/lab/doh_server.py" 198.51.100.5 8053 >"$LOGD/doh.log" 2>&1 &
 export DOH_PID=$!
+sh "$LAB_DIR/spike/lab/make-certs.sh" "$LOGD/certs" >/dev/null 2>&1
+export CERTS="$LOGD/certs"
+$B python3 "$LAB_DIR/spike/lab/doh_tls_server.py" 198.51.100.5 443 "$CERTS/srv.pem" "$CERTS/srv.key" >"$LOGD/dohtls.log" 2>&1 &
+export DOHTLS_PID=$!
+$B python3 "$LAB_DIR/spike/lab/doh_tls_server.py" 198.51.100.5 4443 "$CERTS/evil.pem" "$CERTS/evil.key" >"$LOGD/dohevil.log" 2>&1 &
 $B python3 "$LAB_DIR/spike/lab/udp_target.py" 198.51.100.5 9999 5353 >"$LOGD/udptarget.log" 2>&1 &
-$B python3 "$LAB_DIR/spike/lab/target_server.py" 0.0.0.0 80 443 >"$LOGD/target.log" 2>&1 &
+$B python3 "$LAB_DIR/spike/lab/target_server.py" 0.0.0.0 80 >"$LOGD/target.log" 2>&1 &
 # resolv.conf points at an unreachable "ISP resolver": anything that works must have been redirected
 printf "nameserver 192.168.99.99\n" > "${GZG_LOG_DIR:-/tmp}/resolv.conf"; mount --bind "${GZG_LOG_DIR:-/tmp}/resolv.conf" /etc/resolv.conf 2>/dev/null || echo "WARN: could not bind-mount resolv.conf"
 sleep 0.5

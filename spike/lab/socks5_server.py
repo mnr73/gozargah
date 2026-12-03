@@ -4,7 +4,7 @@ usage: socks5_server.py <bind_ip> <port> <exit_src_ip> [noudp]"""
 import socket, sys, threading, struct
 bind, port, exit_ip = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 UDP = not (len(sys.argv) > 4 and sys.argv[4] == "noudp")
-HOSTS = {"app.test": "198.51.100.6", "blocked.test": "198.51.100.7", "other.test": "198.51.100.5"}  # lab "remote resolver"
+HOSTS = {"app.test": "198.51.100.6", "blocked.test": "198.51.100.7", "other.test": "198.51.100.5", "doh.lab.test": "198.51.100.5", "example.com": "198.51.100.5", "ifconfig.me": "198.51.100.5", "probe.test": "198.51.100.5"}  # lab "remote resolver"
 def log(m): print(m, file=sys.stderr, flush=True)
 def pipe(a, b):
     try:

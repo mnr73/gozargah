@@ -11,13 +11,16 @@ use crate::conntable::ConnTable;
 use crate::domains::DomainMap;
 use crate::engine::{self, ConnFacts, Context, Decision};
 use crate::events::{Bus, Event, ProxyState};
-use crate::guard::{Guard, Verified};
+use crate::guard::{Features, Guard, Verified};
 use crate::health::{self, Health, ProxyHealth};
 use crate::ids::new_id;
+use crate::leak::{self, TestResult};
 use crate::model::{Action, Config, Profile, Proxy, Rule};
 use crate::net::now_ms;
 use crate::procmon::ProcMon;
+use crate::resolver::{DnsStats, Resolver};
 use crate::store::{Store, StoreError};
+use std::time::Duration;
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
@@ -31,6 +34,31 @@ pub enum AppError {
     System(String),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Serving {
+    relay_port: u16,
+    dns_port: Option<u16>,
+}
+
+/// Partial settings update (every field optional).
+#[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
+pub struct SettingsPatch {
+    pub lan_bypass: Option<bool>,
+    pub ipv6: Option<crate::model::Ipv6Mode>,
+    pub kill_switch: Option<crate::model::KillSwitch>,
+    pub listen_port: Option<u16>,
+    pub dns_enabled: Option<bool>,
+    pub dns_provider: Option<String>,
+    pub dns_custom_url: Option<String>,
+    pub dns_bootstrap: Option<Vec<std::net::IpAddr>>,
+    pub dns_route: Option<crate::model::DnsRoute>,
+    pub dns_fallback_plain: Option<bool>,
+    pub dns_block_dot: Option<bool>,
+    pub dns_block_known_doh: Option<bool>,
+    pub dns_ca_file: Option<String>,
+    pub dns_port: Option<u16>,
+}
+
 pub struct App {
     cfg: RwLock<Arc<Config>>,
     store: Store,
@@ -42,8 +70,11 @@ pub struct App {
     pub guard: Guard,
     security: Mutex<Verified>,
     listeners: tokio::sync::Mutex<Vec<JoinHandle<()>>>,
-    /// Port the relay is currently serving on; lets `reapply` skip restarting the relay when only rules changed.
-    serving_port: Mutex<Option<u16>>,
+    /// What the running listeners serve; lets `reapply` skip restarting them when only the rules changed.
+    serving: Mutex<Option<Serving>>,
+    pub resolver: Resolver,
+    features: Mutex<Features>,
+    leaks: Mutex<Vec<TestResult>>,
     /// Serialises enable/disable/apply so two commands cannot interleave nft changes.
     sys: tokio::sync::Mutex<()>,
 }
@@ -55,10 +86,24 @@ pub struct Status {
     pub profile_name: String,
     pub listen_port: u16,
     pub security: Verified,
+    /// Protections found in the running ruleset by the last verification (presence of the rule, not intent).
+    pub features: Features,
+    pub dns: DnsStatus,
+    pub kill_switch: crate::model::KillSwitch,
+    pub leak_tests: Vec<TestResult>,
     pub ipv6: crate::model::Ipv6Mode,
     pub proxies: Vec<ProxyStatus>,
     pub connections: usize,
     pub version: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DnsStatus {
+    pub enabled: bool,
+    pub provider: String,
+    pub route: crate::model::DnsRoute,
+    pub fallback_plain: bool,
+    pub stats: DnsStats,
 }
 
 #[derive(Debug, Serialize)]
@@ -82,7 +127,10 @@ impl App {
             guard: Guard::new(),
             security: Mutex::new(Verified::Off),
             listeners: Default::default(),
-            serving_port: Mutex::new(None),
+            serving: Mutex::new(None),
+            resolver: Resolver::new(),
+            features: Mutex::new(Features::default()),
+            leaks: Mutex::new(Vec::new()),
             sys: Default::default(),
         }))
     }
@@ -117,6 +165,16 @@ impl App {
             profile_name: cfg.active().name.clone(),
             listen_port: cfg.settings.listen_port,
             security: self.security(),
+            features: self.features.lock().unwrap().clone(),
+            dns: DnsStatus {
+                enabled: cfg.settings.dns.enabled,
+                provider: cfg.settings.dns.provider.clone(),
+                route: cfg.settings.dns.route.clone(),
+                fallback_plain: cfg.settings.dns.fallback_plain,
+                stats: self.resolver.stats(),
+            },
+            kill_switch: cfg.settings.kill_switch,
+            leak_tests: self.leak_results(),
             ipv6: cfg.settings.ipv6,
             proxies: cfg
                 .proxies
@@ -176,6 +234,9 @@ impl App {
                 return Err(AppError::Invalid(format!(
                     "proxy {id} is used by a rule or default action; remove those first"
                 )));
+            }
+            if matches!(&c.settings.dns.route, crate::model::DnsRoute::Proxy { proxy_id } if proxy_id == id) {
+                return Err(AppError::Invalid(format!("proxy {id} is the DNS route; change dns.route first")));
             }
             c.proxies.retain(|p| p.id != id);
             Ok(())
@@ -296,7 +357,69 @@ impl App {
         })
     }
 
+    // ---------------------------------------------------------------- settings
+
+    /// Apply a partial settings change, then re-apply the system rules if capture is on.
+    pub async fn settings_set(self: &Arc<Self>, p: SettingsPatch) -> Result<(), AppError> {
+        self.mutate(|c| {
+            let s = &mut c.settings;
+            if let Some(v) = p.lan_bypass {
+                s.lan_bypass = v;
+            }
+            if let Some(v) = p.ipv6 {
+                s.ipv6 = v;
+            }
+            if let Some(v) = p.kill_switch {
+                s.kill_switch = v;
+            }
+            if let Some(v) = p.listen_port {
+                s.listen_port = v;
+            }
+            if let Some(v) = p.dns_enabled {
+                s.dns.enabled = v;
+            }
+            if let Some(v) = p.dns_provider {
+                s.dns.provider = v;
+            }
+            if let Some(v) = p.dns_custom_url {
+                s.dns.custom_url = if v.is_empty() { None } else { Some(v) };
+            }
+            if let Some(v) = p.dns_bootstrap {
+                s.dns.custom_bootstrap = v;
+            }
+            if let Some(v) = p.dns_route {
+                s.dns.route = v;
+            }
+            if let Some(v) = p.dns_fallback_plain {
+                s.dns.fallback_plain = v;
+            }
+            if let Some(v) = p.dns_block_dot {
+                s.dns.block_dot = v;
+            }
+            if let Some(v) = p.dns_block_known_doh {
+                s.dns.block_known_doh = v;
+            }
+            if let Some(v) = p.dns_ca_file {
+                s.dns.ca_file = if v.is_empty() { None } else { Some(v) };
+            }
+            if let Some(v) = p.dns_port {
+                s.dns.port = v;
+            }
+            Ok(())
+        })?;
+        self.resolver.clear_cache();
+        self.reapply().await
+    }
+
     // ---------------------------------------------------------------- capture lifecycle
+
+    /// What the long-running listeners must look like for the current settings.
+    fn want_serving(s: &crate::model::Settings) -> Serving {
+        Serving {
+            relay_port: s.listen_port,
+            dns_port: s.dns.enabled.then_some(s.dns.port),
+        }
+    }
 
     /// Start listeners FIRST, then install the rules, so capture never points at nothing.
     pub async fn enable(self: &Arc<Self>) -> Result<(), AppError> {
@@ -304,36 +427,57 @@ impl App {
         self.enable_locked().await
     }
 
+    async fn refresh_security(&self) {
+        let (v, f) = self.guard.verify(now_ms()).await;
+        *self.security.lock().unwrap() = v;
+        *self.features.lock().unwrap() = f;
+    }
+
     async fn enable_locked(self: &Arc<Self>) -> Result<(), AppError> {
         let s = self.cfg().settings.clone();
-        let running = *self.serving_port.lock().unwrap() == Some(s.listen_port)
-            && !self.listeners.lock().await.is_empty();
+        let want = Self::want_serving(&s);
+        let running =
+            *self.serving.lock().unwrap() == Some(want) && !self.listeners.lock().await.is_empty();
         if running {
-            // Only the ruleset changed: the relay keeps serving (no gap, no re-bind race).
+            // Only the ruleset changed: listeners keep serving (no gap, no re-bind race).
             if let Err(e) = self.guard.apply(&s).await {
-                *self.security.lock().unwrap() = self.guard.verify(now_ms()).await;
+                self.refresh_security().await;
                 return Err(AppError::System(format!(
                     "{e}; previous rules left in place"
                 )));
             }
         } else {
             self.stop_listeners().await;
-            let hs = crate::relay::spawn_listeners(self.clone(), s.listen_port).map_err(|e| {
-                AppError::System(format!(
-                    "cannot start relay on :{} ({e}); capture NOT enabled",
-                    s.listen_port
-                ))
-            })?;
+            let mut hs =
+                crate::relay::spawn_listeners(self.clone(), s.listen_port).map_err(|e| {
+                    AppError::System(format!(
+                        "cannot start relay on :{} ({e}); capture NOT enabled",
+                        s.listen_port
+                    ))
+                })?;
+            if s.dns.enabled {
+                match crate::dnsserver::spawn(self.clone(), s.dns.port) {
+                    Ok(v) => hs.extend(v),
+                    Err(e) => {
+                        for h in hs {
+                            h.abort();
+                            let _ = h.await;
+                        }
+                        return Err(AppError::System(format!("cannot start the DNS resolver on 127.0.0.1:{} ({e}); capture NOT enabled", s.dns.port)));
+                    }
+                }
+            }
             if let Err(e) = self.guard.apply(&s).await {
                 for h in hs {
                     h.abort();
                     let _ = h.await;
                 }
                 *self.security.lock().unwrap() = Verified::Off;
+                *self.features.lock().unwrap() = Features::default();
                 return Err(AppError::System(format!("{e}; capture NOT enabled")));
             }
             *self.listeners.lock().await = hs;
-            *self.serving_port.lock().unwrap() = Some(s.listen_port);
+            *self.serving.lock().unwrap() = Some(want);
         }
         if !s.enabled {
             self.mutate(|c| {
@@ -341,7 +485,7 @@ impl App {
                 Ok(())
             })?;
         }
-        *self.security.lock().unwrap() = self.guard.verify(now_ms()).await;
+        self.refresh_security().await;
         Ok(())
     }
 
@@ -351,13 +495,14 @@ impl App {
     }
 
     async fn disable_locked(&self, persist: bool) -> Result<(), AppError> {
-        // rules first (traffic flows normally again), then stop the relay
+        // rules first (traffic flows normally again), then stop the listeners
         self.guard
             .remove()
             .await
             .map_err(|e| AppError::System(e.to_string()))?;
         self.stop_listeners().await;
         *self.security.lock().unwrap() = Verified::Off;
+        *self.features.lock().unwrap() = Features::default();
         if persist && self.cfg().settings.enabled {
             self.mutate(|c| {
                 c.settings.enabled = false;
@@ -375,7 +520,7 @@ impl App {
             h.abort();
             let _ = h.await;
         }
-        *self.serving_port.lock().unwrap() = None;
+        *self.serving.lock().unwrap() = None;
     }
 
     /// Startup: bring the system in line with the saved config. Stale rules from a crashed run are replaced
@@ -389,7 +534,7 @@ impl App {
         }
     }
 
-    /// Re-apply after a settings change that affects the ruleset (port, LAN bypass, IPv6 mode).
+    /// Re-apply after a settings change that affects the ruleset (ports, LAN bypass, IPv6, DNS, kill switch).
     pub async fn reapply(self: &Arc<Self>) -> Result<(), AppError> {
         let _g = self.sys.lock().await;
         if self.cfg().settings.enabled {
@@ -405,22 +550,40 @@ impl App {
             return;
         }
         let _g = self.sys.lock().await;
-        let mut v = self.guard.verify(now_ms()).await;
+        let (mut v, mut f) = self.guard.verify(now_ms()).await;
         if let Verified::Degraded { reason, .. } = &v {
             tracing::warn!("capture degraded ({reason}); re-applying");
             if self.guard.apply(&self.cfg().settings).await.is_ok() {
-                v = self.guard.verify(now_ms()).await;
+                (v, f) = self.guard.verify(now_ms()).await;
             }
         }
-        let changed = *self.security.lock().unwrap() != v
-            && !matches!(
-                (&*self.security.lock().unwrap(), &v),
-                (Verified::Ok { .. }, Verified::Ok { .. })
-            );
+        let changed = !matches!(
+            (&*self.security.lock().unwrap(), &v),
+            (Verified::Ok { .. }, Verified::Ok { .. })
+        ) && *self.security.lock().unwrap() != v;
         *self.security.lock().unwrap() = v;
+        *self.features.lock().unwrap() = f;
         if changed {
-            self.bus.emit(Event::NetworkChanged);
+            self.bus.emit(Event::SecurityChanged);
         }
+    }
+
+    /// A link/address/route change was seen: re-apply (idempotent), verify, drop pooled DoH connections (they may
+    /// now sit on a dead path; the answer cache is kept), run the leak tests, tell subscribers.
+    pub async fn network_changed(self: &Arc<Self>) {
+        tracing::info!("network change detected");
+        self.bus.emit(Event::NetworkChanged);
+        if !self.cfg().settings.enabled {
+            return;
+        }
+        self.resolver.drop_connections();
+        {
+            let _g = self.sys.lock().await;
+            if let Err(e) = self.enable_locked().await {
+                tracing::warn!("re-applying after a network change failed: {e}");
+            }
+        }
+        self.run_leak_tests().await;
     }
 
     pub async fn shutdown(self: &Arc<Self>, remove_rules: bool) {
@@ -430,6 +593,138 @@ impl App {
         } else {
             self.stop_listeners().await; // rules stay: capture without a relay = fail-closed
         }
+    }
+
+    // ---------------------------------------------------------------- leak tests
+
+    pub fn leak_results(&self) -> Vec<TestResult> {
+        self.leaks.lock().unwrap().clone()
+    }
+
+    /// Run all leak tests now and store the results (replacing the previous run).
+    pub async fn run_leak_tests(self: &Arc<Self>) -> Vec<TestResult> {
+        let now = now_ms();
+        let cfg = self.cfg();
+        let s = &cfg.settings;
+        let enabled = s.enabled && matches!(self.security(), Verified::Ok { .. });
+        let feats = match self.guard.listing().await {
+            Ok(t) => crate::guard::features_from(&t),
+            Err(_) => Features::default(),
+        };
+        let mut out = Vec::new();
+        if !s.enabled {
+            let t = TestResult {
+                kind: "capture".into(),
+                outcome: crate::leak::Outcome::Unknown,
+                detail:
+                    "capture is disabled: nothing is being protected, so there is nothing to test"
+                        .into(),
+                at_ms: now,
+            };
+            *self.leaks.lock().unwrap() = vec![t.clone()];
+            return vec![t];
+        }
+        let g = &self.guard;
+        let after = async {
+            g.listing()
+                .await
+                .map(|t| crate::guard::features_from(&t))
+                .unwrap_or_default()
+        };
+        out.push(
+            leak::dns_test(&self.resolver, &feats, after, enabled && s.dns.enabled, now).await,
+        );
+        // IP: first healthy proxy's exit vs the direct address learned by a marked connection
+        let h = self.health.all();
+        let exit = cfg.proxies.iter().find_map(|p| {
+            h.get(&p.id)
+                .filter(|x| x.state == ProxyState::Up)
+                .and_then(|x| x.exit_ip.clone())
+        });
+        let direct = if exit.is_some() {
+            self.direct_ip().await
+        } else {
+            None
+        };
+        out.push(leak::ip_test(exit.as_deref(), direct.as_deref(), now));
+        out.push(leak::ipv6_test(s, &feats, now).await);
+        let recent = self.conns.recent(2000);
+        let udp: Vec<_> = recent
+            .iter()
+            .filter(|c| c.proto == crate::model::Proto::Udp)
+            .collect();
+        let bad = udp
+            .iter()
+            .filter(|c| {
+                c.rule_id.is_some()
+                    && matches!(c.action, Action::Direct)
+                    && self.rule_is_proxy(&cfg, c.rule_id.as_deref())
+            })
+            .count();
+        out.push(leak::udp_test(bad, udp.len(), now));
+        out.push(leak::killswitch_test(s, &feats, now));
+        for t in &out {
+            if t.outcome == crate::leak::Outcome::Fail {
+                tracing::warn!("LEAK TEST FAILED [{}]: {}", t.kind, t.detail);
+            }
+        }
+        *self.leaks.lock().unwrap() = out.clone();
+        self.bus.emit(Event::LeakTests);
+        out
+    }
+
+    fn rule_is_proxy(&self, cfg: &Config, id: Option<&str>) -> bool {
+        id.is_some_and(|id| {
+            cfg.profiles
+                .iter()
+                .flat_map(|p| p.rules.iter())
+                .any(|r| r.id == id && matches!(r.action, Action::Proxy { .. }))
+        })
+    }
+
+    /// Our public address WITHOUT the proxy: the probe target fetched over a bypass-marked direct connection.
+    async fn direct_ip(&self) -> Option<String> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let target = self.cfg().settings.probe_target.clone();
+        let (hostport, path) = target
+            .split_once('/')
+            .map(|(h, p)| (h.to_string(), format!("/{p}")))
+            .unwrap_or((target.clone(), "/".into()));
+        let (host, port) = hostport
+            .rsplit_once(':')
+            .and_then(|(h, p)| p.parse::<u16>().ok().map(|p| (h.to_string(), p)))
+            .unwrap_or((hostport, 80));
+        // resolve through OUR resolver (DoH), never the system one
+        let q = crate::dnswire::build_query(0x7001, &host, crate::dnswire::TYPE_A);
+        let cfg = self.cfg();
+        let down = self.health.down_set();
+        let ctx = crate::resolver::Ctx {
+            dns: &cfg.settings.dns,
+            proxies: &cfg.proxies,
+            down: &down,
+            now_ms: now_ms(),
+            exe: None,
+            pid: None,
+            asked: None,
+        };
+        let reply = self.resolver.handle(&q, &ctx, &|_, _, _| {}).await;
+        let ip = crate::dnswire::answers(&reply)?
+            .into_iter()
+            .find_map(|a| a.ip.filter(|i| i.is_ipv4()))?;
+        let mut s =
+            crate::net::connect_marked(std::net::SocketAddr::new(ip, port), Duration::from_secs(5))
+                .await
+                .ok()?;
+        let req = format!("GET {path} HTTP/1.0\r\nHost: {host}\r\nUser-Agent: gozargah-probe\r\nConnection: close\r\n\r\n");
+        tokio::time::timeout(Duration::from_secs(6), async {
+            s.write_all(req.as_bytes()).await.ok()?;
+            let mut b = Vec::new();
+            (&mut s).take(4096).read_to_end(&mut b).await.ok()?;
+            crate::health::parse_exit_ip(&String::from_utf8_lossy(&b))
+        })
+        .await
+        .ok()
+        .flatten()
     }
 
     // ---------------------------------------------------------------- health

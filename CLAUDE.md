@@ -43,3 +43,7 @@ The host is the owner's daily machine and it reaches the internet through v2rayN
 - A test that checks "0 packets/0 leaks" must first prove the sniffer works (print a positive counter). tcpdump needs `-Z root` inside the lab.
 - Per-phase routine (same as the owner's other projects): build the phase, run lint + all tests, tick the phase in `docs/ROADMAP.md`, write "Results / findings" with a **Verified / NOT verified** list, `git add -A` (never commit), report once in short Persian, wait for him to commit before starting the next phase.
 - Lessons: a unit test that passes for the wrong reason is worse than none (the UDP `sock_diag` bug passed a pid-only assertion because both sockets lived in one process: compare inode / content, not just "something found").
+- Phase 2 additions: `crates/gozargahd/tests/e2e-dns.sh`, `e2e-dns-proxy.sh`, `e2e-netchange.sh` (real TLS DoH server + lab CA in `spike/lab/`, `$CERTS`, `$DOHTLS_PID`). Every "0 leaks" assertion is paired with a positive control, and the DNS leak test has a NEGATIVE control (delete the redirect rule, it must FAIL).
+- Never trust a green test you have not seen fail: for the resolver-reply bug the regression test was verified by re-introducing the bug (25/25 lost) and then fixing it.
+- Sockets that answer clients (DNS listeners, TPROXY listener) must carry `BYPASS_MARK`, or replies to non-LAN addresses are captured.
+- Keep `cargo fmt` in mind before any scripted edit: use `read_file`+`patch`, or regex with an assert.

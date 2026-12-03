@@ -4,6 +4,9 @@
 pub mod app;
 pub mod conntable; // pure
 pub mod control;
+pub mod dnsserver;
+pub mod dnswire; // pure
+pub mod doh;
 pub mod domains; // pure
 pub mod engine; // pure
 pub mod events; // pure
@@ -11,9 +14,13 @@ pub mod glob; // pure
 pub mod guard;
 pub mod health;
 pub mod ids; // pure
+pub mod leak;
 pub mod model; // pure
 pub mod net;
+pub mod netwatch;
 pub mod procmon;
 pub mod relay;
+pub mod resolver;
+pub mod sniff; // pure
 pub mod store;
 pub mod upstream;

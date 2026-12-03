@@ -66,6 +66,13 @@
   4. اختیاری (بعداً): **fake-ip** مثل Clash برای دقت کامل دامنه.
 - برنامه‌هایی که DoH خودشان را دارند (Firefox/Chrome) از resolver دور می‌زنند؛ سیاست: لیست endpointهای DoH شناخته‌شده را بلاک کن (اختیاری) یا به sniffing تکیه کن. در UI شفاف گفته شود.
 
+## DNS (پیاده‌شده در فاز ۲)
+- `chain dnsnat` (nat output) همهٔ UDP/TCP پورت ۵۳ را به `127.0.0.1:dns.port` می‌فرستد؛ سوکت‌های خودمان `SO_MARK` دارند و از redirect معاف‌اند. `chain out` پورت ۵۳ را **capture نمی‌کند** (وگرنه redirect دور زده می‌شد). `chain guard` هر بستهٔ باقی‌ماندهٔ :53 را با counter دراپ می‌کند (شاخص نشت).
+- **سوکت‌های resolver باید علامت bypass داشته باشند** (پاسخ‌ها): بدون آن، با lan-bypass خاموش پاسخ به کلاینت غیر-LAN capture می‌شود.
+- resolver: cache TTL، DoH (rustls، گواهی همیشه تأیید)، مسیر `auto|direct|proxy:<id>`؛ با پراکسی، **نام** سرور DoH به SOCKS داده می‌شود. خطا ⇒ SERVFAIL، fallback فقط اختیاری و شمارش‌شده.
+- IP→domain از جواب‌های DNS (TTL کلمپ ۳۰ ثانیه..۱ ساعت)؛ اگر نبود و قانونی دامنه‌ای وجود دارد، SNI/Host از اولین بایت‌های اتصال خوانده می‌شود (فقط پورت‌های ۸۰/۴۴۳/۸۰۸۰/۸۴۴۳، حداکثر ۴۰۰ms) و **فقط برای تطبیق قانون** استفاده می‌شود.
+- وضعیت محافظت‌ها: `guard.verify` فهرست nft را دوباره می‌خواند؛ `Features` از **وجود قانون** (comment) می‌آید.
+
 ## API
 - REST (JSON) + WebSocket برای stream رویدادها و کانکشن‌های زنده. نسخه‌دار: `/api/v1`.
 - دسکتاپ: Unix socket `/run/gozargah/api.sock` با احراز هویت از روی `SO_PEERCRED` (عضو گروه `gozargah`).
