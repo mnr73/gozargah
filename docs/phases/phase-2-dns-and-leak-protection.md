@@ -87,4 +87,25 @@ Three issues found by reading the host and measuring in the lab; all fixed with 
 - `scripts/restore-network.sh` (copied to `~/gozargah-restore.sh`) undoes a SIGKILL-ed daemon with kill switch on, leaves
   foreign nft tables and ip rules byte-identical, and is idempotent: `e2e-restore.sh`.
 - `scripts/host-test.sh`: the guided real-machine test (dead-man timer, snapshot diff, trap cleanup, `--dry-run`).
-  **NOT yet run on the host.**
+  Run on the host: see below.
+
+
+## Host test on the real machine (v2rayN/sing-box on 127.0.0.1:10808, systemd-resolved, docker): 50 PASS / 0 FAIL
+Verified (read back from the system, not assumed):
+- `enable` takes ~40 ms, status reads VERIFIED from the live ruleset, internet stays up in both paths.
+- No routing loop: the sing-box core is excluded by exe path (`*/sing-box`); its path still works with capture on.
+- Per-app routing: `curl` (rule proxy) exits at the proxy address, a renamed curl (rule direct) at the real address.
+- DNS: `dig @8.8.8.8` and a query aimed at the router are answered by our resolver over DoH through the proxy;
+  0 plain port-53 packets left the machine (tcpdump), leak guard counter 0, 100% encrypted. systemd-resolved still works.
+- A keep-alive TLS connection opened before `enable` survived it. Inbound service on the LAN address works. Docker's nft tables
+  are byte-identical after the test (counters excluded).
+- Kill switch: ICMP dropped, rules stay after the daemon stops (direct TCP cut), restore script brings the internet back.
+- The real systemd unit with the hardening profile (capability bounding set, ProtectSystem=strict, W^X, address families)
+  starts, enables capture and removes the rules on stop.
+- Final state identical to the snapshot taken before the test.
+Test-script bugs found by the first runs (not product bugs): kill switch tested after capture was left off, 64-byte read of a
+response, unit given a path hidden by PrivateTmp, nft counters in the fingerprint.
+
+NOT verified on the host: traffic of docker containers (FORWARD is not captured, by design for now); known-DoH block (off by
+default, never switched on); browsers with built-in DoH, Flatpak/Snap/AppImage; v2rayN in TUN mode; kill switch across a reboot;
+long-running stability (hours); suspend/resume and Wi-Fi roaming; IPv6 on a network that has real IPv6.
