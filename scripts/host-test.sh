@@ -56,7 +56,7 @@ snap() {  # state that must be identical before and after
     echo "## sysctl"; sysctl -n net.ipv4.ip_forward net.ipv6.conf.all.disable_ipv6 2>/dev/null
   } 2>&1
 }
-nft_fingerprint() { nft list ruleset 2>/dev/null | grep -v gozargah | sha256sum | cut -c1-16; }
+nft_fingerprint() { nft list ruleset 2>/dev/null | grep -v gozargah | sed -E 's/(packets|bytes) [0-9]+//g' | sha256sum | cut -c1-16; }
 
 CLEANED=0
 cleanup() {
@@ -154,10 +154,12 @@ if [ "$DRY" != 1 ]; then
   echo "$conns" | grep -E "curl" | head -3 | sed 's/^/        /'
   echo "$conns" | grep -E "curl" | grep -qiE "proxy.*v2rayn|v2rayn" && pass "5b. curl was identified by name and routed to proxy:v2rayn by the rule" || fail "5b. no curl connection routed to the proxy (see table above)"
   # 5c. exit IP differs between a proxied and a direct request
+  cp "$(command -v curl)" "$WORK/curl-direct"; chmod 755 "$WORK/curl-direct"
+  "$GZG" rule add direct name=curl-direct --priority 1 >/dev/null 2>&1
   ip_p=$(curl -s -m 10 --noproxy '*' https://api.ipify.org 2>/dev/null)
-  ip_d=$(runuser -u "$REAL_USER" -- env -u ALL_PROXY -u all_proxy curl -s -m 10 --noproxy '*' https://ifconfig.me 2>/dev/null)
+  ip_d=$(runuser -u "$REAL_USER" -- env -u ALL_PROXY -u all_proxy "$WORK/curl-direct" -s -m 10 --noproxy '*' https://api.ipify.org 2>/dev/null)
   say "        curl (rule: proxy)    sees address: ${ip_p:-<none>}"
-  say "        other app (direct)    sees address: ${ip_d:-<none>}"
+  say "        curl-direct (rule: direct) sees: ${ip_d:-<none>}"
   if [ -n "$ip_p" ] && [ -n "$ip_d" ]; then [ "$ip_p" != "$ip_d" ] && pass "5c. a proxied app and a direct app have DIFFERENT exit addresses" || note "5c. both show the same address: your proxy exits from your own IP, or the rule did not apply"; else skip "5c. could not read both addresses"; fi
   # 5d. DNS is intercepted: ask an arbitrary external resolver, expect OUR resolver to answer
   tcpdump -ni any -l -q 'udp port 53 and not host 127.0.0.53 and not src 127.0.0.1' -c 50 >"$WORK/dns.txt" 2>/dev/null & TDP=$!; sleep 0.5
@@ -183,22 +185,27 @@ fi
 # --------------------------------------------------------------------------- 6. existing connections + docker
 step "6. existing connections, inbound services, docker"
 if [ "$DRY" != 1 ]; then
-  # a connection opened BEFORE disable/enable cycle must survive
+  # a keep-alive TLS connection opened while capture is OFF must survive `enable`
+  "$GZG" disable >/dev/null 2>&1; sleep 0.5
   python3 - "$GZG" <<'PY'
-import socket, subprocess, sys, time
+import socket, ssl, subprocess, sys, time
 gzg = sys.argv[1]
-subprocess.run([gzg, "disable"], stdout=subprocess.DEVNULL); time.sleep(0.5)
-s = socket.socket(); s.settimeout(8)
+def req(s, last=False):
+    s.sendall(b"GET /generate_204 HTTP/1.1\r\nHost: www.gstatic.com\r\n" + (b"Connection: close\r\n" if last else b"") + b"\r\n")
+    return s.recv(64)
 try:
-    s.connect(("1.1.1.1", 80)); s.sendall(b"GET / HTTP/1.1\r\nHost: one.one.one.one\r\n\r\n"); first = s.recv(20)
+    raw = socket.create_connection(("www.gstatic.com", 443), timeout=8)
+    s = ssl.create_default_context().wrap_socket(raw, server_hostname="www.gstatic.com")
+    first = req(s)
 except Exception as e:
-    print("SKIP could not open a plain HTTP connection:", type(e).__name__); sys.exit(0)
+    print("SKIP could not open a TLS connection:", type(e).__name__); subprocess.run([gzg, "enable"], stdout=subprocess.DEVNULL); sys.exit(0)
 subprocess.run([gzg, "enable"], stdout=subprocess.DEVNULL); time.sleep(0.6)
 try:
-    s.sendall(b"GET /x HTTP/1.1\r\nHost: one.one.one.one\r\nConnection: close\r\n\r\n"); d = s.recv(20)
-    print("PASS an open connection survived `enable`" if d else "FAIL connection returned no data after enable")
+    d = req(s, True)
+    print("PASS an open TLS connection survived `enable`" if b"204" in d else "FAIL no valid answer after enable: %r" % d)
 except Exception as e: print("FAIL an open connection broke on enable:", type(e).__name__)
 PY
+  "$GZG" status | grep -q "capture: enabled" && pass "6.0 capture is enabled again" || { fail "6.0 capture is not enabled"; "$GZG" enable; }
   # inbound: something listening on this machine, reached via its own LAN address
   lanip=$(ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | head -1)
   if [ -n "$lanip" ]; then
@@ -233,6 +240,7 @@ fi
 step "7. kill switch + SIGTERM (cuts ICMP; rules stay when the daemon stops)"
 if [ "$DRY" != 1 ]; then
   ping -c1 -W2 1.1.1.1 >/dev/null 2>&1 && pass "7a. control: ping works with the kill switch off" || note "7a. ping does not work even with the switch off (ICMP filtered upstream?)"
+  "$GZG" status | grep -q "capture: enabled" || { fail "7.0 capture is not enabled before the kill-switch test"; "$GZG" enable >/dev/null; }
   "$GZG" set kill-switch on >/dev/null 2>&1; sleep 0.5
   ping -c1 -W2 1.1.1.1 >/dev/null 2>&1 && fail "7b. ping still works with the kill switch ON" || pass "7b. ICMP is dropped with the kill switch on"
   "$GZG" status | grep -q "kill-switch yes" && pass "7c. status reads the kill switch from the running ruleset" || fail "7c. status does not show the kill switch"
@@ -247,25 +255,25 @@ fi
 # --------------------------------------------------------------------------- 8. systemd unit
 step "8. the real systemd unit (hardening options) - 25 s"
 if [ "$DRY" = 1 ]; then say "  [dry-run] systemd-run transient unit with the packaging/gozargahd.service hardening"; else
-  unit=gozargah-host-test
+  unit=gozargah-host-test; URUN=/run/gozargah-test
   systemd-run --quiet --unit=$unit --service-type=simple \
      -p CapabilityBoundingSet="CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_SYS_PTRACE CAP_DAC_READ_SEARCH" \
      -p AmbientCapabilities="CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_SYS_PTRACE CAP_DAC_READ_SEARCH" \
      -p NoNewPrivileges=yes -p ProtectSystem=strict -p ProtectHome=read-only -p PrivateTmp=yes -p ProtectKernelModules=yes \
      -p ProtectKernelLogs=yes -p ProtectControlGroups=yes -p ProtectClock=yes -p RestrictSUIDSGID=yes -p RestrictRealtime=yes \
      -p LockPersonality=yes -p MemoryDenyWriteExecute=yes -p RestrictAddressFamilies="AF_UNIX AF_INET AF_INET6 AF_NETLINK" \
-     -p SystemCallArchitectures=native -p ReadWritePaths="$RUN" -p RuntimeDirectory=gozargah-test \
-     -E GOZARGAH_CONFIG="$RUN/unit-config.json" -E GOZARGAH_SOCKET="$RUN/unit.sock" -E RUST_LOG=info \
+     -p SystemCallArchitectures=native -p RuntimeDirectory=gozargah-test \
+     -E GOZARGAH_CONFIG="$URUN/unit-config.json" -E GOZARGAH_SOCKET="$URUN/unit.sock" -E RUST_LOG=info \
      "$BIN/gozargahd" >/dev/null 2>&1
   sleep 1.5
   if systemctl is-active --quiet $unit; then
     pass "8a. the daemon runs under the full hardening profile (capabilities limited, filesystem read-only, W^X)"
-    chmod 666 "$RUN/unit.sock" 2>/dev/null
-    GOZARGAH_SOCKET="$RUN/unit.sock" "$GZG" proxy add v2rayn socks5 "$PROXY" --id v2rayn >/dev/null 2>&1
-    GOZARGAH_SOCKET="$RUN/unit.sock" "$GZG" dns route proxy:v2rayn >/dev/null 2>&1
-    GOZARGAH_SOCKET="$RUN/unit.sock" "$GZG" bypass '*/sing-box' '*/xray' '*/v2rayN' >/dev/null 2>&1
-    out=$(GOZARGAH_SOCKET="$RUN/unit.sock" "$GZG" enable 2>&1)
-    case "$(GOZARGAH_SOCKET="$RUN/unit.sock" "$GZG" status 2>&1)" in *VERIFIED*) pass "8b. enable works under the hardened unit (nft, ip, netlink, SO_MARK, TPROXY sockets all permitted)";; *) fail "8b. enable failed under the unit: $(echo "$out" | head -2)"; journalctl -u $unit -n 8 --no-pager 2>/dev/null | sed 's/^/        /';; esac
+    chmod 666 "$URUN/unit.sock" 2>/dev/null
+    GOZARGAH_SOCKET="$URUN/unit.sock" "$GZG" proxy add v2rayn socks5 "$PROXY" --id v2rayn >/dev/null 2>&1
+    GOZARGAH_SOCKET="$URUN/unit.sock" "$GZG" dns route proxy:v2rayn >/dev/null 2>&1
+    GOZARGAH_SOCKET="$URUN/unit.sock" "$GZG" bypass '*/sing-box' '*/xray' '*/v2rayN' >/dev/null 2>&1
+    out=$(GOZARGAH_SOCKET="$URUN/unit.sock" "$GZG" enable 2>&1)
+    case "$(GOZARGAH_SOCKET="$URUN/unit.sock" "$GZG" status 2>&1)" in *VERIFIED*) pass "8b. enable works under the hardened unit (nft, ip, netlink, SO_MARK, TPROXY sockets all permitted)";; *) fail "8b. enable failed under the unit: $(echo "$out" | head -2)"; journalctl -u $unit -n 8 --no-pager 2>/dev/null | sed 's/^/        /';; esac
     internet_ok && pass "8c. internet works under the hardened unit" || { fail "8c. internet DOWN: restoring"; systemctl stop $unit; cleanup; exit 4; }
     systemctl stop $unit; sleep 1
     nft list tables | grep -q 'inet gozargah' && fail "8d. rules were left behind after stopping the unit" || pass "8d. stopping the unit (SIGTERM) removed the rules"
