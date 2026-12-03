@@ -162,7 +162,7 @@ const whyChain = computed(() => {
             v-model="search"
             :icon="IconSearch"
             placeholder="Search app, domain, IP, port…"
-            class="w-[280px] max-w-full"
+            class="w-full md:w-[280px]"
         >
             <template #end>
                 <span
@@ -173,7 +173,7 @@ const whyChain = computed(() => {
         </TextInput>
     </PageHeader>
 
-    <div class="flex flex-wrap items-center gap-1.5 border-b border-line px-6 py-2.5">
+    <div class="flex flex-wrap items-center gap-1.5 border-b border-line px-4 md:px-6 py-2.5">
         <button
             v-for="f in filters"
             :key="f.id"
@@ -202,10 +202,10 @@ const whyChain = computed(() => {
         </div>
     </div>
 
-    <section aria-label="Connections" class="min-w-0 flex-1 overflow-x-auto">
-        <div class="min-w-[820px]">
+    <section aria-label="Connections" class="min-w-0 flex-1 md:overflow-x-auto">
+        <div class="md:min-w-[820px]">
             <div
-                class="grid gap-3 border-b border-line bg-header px-6 py-2 text-[11px] font-semibold tracking-wide text-muted uppercase [grid-template-columns:minmax(170px,1.1fr)_minmax(220px,1.7fr)_92px_118px_92px_178px]"
+                class="hidden gap-3 border-b border-line bg-header px-4 md:px-6 py-2 text-[11px] font-semibold tracking-wide text-muted uppercase md:grid [grid-template-columns:minmax(170px,1.1fr)_minmax(220px,1.7fr)_92px_118px_92px_178px]"
             >
                 <span>Application</span><span>Destination</span><span>Port</span><span>↑ / ↓</span
                 ><span>Duration</span><span>Route</span>
@@ -226,11 +226,11 @@ const whyChain = computed(() => {
                 :key="r.id"
                 type="button"
                 :aria-pressed="selectedId === r.id"
-                class="grid w-full items-center gap-3 border-0 border-b border-line-soft px-6 py-2 text-start [grid-template-columns:minmax(170px,1.1fr)_minmax(220px,1.7fr)_92px_118px_92px_178px] hover:bg-card"
+                class="grid w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-0 border-b border-line-soft px-4 py-3 text-start md:grid-cols-none md:gap-3 md:px-6 md:py-2 md:[grid-template-columns:minmax(170px,1.1fr)_minmax(220px,1.7fr)_92px_118px_92px_178px] hover:bg-card"
                 :class="selectedId === r.id && drawer ? 'bg-accent-soft' : ''"
                 @click="open(r)"
             >
-                <span class="flex min-w-0 items-center gap-2.5">
+                <span class="order-1 flex min-w-0 items-center gap-2.5 md:order-none">
                     <AppIcon :name="exeName(r.exe)" />
                     <span class="flex min-w-0 flex-col">
                         <span class="truncate font-semibold">{{ exeName(r.exe) }}</span>
@@ -239,24 +239,27 @@ const whyChain = computed(() => {
                         }}</span>
                     </span>
                 </span>
-                <span class="flex min-w-0 flex-col">
+                <span class="order-3 flex min-w-0 flex-col md:order-none">
                     <span class="truncate">{{ destination(r) }}</span>
                     <span v-if="r.dst_domain" class="font-mono text-[11px] text-muted">{{
                         r.dst_ip
                     }}</span>
                 </span>
-                <span class="font-mono text-xs"
+                <span
+                    class="order-4 justify-self-end font-mono text-xs md:order-none md:justify-self-auto"
                     >{{ r.dst_port
-                    }}<span class="text-muted"> {{ r.proto.toUpperCase() }}</span></span
+                    }}<span class="ms-1 text-muted">{{ r.proto.toUpperCase() }}</span></span
                 >
-                <span class="font-mono text-xs text-soft"
+                <span class="order-5 hidden font-mono text-xs text-soft md:order-none md:block"
                     >{{ bytes(r.bytes_up) }} / {{ bytes(r.bytes_down) }}</span
                 >
-                <span class="text-xs text-soft">{{
+                <span class="order-6 hidden text-xs text-soft md:order-none md:block">{{
                     duration((r.ended_ms ?? live.now) - r.started_ms)
                 }}</span>
-                <span class="flex min-w-0 flex-col gap-0.5">
-                    <RouteBadge :action="r.action" class="self-start" />
+                <span
+                    class="order-2 flex min-w-0 flex-col items-end gap-0.5 md:order-none md:items-stretch"
+                >
+                    <RouteBadge :action="r.action" class="self-end md:self-start" />
                     <span
                         class="truncate text-[11px]"
                         :class="r.error ? 'text-block' : 'text-muted'"
@@ -265,7 +268,7 @@ const whyChain = computed(() => {
                     </span>
                 </span>
             </button>
-            <div v-if="rows.length" class="px-6 py-3 text-xs text-muted">
+            <div v-if="rows.length" class="px-4 md:px-6 py-3 text-xs text-muted">
                 Showing {{ rows.length }} of {{ total }} · click a connection to inspect it or
                 create a rule
             </div>

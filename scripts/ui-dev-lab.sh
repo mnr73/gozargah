@@ -10,6 +10,7 @@
 BIN="$LAB_DIR/target/debug"; T=${GZG_LOG_DIR:-/tmp/gzg-ui-lab}; mkdir -p "$T"
 export GOZARGAH_CONFIG="$T/config.json" GOZARGAH_SOCKET="$T/control.sock" GOZARGAH_API_SOCKET="$T/api.sock"
 export GOZARGAH_AUTH="$T/auth.json" GOZARGAH_API_LISTEN="127.0.0.1:7878"
+[ -n "$GZG_UI_DIR" ] && export GOZARGAH_UI_DIR="$GZG_UI_DIR"   # serve a production build instead of using the Vite dev server
 GZG="$BIN/gzg"; # stale sockets from a previous run would end the wait below at once and every setup command would hit a dead socket
 rm -f "$GOZARGAH_CONFIG" "$GOZARGAH_AUTH" "$T/bridge.sock" "$GOZARGAH_API_SOCKET" "$GOZARGAH_SOCKET"
 "$BIN/gozargahd" 2>"$T/daemon.log" & DP=$!

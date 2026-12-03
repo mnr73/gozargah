@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from "vue";
+import { onMounted, onUnmounted, ref, watch } from "vue";
+
+import { useRoute } from "vue-router";
 
 import ConnectionBanner from "@/components/ConnectionBanner.vue";
 import Dot from "@/components/Dot.vue";
 import ProfileSwitcher from "@/components/ProfileSwitcher.vue";
 
 import {
+    IconClose,
+    IconCommand,
     IconDashboard,
     IconDns,
     IconLogout,
@@ -21,6 +25,12 @@ import { useLiveStore } from "@/stores/live";
 import { useSessionStore } from "@/stores/session";
 
 const live = useLiveStore();
+const route = useRoute();
+const menu = ref(false); // only used below the md breakpoint; the sidebar is always visible above it
+watch(
+    () => route.fullPath,
+    () => (menu.value = false),
+);
 const session = useSessionStore();
 
 // Dashboard lives at "/", which prefix-matches every route: it may only be active on an exact match.
@@ -45,47 +55,63 @@ onUnmounted(() => live.stop());
     <div class="flex min-h-screen flex-col md:flex-row">
         <nav
             aria-label="Main"
-            class="flex shrink-0 flex-row items-center gap-0.5 overflow-x-auto border-b border-line bg-sidebar px-2.5 py-2 md:w-[232px] md:flex-col md:items-stretch md:overflow-visible md:border-e md:border-b-0 md:py-3.5"
+            class="flex shrink-0 flex-col gap-0.5 border-b border-line bg-sidebar px-2.5 py-2 md:w-[232px] md:items-stretch md:border-e md:border-b-0 md:py-3.5"
         >
             <div class="flex shrink-0 items-center gap-2.5 px-2 md:pt-1 md:pb-3.5">
                 <div class="grid size-7 place-items-center rounded-[7px] bg-accent text-accent-ink">
                     <IconSecurity class="size-4" />
                 </div>
                 <div class="text-[15px] font-bold">Gozargah</div>
+                <button
+                    type="button"
+                    class="ms-auto grid size-11 place-items-center rounded-md text-soft hover:bg-raised md:hidden"
+                    :aria-expanded="menu"
+                    aria-controls="main-menu"
+                    :aria-label="menu ? 'Close menu' : 'Open menu'"
+                    @click="menu = !menu"
+                >
+                    <component :is="menu ? IconClose : IconCommand" class="size-5" />
+                </button>
             </div>
-            <RouterLink
-                v-for="n in nav"
-                :key="n.to"
-                :to="n.to"
-                class="flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-2 whitespace-nowrap text-soft hover:bg-raised hover:no-underline"
-                :active-class="n.to === '/' ? '' : ACTIVE"
-                :exact-active-class="ACTIVE"
+            <div
+                id="main-menu"
+                class="flex-col gap-0.5 md:flex md:flex-1"
+                :class="menu ? 'flex' : 'hidden'"
             >
-                <component :is="n.icon" class="size-4" />
-                {{ n.label }}
-            </RouterLink>
-            <RouterLink
-                to="/settings"
-                class="flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-2 whitespace-nowrap text-soft hover:bg-raised hover:no-underline md:mt-auto"
-                active-class="!bg-accent-soft !text-ink font-semibold"
-            >
-                <IconSettings class="size-4" />
-                Settings
-            </RouterLink>
-            <button
-                v-if="session.info?.transport !== 'unix'"
-                type="button"
-                class="flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-2 text-start whitespace-nowrap text-soft hover:bg-raised"
-                @click="session.logout().then(() => $router.push('/signin'))"
-            >
-                <IconLogout class="size-4" />
-                Sign out
-            </button>
+                <RouterLink
+                    v-for="n in nav"
+                    :key="n.to"
+                    :to="n.to"
+                    class="flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-3 whitespace-nowrap text-soft hover:bg-raised hover:no-underline md:py-2"
+                    :active-class="n.to === '/' ? '' : ACTIVE"
+                    :exact-active-class="ACTIVE"
+                >
+                    <component :is="n.icon" class="size-4" />
+                    {{ n.label }}
+                </RouterLink>
+                <RouterLink
+                    to="/settings"
+                    class="flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-3 whitespace-nowrap text-soft hover:bg-raised hover:no-underline md:mt-auto md:py-2"
+                    active-class="!bg-accent-soft !text-ink font-semibold"
+                >
+                    <IconSettings class="size-4" />
+                    Settings
+                </RouterLink>
+                <button
+                    v-if="session.info?.transport !== 'unix'"
+                    type="button"
+                    class="flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-3 text-start whitespace-nowrap text-soft hover:bg-raised md:py-2"
+                    @click="session.logout().then(() => $router.push('/signin'))"
+                >
+                    <IconLogout class="size-4" />
+                    Sign out
+                </button>
+            </div>
         </nav>
 
         <main class="flex min-w-0 flex-1 flex-col">
             <ConnectionBanner />
-            <div class="flex flex-wrap items-center gap-3 border-b border-line px-6 py-2">
+            <div class="flex flex-wrap items-center gap-3 border-b border-line px-4 md:px-6 py-2">
                 <span class="inline-flex items-center gap-2 text-xs text-soft">
                     <Dot :tone="live.verified ? 'ok' : live.status?.enabled ? 'warn' : 'off'" />
                     <template v-if="!live.status">Reading state…</template>

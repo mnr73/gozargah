@@ -176,7 +176,7 @@ const sourceText = (s: string) =>
     </PageHeader>
 
     <div
-        class="grid gap-4 px-6 py-4 [grid-template-columns:repeat(auto-fit,minmax(420px,1fr))] items-start"
+        class="grid gap-4 px-4 md:px-6 py-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))] items-start"
     >
         <Card>
             <div class="grid grid-cols-3 gap-3 text-center">
@@ -312,7 +312,7 @@ const sourceText = (s: string) =>
         </Card>
     </div>
 
-    <section class="px-6 pb-6" aria-label="Live queries">
+    <section class="px-4 md:px-6 pb-6" aria-label="Live queries">
         <div class="mb-2 text-sm font-semibold">Recent queries</div>
         <div class="overflow-x-auto rounded-[10px] border border-line bg-card">
             <div class="min-w-[720px]">

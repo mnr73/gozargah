@@ -389,7 +389,7 @@ paths:
       tags: [settings]
       operationId: getSettings
       responses:
-        "200": {description: ok, content: {application/json: {schema: {type: object}}}}
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Settings"}}}}
     patch:
       tags: [settings]
       operationId: patchSettings
@@ -684,6 +684,22 @@ components:
         routes: {type: array, items: {$ref: "#/components/schemas/NetRoute"}}
         default_route: {allOf: [{$ref: "#/components/schemas/NetRoute"}], nullable: true}
         resolvers: {type: array, items: {type: string}}
+    Settings:
+      type: object
+      required: [enabled, lan_bypass, ipv6, kill_switch, listen_port, bypass_exes, health_interval_secs, conn_log_size]
+      properties:
+        enabled: {type: boolean}
+        lan_bypass: {type: boolean}
+        ipv6: {type: string, enum: [block, pass]}
+        kill_switch: {type: string, enum: ["on", "off"]}
+        listen_port: {type: integer}
+        bypass_exes: {type: array, items: {type: string}}
+        health_interval_secs: {type: integer}
+        conn_log_size: {type: integer}
+        leak_dns_name: {type: string}
+        leak_v6_target: {type: string}
+        probe_target: {type: string}
+        dns: {type: object}
     DnsRoute:
       oneOf:
         - {type: object, required: [type], properties: {type: {type: string, enum: [auto]}}}

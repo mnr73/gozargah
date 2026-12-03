@@ -128,7 +128,7 @@ async function remove() {
         <Btn tone="primary" :icon="IconAdd" @click="add">Add proxy</Btn>
     </PageHeader>
 
-    <div class="flex flex-col gap-3 px-6 py-4">
+    <div class="flex flex-col gap-3 px-4 md:px-6 py-4">
         <p class="m-0 text-xs text-soft">
             Gozargah sends traffic to proxies that already run on your machine or network (for
             example v2rayN or sing-box). It does not implement any proxy protocol itself.
@@ -153,7 +153,7 @@ async function remove() {
         </Empty>
 
         <ul
-            class="m-0 grid list-none gap-3 p-0 [grid-template-columns:repeat(auto-fill,minmax(340px,1fr))]"
+            class="m-0 grid list-none gap-3 p-0 [grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))]"
         >
             <li
                 v-for="p in proxies"

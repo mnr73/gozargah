@@ -148,7 +148,7 @@ const gridCols = "grid-cols-[28px_52px_minmax(160px,1.6fr)_minmax(140px,1fr)_130
         <Btn tone="primary" :icon="IconAdd" @click="create">New rule</Btn>
     </PageHeader>
 
-    <div class="flex flex-col gap-3 px-6 py-4">
+    <div class="flex flex-col gap-3 px-4 md:px-6 py-4">
         <p class="m-0 text-xs text-soft">
             Rules are checked <b class="text-ink">top to bottom</b>. The
             <b class="text-ink">first match</b> decides. If nothing matches, the profile's default

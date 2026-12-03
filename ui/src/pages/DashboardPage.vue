@@ -56,7 +56,7 @@ const stateTone = { up: "ok", degraded: "warn", down: "bad", unknown: "off" } as
     </PageHeader>
 
     <div v-if="!s" class="p-6 text-muted">Loading…</div>
-    <div v-else class="flex flex-col gap-4 px-6 py-5">
+    <div v-else class="flex flex-col gap-4 px-4 md:px-6 py-5">
         <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(230px,1fr))]">
             <Card class="!gap-2" aria-label="Active profile">
                 <div class="text-[11px] font-semibold tracking-wide text-muted uppercase">
@@ -143,7 +143,9 @@ const stateTone = { up: "ok", degraded: "warn", down: "bad", unknown: "off" } as
             </Card>
         </div>
 
-        <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(340px,1fr))]">
+        <div
+            class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]"
+        >
             <Card>
                 <div class="flex flex-wrap items-baseline gap-4">
                     <h2 class="m-0 text-sm font-[650]">
@@ -210,7 +212,9 @@ const stateTone = { up: "ok", degraded: "warn", down: "bad", unknown: "off" } as
             </Card>
         </div>
 
-        <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(340px,1fr))]">
+        <div
+            class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]"
+        >
             <Card v-if="failed.length" tone="warn">
                 <h2 class="m-0 text-sm font-[650]">Leak tests need attention</h2>
                 <div v-for="t in failed" :key="t.kind" class="rounded-lg bg-raised p-2.5 text-xs">

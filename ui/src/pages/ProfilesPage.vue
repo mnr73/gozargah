@@ -129,7 +129,7 @@ async function remove() {
         <Btn tone="primary" :icon="IconAdd" @click="openForm(null)">New profile</Btn>
     </PageHeader>
 
-    <div class="flex flex-col gap-3 px-6 py-4">
+    <div class="flex flex-col gap-3 px-4 md:px-6 py-4">
         <p
             v-if="error"
             role="alert"
@@ -139,7 +139,7 @@ async function remove() {
         </p>
         <Empty v-if="data && !profiles.length" :icon="IconProfiles" title="No profiles" />
         <ul
-            class="m-0 grid list-none gap-3 p-0 [grid-template-columns:repeat(auto-fill,minmax(340px,1fr))]"
+            class="m-0 grid list-none gap-3 p-0 [grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))]"
         >
             <li
                 v-for="p in profiles"

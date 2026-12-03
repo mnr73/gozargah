@@ -41,3 +41,17 @@ down (now ioctl IFF_UP|IFF_RUNNING in the right namespace); Card/TextInput attri
 NOT done yet: Settings page, TOTP/password change in the UI, mobile layout, production build served by the daemon
 (GOZARGAH_UI_DIR), Tauri shell, Network page visual review.
 Gate: fmt, clippy -D warnings, run-all-tests (failed suites: 0), contract test (0 violations), vue-tsc, eslint, 29 vitest, vite build.
+
+## Progress (part 3)
+
+Done and verified: Settings (capture options, bypass list, port, password change that signs every session out, TOTP enrol / confirm /
+disable with a real RFC 6238 code), mobile layout (390 px: no horizontal overflow on any of the 9 pages, menu button 44 px, Traffic rows
+become cards), production build served by the daemon (GOZARGAH_UI_DIR via `GZG_UI_DIR=<dist> scripts/ui-dev.sh`: SPA fallback for deep links,
+no CSP violations, WebSocket live).
+
+Found by using it: the Settings password change must do a full page load (stores and the WebSocket belong to the old session);
+`run-all-tests.sh` kills every gozargahd (restore test), including a running dev lab; 4 pages overflowed on phones.
+
+NOT done: the Tauri shell (`desktop/`: transport over the Unix socket, tray, notifications, autostart, "service not running" page);
+a Persian/RTL pass; Network page visual review by a human; the UI was only checked in Chromium.
+Known gap: `/assets/<missing>` returns index.html with 200 (SPA fallback is too wide for asset paths).

@@ -96,7 +96,7 @@ const outcomeText = (o: string) =>
         <Btn :icon="IconRefresh" :loading="testing" @click="runTests">Run leak tests</Btn>
     </PageHeader>
 
-    <div class="flex flex-col gap-4 px-6 py-4">
+    <div class="flex flex-col gap-4 px-4 md:px-6 py-4">
         <p
             v-if="error"
             role="alert"
@@ -132,7 +132,7 @@ const outcomeText = (o: string) =>
         </Card>
 
         <div
-            class="grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(420px,1fr))]"
+            class="grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))]"
         >
             <Card flush class="gap-0">
                 <div class="border-b border-line px-4 py-3">

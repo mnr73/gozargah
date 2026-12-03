@@ -844,6 +844,22 @@ export interface components {
             default_route?: components["schemas"]["NetRoute"] | null;
             resolvers: string[];
         };
+        Settings: {
+            enabled: boolean;
+            lan_bypass: boolean;
+            /** @enum {string} */
+            ipv6: "block" | "pass";
+            /** @enum {string} */
+            kill_switch: "on" | "off";
+            listen_port: number;
+            bypass_exes: string[];
+            health_interval_secs: number;
+            conn_log_size: number;
+            leak_dns_name?: string;
+            leak_v6_target?: string;
+            probe_target?: string;
+            dns?: Record<string, never>;
+        };
         DnsRoute: {
             /** @enum {string} */
             type: "auto";
@@ -1836,7 +1852,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["Settings"];
                 };
             };
         };

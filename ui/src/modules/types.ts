@@ -19,6 +19,7 @@ export type DnsLogEntry = S["DnsLogEntry"];
 export type ProfileList = S["ProfileList"];
 export type SettingsPatch = S["SettingsPatch"];
 export type AuthInfo = S["AuthInfo"];
+export type Settings = S["Settings"];
 export type Network = S["Network"];
 export type NetInterface = S["NetInterface"];
 export type NetRoute = S["NetRoute"];
