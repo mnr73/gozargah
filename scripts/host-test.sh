@@ -192,7 +192,12 @@ import socket, ssl, subprocess, sys, time
 gzg = sys.argv[1]
 def req(s, last=False):
     s.sendall(b"GET /generate_204 HTTP/1.1\r\nHost: www.gstatic.com\r\n" + (b"Connection: close\r\n" if last else b"") + b"\r\n")
-    return s.recv(64)
+    buf = b""
+    while b"\r\n\r\n" not in buf:          # read until the end of the headers, so nothing is left in the buffer
+        chunk = s.recv(4096)
+        if not chunk: break
+        buf += chunk
+    return buf
 try:
     raw = socket.create_connection(("www.gstatic.com", 443), timeout=8)
     s = ssl.create_default_context().wrap_socket(raw, server_hostname="www.gstatic.com")
@@ -202,7 +207,7 @@ except Exception as e:
 subprocess.run([gzg, "enable"], stdout=subprocess.DEVNULL); time.sleep(0.6)
 try:
     d = req(s, True)
-    print("PASS an open TLS connection survived `enable`" if b"204" in d else "FAIL no valid answer after enable: %r" % d)
+    print("PASS an open TLS connection survived `enable`" if d.startswith(b"HTTP/1.1 204") else "FAIL no valid answer after enable: %r" % d[:60])
 except Exception as e: print("FAIL an open connection broke on enable:", type(e).__name__)
 PY
   "$GZG" status | grep -q "capture: enabled" && pass "6.0 capture is enabled again" || { fail "6.0 capture is not enabled"; "$GZG" enable; }
@@ -256,6 +261,8 @@ fi
 step "8. the real systemd unit (hardening options) - 25 s"
 if [ "$DRY" = 1 ]; then say "  [dry-run] systemd-run transient unit with the packaging/gozargahd.service hardening"; else
   unit=gozargah-host-test; URUN=/run/gozargah-test
+  systemctl stop $unit >/dev/null 2>&1; systemctl reset-failed $unit >/dev/null 2>&1
+  SRERR=$WORK/systemd-run.err
   systemd-run --quiet --unit=$unit --service-type=simple \
      -p CapabilityBoundingSet="CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_SYS_PTRACE CAP_DAC_READ_SEARCH" \
      -p AmbientCapabilities="CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_SYS_PTRACE CAP_DAC_READ_SEARCH" \
@@ -264,7 +271,7 @@ if [ "$DRY" = 1 ]; then say "  [dry-run] systemd-run transient unit with the pac
      -p LockPersonality=yes -p MemoryDenyWriteExecute=yes -p RestrictAddressFamilies="AF_UNIX AF_INET AF_INET6 AF_NETLINK" \
      -p SystemCallArchitectures=native -p RuntimeDirectory=gozargah-test \
      -E GOZARGAH_CONFIG="$URUN/unit-config.json" -E GOZARGAH_SOCKET="$URUN/unit.sock" -E RUST_LOG=info \
-     "$BIN/gozargahd" >/dev/null 2>&1
+     "$BIN/gozargahd" >/dev/null 2>"$SRERR"
   sleep 1.5
   if systemctl is-active --quiet $unit; then
     pass "8a. the daemon runs under the full hardening profile (capabilities limited, filesystem read-only, W^X)"
@@ -278,7 +285,8 @@ if [ "$DRY" = 1 ]; then say "  [dry-run] systemd-run transient unit with the pac
     systemctl stop $unit; sleep 1
     nft list tables | grep -q 'inet gozargah' && fail "8d. rules were left behind after stopping the unit" || pass "8d. stopping the unit (SIGTERM) removed the rules"
   else
-    fail "8a. the unit did not start: $(journalctl -u $unit -n 6 --no-pager 2>/dev/null | tail -4)"
+    fail "8a. the unit did not start. systemd-run said: $(cat "$SRERR" 2>/dev/null | head -3)"
+    journalctl -u $unit --no-pager --since "-1min" 2>/dev/null | tail -4 | cut -c1-200 | sed 's/^/        /'
   fi
 fi
 
