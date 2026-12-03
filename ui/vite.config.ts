@@ -38,10 +38,12 @@ export default defineConfig({
         host: "127.0.0.1",
         port: 5173,
         strictPort: true,
+        fs: { allow: [".", "../design"] },
         proxy: {
             "/api": { target: api, changeOrigin: false, ws: true },
         },
     },
+    // the logo test compares the component with the designer's SVG in ../design (outside the project root)
     build: { target: "es2022", sourcemap: false },
     test: {
         environment: "jsdom",

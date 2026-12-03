@@ -3,9 +3,10 @@ import { computed, ref } from "vue";
 
 import Btn from "@/components/Btn.vue";
 import Field from "@/components/Field.vue";
+import LogoMark from "@/components/LogoMark.vue";
 import TextInput from "@/components/TextInput.vue";
 
-import { IconLock, IconSecurity } from "@/icons";
+import { IconLock } from "@/icons";
 import { useSessionStore } from "@/stores/session";
 
 const session = useSessionStore();
@@ -32,11 +33,7 @@ async function submit() {
             @submit.prevent="submit"
         >
             <div class="flex items-center gap-3">
-                <div
-                    class="grid size-10 place-items-center rounded-[10px] bg-accent text-accent-ink"
-                >
-                    <IconSecurity class="size-5" />
-                </div>
+                <LogoMark :size="40" />
                 <div>
                     <h1 class="m-0 text-lg font-bold">Gozargah</h1>
                     <div class="text-xs text-muted">Sign in to this server</div>

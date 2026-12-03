@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Gozargah
+GenericName=Per-app proxy routing
+Comment=Route each program through your proxy and keep DNS from leaking
+Exec=gozargah-desktop
+Icon=gozargah
+Terminal=false
+Categories=Network;Security;
+StartupWMClass=gozargah-desktop

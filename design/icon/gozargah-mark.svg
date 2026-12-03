@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <clipPath id="L"><path d="M0 0H122V256H0Z"/></clipPath>
+    <g id="half" clip-path="url(#L)" fill="none" stroke-width="24">
+      <path d="M140 52 H82 Q56 52 56 78 V112 C56 160 88 200 146 232"/>
+      <path d="M110 210 V134 H78"/>
+    </g>
+  </defs>
+  <use href="#half" stroke="#000"/>
+  <use href="#half" stroke="#000" transform="matrix(-1 0 0 1 256 0)"/>
+</svg>

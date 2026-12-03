@@ -8,7 +8,7 @@
 | 1 | Core daemon: relay، rules، proxies، profiles، CLI، systemd | `phases/phase-1-core.md` | [x] کد، lab، و اجرای واقعی زیر systemd با hardening (host)
 | 2 | DNS (DoH)، قوانین دامنه‌ای، kill switch، IPv6، leak tests | `phases/phase-2-dns-and-leak-protection.md` | [x] lab + host (DoH واقعی از Cloudflare روی پراکسی)؛ مرورگر/Flatpak/Docker-FORWARD/TUN مانده
 | 3 | API (REST + WS)، Unix socket، وب ریموت با TLS+TOTP | `phases/phase-3-api.md` | [x] lab + contract/امنیت + host (۵۶/۵۶، unit با hardening) |
-| 4 | UI مشترک Vue + Tauri دسکتاپ + وب | `phases/phase-4-ui.md` | [ ] |
+| 4 | UI مشترک Vue + Tauri دسکتاپ + وب | `phases/phase-4-ui.md` | [x] UI کامل روی daemon واقعی در lab؛ Tauri (tray، اعلان، autostart) در lab؛ ظاهر داخل webview و دکمهٔ Start روی host تأیید نشده |
 | — | **MVP = فازهای ۰ تا ۴** | | |
 | 5 | Firewall policies، Interactive، Learning mode | `phases/phase-5-firewall-interactive.md` | [ ] |
 | 6 | سرور headless، کانتینرها، system proxy، launch via | `phases/phase-6-server-and-containers.md` | [ ] |
@@ -34,3 +34,4 @@
 | 2026-12-03 | 0-2 | تست host واقعی (v2rayN، systemd-resolved، docker): ۵۰ PASS / ۰ FAIL؛ بدون loop، صفر نشت DNS، kill switch، یونیت hardened، بازگشت کامل وضعیت |
 | 2026-12-03 | 3 | API: REST (۴۴ عملیات) + WebSocket + Unix/loopback/TLS، argon2 + TOTP، rate-limit، CSRF/Origin؛ contract test با spec؛ همه تست‌ها سبز |
 | 2026-12-03 | 3 | تست host با API زیر unit سخت‌گیرانهٔ systemd: ۵۶ PASS / ۰ FAIL |
+| 2026-12-03 | 4 | UI Vue (Dashboard، Traffic، Rules، Proxies، DNS، Security، Profiles، Network، Settings) روی daemon واقعی؛ پوستهٔ Tauri: tray، اعلان‌های freedesktop (proxy down/back، service stopped)، autostart، صفحهٔ «سرویس نصب/اجرا نیست»؛ آیکون‌ها از `design/icon`. ۳۸ تست UI + ۱۲ تست Rust دسکتاپ. تأییدنشده: webview، pkexec، نصب واقعی |

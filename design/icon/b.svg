@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <g fill="none" stroke="#000" stroke-width="22" stroke-linejoin="round">
+    <path id="g" d="M116 48 H78 Q52 48 52 74 V114 C52 160 84 198 128 222 C124 220 117 214 117 206 V132 H84"/>
+    <use href="#g" transform="matrix(-1 0 0 1 256 0)"/>
+  </g>
+</svg>

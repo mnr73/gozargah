@@ -12,6 +12,7 @@ import Switch from "@/components/Switch.vue";
 import TextInput from "@/components/TextInput.vue";
 
 import { IconCopy } from "@/icons";
+import { autostartGet, autostartSet } from "@/modules/desktop";
 import {
     bypassError,
     codeError,
@@ -21,6 +22,7 @@ import {
     portError,
 } from "@/modules/settings";
 import { ApiError, api } from "@/modules/transport";
+import { isTauri } from "@/modules/transport-tauri";
 import type { Settings } from "@/modules/types";
 import { useLiveStore } from "@/stores/live";
 import { useSessionStore } from "@/stores/session";
@@ -77,7 +79,21 @@ async function load() {
         error.value = e instanceof ApiError ? e.message : "Could not load the settings";
     }
 }
-onMounted(load);
+const desktop = isTauri();
+const autostart = ref(false);
+async function setAutostart(v: boolean) {
+    error.value = "";
+    try {
+        await autostartSet(v);
+        autostart.value = await autostartGet();
+    } catch (e) {
+        error.value = String(e);
+    }
+}
+onMounted(async () => {
+    await load();
+    if (desktop) autostart.value = await autostartGet().catch(() => false);
+});
 
 async function run<T>(
     fn: () => Promise<T>,
@@ -260,6 +276,25 @@ async function disableTotp() {
                     >
                 </div>
             </Field>
+        </Card>
+
+        <Card v-if="desktop">
+            <div class="font-semibold">This computer</div>
+            <div class="flex items-start gap-3">
+                <Switch
+                    :model-value="autostart"
+                    label="Open Gozargah at login"
+                    class="mt-0.5"
+                    @update:model-value="setAutostart"
+                />
+                <div>
+                    <div class="text-sm font-semibold">Open Gozargah at login</div>
+                    <div class="text-xs text-muted">
+                        Starts in the tray without a window. Closing the window never stops the
+                        service.
+                    </div>
+                </div>
+            </div>
         </Card>
 
         <Card>

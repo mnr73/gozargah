@@ -5,7 +5,9 @@ import { useRoute } from "vue-router";
 
 import ConnectionBanner from "@/components/ConnectionBanner.vue";
 import Dot from "@/components/Dot.vue";
+import LogoMark from "@/components/LogoMark.vue";
 import ProfileSwitcher from "@/components/ProfileSwitcher.vue";
+import ServiceDown from "@/components/ServiceDown.vue";
 
 import {
     IconClose,
@@ -21,6 +23,7 @@ import {
     IconSettings,
     IconTraffic,
 } from "@/icons";
+import { isTauri } from "@/modules/transport-tauri";
 import { useLiveStore } from "@/stores/live";
 import { useSessionStore } from "@/stores/session";
 
@@ -58,9 +61,7 @@ onUnmounted(() => live.stop());
             class="flex shrink-0 flex-col gap-0.5 border-b border-line bg-sidebar px-2.5 py-2 md:w-[232px] md:items-stretch md:overflow-y-auto md:border-e md:border-b-0 md:py-3.5"
         >
             <div class="flex shrink-0 items-center gap-2.5 px-2 md:pt-1 md:pb-3.5">
-                <div class="grid size-7 place-items-center rounded-[7px] bg-accent text-accent-ink">
-                    <IconSecurity class="size-4" />
-                </div>
+                <LogoMark :size="36" />
                 <div class="text-[15px] font-bold">Gozargah</div>
                 <button
                     type="button"
@@ -126,7 +127,8 @@ onUnmounted(() => live.stop());
                 <div class="ms-auto"><ProfileSwitcher /></div>
             </div>
             <div class="min-h-0 flex-1 md:overflow-y-auto" data-scroll-area>
-                <RouterView />
+                <ServiceDown v-if="isTauri() && session.connection === 'offline' && !live.status" />
+                <RouterView v-else />
             </div>
         </main>
     </div>

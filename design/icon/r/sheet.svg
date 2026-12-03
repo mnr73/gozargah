@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="810" viewBox="0 0 1600 810"><rect width="1600" height="810" fill="#f7f7f4"/><text x="60" y="78" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="40" font-weight="700" fill="#161616">Logo concepts</text><text x="60" y="116" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" fill="#6b6b6b">Concepts for review — pick a direction (or tell me what you like in each).</text><rect x="60" y="150" width="474.667" height="600" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <g fill="none" stroke="#000" stroke-width="22">
+    <path id="c0-g" d="M114 50 H76 Q54 50 54 72 V116 C54 160 84 196 128 222 M111 211 V134 H82"/>
+    <use href="#c0-g" transform="matrix(-1 0 0 1 256 0)"/>
+  </g>
+</svg>
+</g><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <g fill="none" stroke="#000" stroke-width="22">
+    <path id="s064-g" d="M114 50 H76 Q54 50 54 72 V116 C54 160 84 196 128 222 M111 211 V134 H82"/>
+    <use href="#s064-g" transform="matrix(-1 0 0 1 256 0)"/>
+  </g>
+</svg>
+</g><text x="122" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="180" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <g fill="none" stroke="#000" stroke-width="22">
+    <path id="s032-g" d="M114 50 H76 Q54 50 54 72 V116 C54 160 84 196 128 222 M111 211 V134 H82"/>
+    <use href="#s032-g" transform="matrix(-1 0 0 1 256 0)"/>
+  </g>
+</svg>
+</g><text x="196" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="238" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <g fill="none" stroke="#000" stroke-width="22">
+    <path id="s016-g" d="M114 50 H76 Q54 50 54 72 V116 C54 160 84 196 128 222 M111 211 V134 H82"/>
+    <use href="#s016-g" transform="matrix(-1 0 0 1 256 0)"/>
+  </g>
+</svg>
+</g><text x="246" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">A · A</text><text x="90.0" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">slit to apex</text><rect x="562.667" y="150" width="474.667" height="600" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <g fill="none" stroke="#000" stroke-width="22" stroke-linejoin="round">
+    <path id="c1-g" d="M116 48 H78 Q52 48 52 74 V114 C52 160 84 198 128 222 C124 220 117 214 117 206 V132 H84"/>
+    <use href="#c1-g" transform="matrix(-1 0 0 1 256 0)"/>
+  </g>
+</svg>
+</g><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <g fill="none" stroke="#000" stroke-width="22" stroke-linejoin="round">
+    <path id="s164-g" d="M116 48 H78 Q52 48 52 74 V114 C52 160 84 198 128 222 C124 220 117 214 117 206 V132 H84"/>
+    <use href="#s164-g" transform="matrix(-1 0 0 1 256 0)"/>
+  </g>
+</svg>
+</g><text x="624.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="682.667" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <g fill="none" stroke="#000" stroke-width="22" stroke-linejoin="round">
+    <path id="s132-g" d="M116 48 H78 Q52 48 52 74 V114 C52 160 84 198 128 222 C124 220 117 214 117 206 V132 H84"/>
+    <use href="#s132-g" transform="matrix(-1 0 0 1 256 0)"/>
+  </g>
+</svg>
+</g><text x="698.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="740.667" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <g fill="none" stroke="#000" stroke-width="22" stroke-linejoin="round">
+    <path id="s116-g" d="M116 48 H78 Q52 48 52 74 V114 C52 160 84 198 128 222 C124 220 117 214 117 206 V132 H84"/>
+    <use href="#s116-g" transform="matrix(-1 0 0 1 256 0)"/>
+  </g>
+</svg>
+</g><text x="748.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="592.6666666666667" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">B · B</text><text x="592.6666666666667" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">fused spine</text><rect x="1065.33" y="150" width="474.667" height="600" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <g fill="none" stroke="#000" stroke-width="20" stroke-linecap="round">
+    <path id="c2-g" d="M112 50 C70 50 56 62 56 90 V118 C56 160 84 194 120 214 M112 196 V136 H86"/>
+    <use href="#c2-g" transform="matrix(-1 0 0 1 256 0)"/>
+  </g>
+</svg>
+</g><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <g fill="none" stroke="#000" stroke-width="20" stroke-linecap="round">
+    <path id="s264-g" d="M112 50 C70 50 56 62 56 90 V118 C56 160 84 194 120 214 M112 196 V136 H86"/>
+    <use href="#s264-g" transform="matrix(-1 0 0 1 256 0)"/>
+  </g>
+</svg>
+</g><text x="1127.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1185.33" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <g fill="none" stroke="#000" stroke-width="20" stroke-linecap="round">
+    <path id="s232-g" d="M112 50 C70 50 56 62 56 90 V118 C56 160 84 194 120 214 M112 196 V136 H86"/>
+    <use href="#s232-g" transform="matrix(-1 0 0 1 256 0)"/>
+  </g>
+</svg>
+</g><text x="1201.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1243.33" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <g fill="none" stroke="#000" stroke-width="20" stroke-linecap="round">
+    <path id="s216-g" d="M112 50 C70 50 56 62 56 90 V118 C56 160 84 194 120 214 M112 196 V136 H86"/>
+    <use href="#s216-g" transform="matrix(-1 0 0 1 256 0)"/>
+  </g>
+</svg>
+</g><text x="1251.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="1095.3333333333335" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">C · C</text><text x="1095.3333333333335" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">rounded</text></svg>

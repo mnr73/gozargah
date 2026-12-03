@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Main window: its own commands and the event stream. No file system, shell, dialog or opener access.","local":true,"windows":["main"],"permissions":["core:default"]}}

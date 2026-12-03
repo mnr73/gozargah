@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/gozargah-core", "crates/gozargah-api", "crates/gozargahd", "crates/gozargah-cli"]
-exclude = ["spike/gzg-spike"]
+exclude = ["spike/gzg-spike", "desktop"]
 
 [workspace.package]
 version = "0.1.0"
