@@ -49,6 +49,29 @@ extern "C" {
     fn libc_getgrnam(name: *const std::ffi::c_char) -> *mut group;
 }
 
+/// The soft limit of a systemd service is 1024; a captured flow holds two descriptors. Raise it to the hard limit (capped
+/// at 65536) before anything is opened, and say what we got, so a low limit is visible in the log.
+fn raise_fd_limit() -> (u64, u64) {
+    let mut lim = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: plain syscalls on a local struct.
+    unsafe {
+        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut lim) != 0 {
+            return (0, 0);
+        }
+        let before = lim.rlim_cur;
+        let want = lim.rlim_max.min(65536);
+        if want > lim.rlim_cur {
+            lim.rlim_cur = want;
+            libc::setrlimit(libc::RLIMIT_NOFILE, &lim);
+            libc::getrlimit(libc::RLIMIT_NOFILE, &mut lim);
+        }
+        (before, lim.rlim_cur)
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
@@ -59,6 +82,8 @@ async fn main() -> Result<()> {
         .with_target(false)
         .with_writer(std::io::stderr)
         .init();
+    let (fd_before, fd_now) = raise_fd_limit();
+    tracing::info!("open-file limit {fd_before} -> {fd_now}");
 
     let cfg_path = env_path("GOZARGAH_CONFIG", "/var/lib/gozargah/config.json");
     let sock_path = env_path("GOZARGAH_SOCKET", "/run/gozargah/control.sock");
@@ -251,5 +276,7 @@ async fn main() -> Result<()> {
             "removed"
         }
     );
-    Ok(())
+    // Dropping the runtime would wait for every blocking task (process lookups) and every open flow; with thousands of
+    // them that took longer than systemd waits, and the unit ended in SIGKILL. The rules were dealt with above.
+    std::process::exit(0);
 }

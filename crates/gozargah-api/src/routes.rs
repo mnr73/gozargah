@@ -9,6 +9,7 @@ use axum::{middleware, Json, Router};
 use gozargah_core::app::SettingsPatch;
 use gozargah_core::conntable::ConnRecord;
 use gozargah_core::control::describe_trace;
+use gozargah_core::events::Event;
 use gozargah_core::model::{Action, Matcher, Profile, Proto, Proxy, ProxyKind, Rule, UdpMode};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -381,8 +382,27 @@ struct FromConn {
 }
 
 /// Build the matchers for a rule created from a connection. Pure so it is testable.
+/// `a1b2.dns4.browserleaks.net` -> `browserleaks.net`: the name that covers every sub-domain. Two-label names are their
+/// own parent; `co.uk`-style suffixes keep three labels. A heuristic, not the public-suffix list; the UI shows the
+/// resulting rule before it is created. The UI has the same function (`parentDomain`) with the same test vectors.
+pub fn parent_domain(name: &str) -> String {
+    let lower = name.trim_end_matches('.').to_ascii_lowercase();
+    let labels: Vec<&str> = lower.split('.').collect();
+    if labels.len() <= 2 {
+        return lower;
+    }
+    let tld = labels[labels.len() - 1];
+    let second = labels[labels.len() - 2];
+    let two_part =
+        ["co", "com", "org", "net", "gov", "ac", "edu"].contains(&second) && tld.len() == 2;
+    labels[labels.len() - if two_part { 3 } else { 2 }..].join(".")
+}
+
 pub fn matchers_from(c: &ConnRecord, on: Option<&[String]>) -> Result<Vec<Matcher>, ApiError> {
     let default = ["app".to_string(), "domain".to_string()];
+    // Only the DEFAULT may fall back to the address when no name was recorded. A caller that asks for "domain" by name
+    // gets an error instead: a silent IP rule looks like a domain rule and does not cover the next address of the site.
+    let explicit = on.is_some();
     let on = on.unwrap_or(&default);
     let mut out = Vec::new();
     for k in on {
@@ -399,7 +419,22 @@ pub fn matchers_from(c: &ConnRecord, on: Option<&[String]>) -> Result<Vec<Matche
                 Some(d) => out.push(Matcher::DomainExact {
                     domain: d.to_string(),
                 }),
+                None if explicit => {
+                    return Err(ApiError::invalid(
+                        "no name was recorded for this connection, so a domain rule is impossible; use \"ip\"",
+                    ))
+                }
                 None => out.push(Matcher::Ip { ip: c.dst_ip }),
+            },
+            "suffix" => match c.dst_domain.as_deref() {
+                Some(d) => out.push(Matcher::DomainSuffix {
+                    suffix: parent_domain(d),
+                }),
+                None => {
+                    return Err(ApiError::invalid(
+                        "no name was recorded for this connection, so a domain rule is impossible; use \"ip\"",
+                    ))
+                }
             },
             "ip" => out.push(Matcher::Ip { ip: c.dst_ip }),
             "port" => out.push(Matcher::Port {
@@ -627,6 +662,13 @@ async fn connections(State(st): State<ApiState>, Query(q): Query<ConnQuery>) -> 
     Ok(Json(json!({"items": page, "next_before": next})))
 }
 
+/// `DELETE /connections`: forget the finished connections. Open ones stay, because they are still happening.
+async fn connections_clear(State(st): State<ApiState>) -> ApiResult<Value> {
+    let removed = st.app.conns.clear_closed();
+    st.app.bus.emit(Event::ConnectionsCleared);
+    Ok(Json(json!({ "removed": removed })))
+}
+
 async fn connection_get(State(st): State<ApiState>, Path(id): Path<u64>) -> ApiResult<Value> {
     let c = st.app.conns.get(id).ok_or_else(|| {
         ApiError::not_found(format!("connection {id} is not in the table (too old?)"))
@@ -799,7 +841,7 @@ pub fn router(st: ApiState) -> Router {
             axum::routing::patch(profiles_patch).delete(profiles_delete),
         )
         .route("/profiles/{id}/activate", post(profiles_activate))
-        .route("/connections", get(connections))
+        .route("/connections", get(connections).delete(connections_clear))
         .route("/connections/{id}", get(connection_get))
         .route("/dns/settings", get(dns_settings))
         .route("/dns/queries", get(dns_queries))
@@ -855,6 +897,67 @@ mod tests {
             code, spec,
             "router and api/openapi.yaml must list the same paths"
         );
+    }
+
+    /// The same cases as `parentDomain` in ui/src/modules/traffic.test.ts.
+    #[test]
+    fn parent_domain_vectors() {
+        for (name, want) in [
+            ("example.com", "example.com"),
+            ("www.example.com", "example.com"),
+            ("a1b2.dns4.browserleaks.net", "browserleaks.net"),
+            ("shop.example.co.uk", "example.co.uk"),
+            ("example.co.uk", "example.co.uk"),
+            ("localhost", "localhost"),
+            ("WWW.Example.COM.", "example.com"),
+        ] {
+            assert_eq!(parent_domain(name), want, "{name}");
+        }
+    }
+
+    #[test]
+    fn domain_parts_need_a_recorded_name() {
+        use gozargah_core::engine::Decision;
+        let mk = |dom: Option<&str>| ConnRecord {
+            id: 1,
+            pid: None,
+            uid: None,
+            exe: Some("/usr/bin/firefox".into()),
+            src: "10.0.0.1:1".into(),
+            dst_ip: "203.0.113.5".parse().unwrap(),
+            dst_domain: dom.map(str::to_string),
+            dst_port: 443,
+            proto: Proto::Tcp,
+            action: Decision {
+                action: Action::Block,
+                rule_id: None,
+                trace: vec![],
+            }
+            .action,
+            rule_id: None,
+            proxy_id: None,
+            bytes_up: 0,
+            bytes_down: 0,
+            started_ms: 0,
+            ended_ms: None,
+            trace: vec![],
+            error: None,
+        };
+        let named = mk(Some("a1.dns4.browserleaks.net"));
+        let none = mk(None);
+        let on = |parts: &[&str]| parts.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(matches!(
+            matchers_from(&named, Some(&on(&["suffix"]))).unwrap()[0],
+            Matcher::DomainSuffix { ref suffix } if suffix == "browserleaks.net"
+        ));
+        // no name: the default may fall back to the address, an explicit request may not
+        assert!(matches!(
+            matchers_from(&none, None).unwrap()[1],
+            Matcher::Ip { .. }
+        ));
+        assert!(matchers_from(&none, Some(&on(&["domain"]))).is_err());
+        assert!(matchers_from(&none, Some(&on(&["suffix"]))).is_err());
+        assert!(matchers_from(&none, Some(&on(&["app", "ip"]))).is_ok());
     }
 
     #[test]

@@ -410,7 +410,8 @@ export interface paths {
         get: operations["listConnections"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Forget the finished connections (the Traffic Monitor "Clear"). Open connections stay. */
+        delete: operations["clearConnections"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1661,6 +1662,28 @@ export interface operations {
                 };
             };
             422: components["responses"]["Error"];
+        };
+    };
+    clearConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description how many rows were removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        removed: number;
+                    };
+                };
+            };
         };
     };
     getConnection: {

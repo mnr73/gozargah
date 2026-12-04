@@ -9,6 +9,10 @@ Type=simple
 ExecStart=/usr/bin/gozargahd
 Restart=always
 RestartSec=2
+# a captured flow holds two descriptors; the daemon raises its own soft limit up to this
+LimitNOFILE=65536
+# a stuck shutdown must not hold the network for 90 s (the default); SIGKILL leaves the rules in place
+TimeoutStopSec=15
 # Config lives in /var/lib/gozargah, the control socket in /run/gozargah (group "gozargah" may use it).
 StateDirectory=gozargah
 StateDirectoryMode=0750

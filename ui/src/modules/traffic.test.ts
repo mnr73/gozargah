@@ -8,6 +8,8 @@ import {
     filterConnections,
     groupByApp,
     matchesSearch,
+    nameNote,
+    parentDomain,
     partOptions,
     ruleSentence,
     shareRows,
@@ -67,9 +69,10 @@ describe("traffic", () => {
 });
 
 describe("choosing what a rule matches", () => {
-    it("offers all five parts and says why one is missing", () => {
+    it("offers every part and says why one is missing", () => {
         const o = partOptions(c({ exe: null, dst_domain: null }));
-        expect(o.map((x) => x.id)).toEqual(["app", "domain", "ip", "port", "proto"]);
+        expect(o.map((x) => x.id)).toEqual(["app", "domain", "suffix", "ip", "port", "proto"]);
+        expect(o.find((x) => x.id === "suffix")?.unavailable).toMatch(/No domain/);
         expect(o.find((x) => x.id === "app")?.unavailable).toMatch(/no known application/);
         expect(o.find((x) => x.id === "domain")?.unavailable).toMatch(/No domain/);
         expect(o.find((x) => x.id === "ip")?.unavailable).toBeUndefined();
@@ -193,5 +196,33 @@ describe("sharing the row budget between groups", () => {
         const r = shareRows([20, 20, 20], [false, false, false], 20, 8);
         expect(r.reduce((a, b) => a + b, 0)).toBe(20);
         expect(r[0]).toBe(8);
+    });
+});
+
+describe("sub-domains and the missing name", () => {
+    // the same vectors as parent_domain_vectors in crates/gozargah-api/src/routes.rs
+    it("finds the parent name, like the daemon does", () => {
+        for (const [name, want] of [
+            ["example.com", "example.com"],
+            ["www.example.com", "example.com"],
+            ["a1b2.dns4.browserleaks.net", "browserleaks.net"],
+            ["shop.example.co.uk", "example.co.uk"],
+            ["example.co.uk", "example.co.uk"],
+            ["localhost", "localhost"],
+            ["WWW.Example.COM.", "example.com"],
+        ]) {
+            expect(parentDomain(name)).toBe(want);
+        }
+    });
+    it("offers the sub-domain rule with the parent name and says it in words", () => {
+        const conn = c({ dst_domain: "a1b2.dns4.browserleaks.net" });
+        expect(partOptions(conn).find((x) => x.id === "suffix")?.value).toBe("*.browserleaks.net");
+        expect(ruleSentence(conn, ["app", "suffix"])).toBe(
+            "Every connection from firefox to browserleaks.net and every sub-domain of it.",
+        );
+    });
+    it("explains a missing name, and stays quiet when there is one", () => {
+        expect(nameNote(c({ dst_domain: null }))).toMatch(/only match its IP address/);
+        expect(nameNote(c({ dst_domain: "example.com" }))).toBe("");
     });
 });

@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UdpSocket};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, Semaphore};
 use tokio::task::JoinHandle;
 
 use crate::app::App;
@@ -29,19 +29,41 @@ use crate::upstream::{
 const UDP_IDLE: Duration = Duration::from_secs(30);
 const UDP_QUEUE: usize = 64;
 
+/// Concurrent captured TCP flows. Each one holds two sockets (client + upstream), so 8192 flows need ~16k descriptors,
+/// well below the limit the daemon asks for at start (see `raise_fd_limit`). Beyond this a new flow is dropped and
+/// counted, instead of letting `accept` fail with EMFILE until the whole daemon is useless.
+pub const MAX_FLOWS: usize = 8192;
+
 /// Bind both listeners (so a bind error is reported to the caller) and start serving.
 pub fn spawn_listeners(app: Arc<App>, port: u16) -> std::io::Result<Vec<JoinHandle<()>>> {
     let tcp = tproxy_tcp_listener(port)?;
     let udp = tproxy_udp_listener(port)?;
     let a1 = app.clone();
+    let flows = Arc::new(Semaphore::new(MAX_FLOWS));
     let t = tokio::spawn(async move {
+        let mut dropped = 0u64;
         loop {
             match tcp.accept().await {
                 Ok((s, peer)) => {
+                    let Ok(permit) = flows.clone().try_acquire_owned() else {
+                        // over the limit: close at once (the client sees a reset) and say so, once per 1000
+                        dropped += 1;
+                        a1.note_relay_trouble(&format!("{MAX_FLOWS} flows are open"));
+                        if dropped == 1 || dropped.is_multiple_of(1000) {
+                            tracing::warn!(
+                                "{MAX_FLOWS} flows are open: dropped {dropped} new connection(s)"
+                            );
+                        }
+                        continue;
+                    };
                     let app = a1.clone();
-                    tokio::spawn(async move { handle_tcp(app, s, peer).await });
+                    tokio::spawn(async move {
+                        handle_tcp(app, s, peer).await;
+                        drop(permit);
+                    });
                 }
                 Err(e) => {
+                    a1.note_relay_trouble(&format!("accept failed: {e}"));
                     tracing::warn!("tcp accept: {e}");
                     tokio::time::sleep(Duration::from_millis(50)).await;
                 }
@@ -160,10 +182,13 @@ async fn handle_tcp(app: Arc<App>, client: TcpStream, peer: SocketAddr) {
     let now = now_ms();
     let mut domain = app.domains.lookup(dst.ip(), now);
     let mut sniffed = false;
-    if domain.is_none() && app.cfg().active().uses_domains() && SNIFF_PORTS.contains(&dst.port()) {
+    if domain.is_none() && SNIFF_PORTS.contains(&dst.port()) {
         // DNS did not teach us this address (the app has its own DoH, a hard-coded IP, ...): read the name from the
         // first bytes of the connection without consuming them. Used for RULE MATCHING only; the proxy still gets the
         // address the application chose.
+        // This runs even when no rule names a domain: the Traffic Monitor shows the name, and a rule built from a
+        // blocked connection can only be a DOMAIN rule if the name was recorded when the connection was blocked.
+        // (Reading it only "when a domain rule exists" made it impossible to ever create the first one.)
         domain = sniff_domain(&client).await;
         sniffed = domain.is_some();
     }

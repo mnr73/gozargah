@@ -106,6 +106,7 @@ expect("POST", f"/rules/{rid}/move", 200, {"priority": 5})
 expect("POST", f"/rules/{rid}/enabled", 200, {"enabled": False})
 expect("GET", "/connections?limit=5", 200)
 expect("GET", "/connections/999999", 404)
+expect("DELETE", "/connections", 200)   # the Traffic Monitor "Clear": {removed: N}
 expect("GET", "/dns/settings", 200)
 expect("GET", "/dns/queries?limit=5", 200)
 expect("GET", "/dns/leak-test", 200)

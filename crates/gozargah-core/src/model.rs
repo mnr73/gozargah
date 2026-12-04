@@ -375,23 +375,6 @@ impl Default for Config {
     }
 }
 
-impl Profile {
-    /// True when any enabled rule matches on a domain (only then is sniffing worth its small delay).
-    pub fn uses_domains(&self) -> bool {
-        self.rules.iter().filter(|r| r.enabled).any(|r| {
-            r.matchers.iter().any(|m| {
-                matches!(
-                    m,
-                    Matcher::DomainExact { .. }
-                        | Matcher::DomainSuffix { .. }
-                        | Matcher::DomainKeyword { .. }
-                        | Matcher::DomainRegex { .. }
-                )
-            })
-        })
-    }
-}
-
 impl Config {
     pub fn proxy(&self, id: &str) -> Option<&Proxy> {
         self.proxies.iter().find(|p| p.id == id)

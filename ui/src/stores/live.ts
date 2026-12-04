@@ -101,6 +101,11 @@ export const useLiveStore = defineStore("live", () => {
         conns.value = list;
     }
 
+    /** Finished rows are gone on the server (Clear); open connections stay. */
+    function dropFinished() {
+        conns.value = conns.value.filter((c) => c.ended_ms == null);
+    }
+
     function onMessage(m: Record<string, unknown>) {
         switch (m.type) {
             case "hello":
@@ -137,6 +142,9 @@ export const useLiveStore = defineStore("live", () => {
 
     function describe(ev: { event: string; proxy_id?: string; state?: string }) {
         switch (ev.event) {
+            case "connections_cleared":
+                dropFinished();
+                break;
             case "proxy_state_changed":
                 note({
                     kind: ev.state === "up" ? "ok" : ev.state === "down" ? "bad" : "warn",
@@ -281,6 +289,7 @@ export const useLiveStore = defineStore("live", () => {
     return {
         status,
         conns,
+        dropFinished,
         dns,
         events,
         loaded,

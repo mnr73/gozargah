@@ -42,7 +42,7 @@ export function connectionJson(c: Connection): string {
     return JSON.stringify({ ...c, trace: undefined }, null, 2);
 }
 
-export type MatchPart = "app" | "domain" | "ip" | "port" | "proto";
+export type MatchPart = "app" | "domain" | "suffix" | "ip" | "port" | "proto";
 
 export interface PartOption {
     id: MatchPart;
@@ -54,6 +54,20 @@ export interface PartOption {
 }
 
 /** Everything a rule could be built on for this connection, in the order the chips are shown. */
+/**
+ * The parent name that covers every sub-domain: `a1b2.dns4.browserleaks.net` -> `browserleaks.net`. Two-label names
+ * (`example.com`) are their own parent. Names under well-known two-part suffixes (`co.uk`, `com.au`, ...) keep three
+ * labels. This is a heuristic, not the public-suffix list: the rule it makes is shown to the user before it is created.
+ */
+export function parentDomain(name: string): string {
+    const labels = name.toLowerCase().replace(/\.$/, "").split(".");
+    if (labels.length <= 2) return labels.join(".");
+    const twoPart = new Set(["co", "com", "org", "net", "gov", "ac", "edu"]);
+    const keep =
+        twoPart.has(labels[labels.length - 2]) && labels[labels.length - 1].length === 2 ? 3 : 2;
+    return labels.slice(-keep).join(".");
+}
+
 export function partOptions(c: Connection): PartOption[] {
     return [
         {
@@ -66,6 +80,12 @@ export function partOptions(c: Connection): PartOption[] {
             id: "domain",
             label: "Domain",
             value: c.dst_domain ?? "",
+            unavailable: c.dst_domain ? undefined : "No domain name was seen for this connection",
+        },
+        {
+            id: "suffix",
+            label: "Domain and its sub-domains",
+            value: c.dst_domain ? `*.${parentDomain(c.dst_domain)}` : "",
             unavailable: c.dst_domain ? undefined : "No domain name was seen for this connection",
         },
         { id: "ip", label: "IP address", value: c.dst_ip },
@@ -101,6 +121,8 @@ export function ruleSentence(c: Connection, parts: MatchPart[]): string {
         : "Every connection from any application";
     const where: string[] = [];
     if (chosen.has("domain")) where.push(c.dst_domain as string);
+    if (chosen.has("suffix"))
+        where.push(`${parentDomain(c.dst_domain as string)} and every sub-domain of it`);
     if (chosen.has("ip")) where.push(c.dst_ip);
     const dest = where.length ? ` to ${where.join(" and ")}` : "";
     const extra: string[] = [];
@@ -114,7 +136,13 @@ export function ruleSentence(c: Connection, parts: MatchPart[]): string {
 /** A rule on only the port or only the protocol catches a lot of unrelated traffic: warn before it is created. */
 export function broadWarning(c: Connection, parts: MatchPart[]): string {
     const chosen = new Set(usableParts(c, parts));
-    if (chosen.size && !chosen.has("app") && !chosen.has("domain") && !chosen.has("ip")) {
+    if (
+        chosen.size &&
+        !chosen.has("app") &&
+        !chosen.has("domain") &&
+        !chosen.has("suffix") &&
+        !chosen.has("ip")
+    ) {
         return "This catches every program on this computer that uses it. It is rarely what you want.";
     }
     return "";
@@ -194,4 +222,13 @@ export function shareRows(
         left -= more;
     }
     return give;
+}
+
+/**
+ * Why a rule built from this connection cannot be a domain rule. Empty when the name is known. Shown above the chips
+ * so "Domain is greyed out" is explained, and the user learns that an address rule only covers THAT address.
+ */
+export function nameNote(c: Connection): string {
+    if (c.dst_domain) return "";
+    return "No name was recorded for this connection (the program did not use Gozargah's DNS and sent no readable name), so a rule can only match its IP address. Sites behind a CDN change address, and a rule on one address will not cover the next.";
 }

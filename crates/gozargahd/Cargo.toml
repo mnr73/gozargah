@@ -9,6 +9,7 @@ anyhow.workspace = true
 gozargah-api.workspace = true
 gozargah-core.workspace = true
 serde_json.workspace = true
+libc.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

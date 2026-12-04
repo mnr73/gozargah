@@ -17,6 +17,7 @@ import {
     IconChevronDown,
     IconChevronRight,
     IconCopy,
+    IconDelete,
     IconPause,
     IconPlay,
     IconSearch,
@@ -33,6 +34,7 @@ import {
     destination,
     filterConnections,
     groupByApp,
+    nameNote,
     partOptions,
     ruleSentence,
     shareRows,
@@ -164,6 +166,19 @@ async function makeRule(action: Action, label: string) {
     }
 }
 
+const clearing = ref(false);
+async function clearAll() {
+    clearing.value = true;
+    try {
+        await api("DELETE", "/connections");
+        // every window gets the same event from the daemon; this one does not wait for it
+        live.dropFinished();
+        if (selected.value && selected.value.ended_ms != null) drawer.value = false;
+    } finally {
+        clearing.value = false;
+    }
+}
+
 async function undo() {
     const id = toast.value?.ruleId;
     toast.value = null;
@@ -266,6 +281,16 @@ const whyChain = computed(() => {
                 <IconCheck v-if="grouped" class="size-3.5 text-accent" />
                 Group by application
             </button>
+            <Btn
+                :icon="IconDelete"
+                size="sm"
+                :loading="clearing"
+                :disabled="!total"
+                title="Remove finished connections from the list (open ones stay)"
+                @click="clearAll"
+            >
+                Clear
+            </Btn>
             <Btn
                 :icon="live.paused ? IconPlay : IconPause"
                 size="sm"
@@ -504,6 +529,9 @@ const whyChain = computed(() => {
                         Create a rule
                     </div>
                     <div class="text-xs text-soft">Match on (all chosen things must be true):</div>
+                    <p v-if="selected && nameNote(selected)" class="m-0 text-xs text-warn">
+                        {{ nameNote(selected) }}
+                    </p>
                     <div class="flex flex-wrap gap-2" role="group" aria-label="Match on">
                         <button
                             v-for="o in options"

@@ -321,6 +321,14 @@ paths:
       responses:
         "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/ConnectionPage"}}}}
         "422": {$ref: "#/components/responses/Error"}
+    delete:
+      tags: [connections]
+      operationId: clearConnections
+      summary: Forget the finished connections (the Traffic Monitor "Clear"). Open connections stay.
+      responses:
+        "200":
+          description: how many rows were removed
+          content: {application/json: {schema: {type: object, required: [removed], properties: {removed: {type: integer}}}}}
   /connections/{id}:
     get:
       tags: [connections]
@@ -570,7 +578,7 @@ components:
       required: [action]
       properties:
         action: {$ref: "#/components/schemas/Action"}
-        match_on: {type: array, items: {type: string, enum: [app, domain, ip, port, proto]}}
+        match_on: {type: array, items: {type: string, enum: [app, domain, suffix, ip, port, proto]}}
         note: {type: string}
         priority: {type: integer}
     ProfileInput:

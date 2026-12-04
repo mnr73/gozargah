@@ -69,6 +69,8 @@ pub struct App {
     pub procmon: ProcMon,
     pub guard: Guard,
     security: Mutex<Verified>,
+    /// (count, last time in ms) of the relay failing to take a connection: out of descriptors, flow limit reached.
+    relay_trouble: Mutex<(u64, u64, String)>,
     listeners: tokio::sync::Mutex<Vec<JoinHandle<()>>>,
     /// What the running listeners serve; lets `reapply` skip restarting them when only the rules changed.
     serving: Mutex<Option<Serving>>,
@@ -77,6 +79,18 @@ pub struct App {
     leaks: Mutex<Vec<TestResult>>,
     /// Serialises enable/disable/apply so two commands cannot interleave nft changes.
     sys: tokio::sync::Mutex<()>,
+}
+
+/// How long a refused connection keeps the capture "degraded" in the status.
+pub const RELAY_TROUBLE_MS: u64 = 20_000;
+
+fn relay_fault(t: &(u64, u64, String), now: u64) -> Option<String> {
+    (t.0 > 0 && now.saturating_sub(t.1) < RELAY_TROUBLE_MS).then(|| {
+        format!(
+            "the relay is refusing connections ({}): traffic captured by Gozargah is hanging",
+            t.2
+        )
+    })
 }
 
 #[derive(Debug, Serialize)]
@@ -126,6 +140,7 @@ impl App {
             procmon: ProcMon::new(),
             guard: Guard::new(),
             security: Mutex::new(Verified::Off),
+            relay_trouble: Mutex::new((0, 0, String::new())),
             listeners: Default::default(),
             serving: Mutex::new(None),
             resolver: Resolver::new(),
@@ -137,6 +152,19 @@ impl App {
 
     pub fn cfg(&self) -> Arc<Config> {
         self.cfg.read().unwrap().clone()
+    }
+
+    /// The relay could not take a connection (`what` says why). Seen by `verify_and_heal` for `RELAY_TROUBLE_MS`.
+    pub fn note_relay_trouble(&self, what: &str) {
+        let mut g = self.relay_trouble.lock().unwrap();
+        g.0 += 1;
+        g.1 = now_ms();
+        g.2 = what.to_string();
+    }
+
+    /// `Some(reason)` when the relay refused a connection within the last `RELAY_TROUBLE_MS`.
+    pub fn relay_fault(&self, now: u64) -> Option<String> {
+        relay_fault(&self.relay_trouble.lock().unwrap(), now)
     }
 
     pub fn security(&self) -> Verified {
@@ -624,6 +652,14 @@ impl App {
                 (v, f) = self.guard.verify(now_ms()).await;
             }
         }
+        // the firewall can be perfectly in place while the relay behind it cannot take a single connection: then every
+        // captured connection hangs, and "verified" would be a lie
+        if let (Verified::Ok { at_ms }, Some(why)) = (&v, self.relay_fault(now_ms())) {
+            v = Verified::Degraded {
+                reason: why,
+                at_ms: *at_ms,
+            };
+        }
         let changed = !matches!(
             (&*self.security.lock().unwrap(), &v),
             (Verified::Ok { .. }, Verified::Ok { .. })
@@ -850,6 +886,22 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn relay_trouble_degrades_only_while_it_is_recent() {
+        let t = (3, 100_000, "out of file descriptors".to_string());
+        assert!(
+            relay_fault(&(0, 0, String::new()), 100_500).is_none(),
+            "never happened"
+        );
+        let why = relay_fault(&t, 100_500).expect("just happened");
+        assert!(why.contains("out of file descriptors") && why.contains("refusing"));
+        assert!(relay_fault(&t, 100_000 + RELAY_TROUBLE_MS - 1).is_some());
+        assert!(
+            relay_fault(&t, 100_000 + RELAY_TROUBLE_MS).is_none(),
+            "it heals by itself"
+        );
+    }
     use crate::model::{Matcher, ProxyKind, UdpMode};
 
     fn app(name: &str) -> Arc<App> {

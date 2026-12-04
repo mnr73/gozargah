@@ -145,6 +145,15 @@ impl ConnTable {
             .collect()
     }
 
+    /// Forget finished connections. Open ones stay: they are still real and still counting bytes.
+    /// Returns how many rows were removed.
+    pub fn clear_closed(&self) -> usize {
+        let mut g = self.inner.lock().unwrap();
+        let before = g.rows.len();
+        g.rows.retain(|r| r.ended_ms.is_none());
+        before - g.rows.len()
+    }
+
     pub fn len(&self) -> usize {
         self.inner.lock().unwrap().rows.len()
     }
@@ -184,6 +193,29 @@ mod tests {
             },
             now_ms: 10,
         }
+    }
+
+    #[test]
+    fn clear_forgets_finished_connections_and_keeps_open_ones() {
+        let t = ConnTable::new(10);
+        let open = t.open(nc(1)).id;
+        let done = t.open(nc(2)).id;
+        let failed = t.open(nc(3)).id;
+        t.close(done, 20);
+        t.fail(failed, "proxy down".into(), 21);
+        assert_eq!(t.clear_closed(), 2, "the finished one and the failed one");
+        assert!(t.get(open).is_some(), "an open connection is still real");
+        assert!(t.get(done).is_none() && t.get(failed).is_none());
+        // the open one keeps counting and can still be closed afterwards
+        t.add_bytes(open, 5, 6);
+        assert_eq!(t.close(open, 30), Some((5, 6)));
+        assert_eq!(t.clear_closed(), 1);
+        assert_eq!(t.clear_closed(), 0, "nothing left to clear");
+        assert_eq!(
+            t.open(nc(4)).id,
+            failed + 1,
+            "ids keep increasing: a cleared id is never reused"
+        );
     }
 
     #[test]

@@ -26,6 +26,8 @@ pub enum Event {
         state: ProxyState,
     },
     ConfigChanged,
+    /// The Traffic Monitor was cleared: finished rows are gone, open connections stay.
+    ConnectionsCleared,
     /// The verified security state or feature set changed.
     SecurityChanged,
     LeakTests,
