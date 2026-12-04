@@ -333,7 +333,14 @@ pub async fn bind(path: &Path, group: Option<u32>) -> std::io::Result<UnixListen
     if let Some(g) = group {
         let c = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
         // SAFETY: valid NUL-terminated path; uid -1 = unchanged.
-        unsafe { libc::chown(c.as_ptr(), u32::MAX, g) };
+        if unsafe { libc::chown(c.as_ptr(), u32::MAX, g) } != 0 {
+            // Not fatal (root can still use the socket) but never silent: without the group nobody else can connect.
+            tracing::warn!(
+                "cannot give {} to group {g}: {} (the service needs CAP_CHOWN); only root can use it",
+                path.display(),
+                std::io::Error::last_os_error()
+            );
+        }
     }
     Ok(l)
 }

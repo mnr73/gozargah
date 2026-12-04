@@ -1,6 +1,6 @@
 [package]
 name = "gozargah-desktop"
-version = "0.1.0"
+version = "0.1.2"
 description = "Gozargah desktop shell: tray, notifications and the web UI in a window"
 license = "MIT"
 edition = "2021"

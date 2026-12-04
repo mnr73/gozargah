@@ -12,14 +12,20 @@ import PageHeader from "@/components/PageHeader.vue";
 import RouteBadge from "@/components/RouteBadge.vue";
 import TextInput from "@/components/TextInput.vue";
 
-import { IconCopy, IconPause, IconPlay, IconSearch, IconTraffic } from "@/icons";
+import { IconCheck, IconCopy, IconPause, IconPlay, IconSearch, IconTraffic } from "@/icons";
 import { bytes, duration, exeName, plural } from "@/modules/format";
 import { counts, routeOf } from "@/modules/summary";
 import {
+    type MatchPart,
     type RouteFilter,
+    broadWarning,
     connectionJson,
+    defaultParts,
     destination,
     filterConnections,
+    partOptions,
+    ruleSentence,
+    usableParts,
 } from "@/modules/traffic";
 import { ApiError, api } from "@/modules/transport";
 import type { Action, Connection, ConnectionDetail } from "@/modules/types";
@@ -33,6 +39,8 @@ const detail = ref<ConnectionDetail | null>(null);
 const drawer = ref(false);
 const toast = ref<{ text: string; ruleId?: string } | null>(null);
 const saving = ref("");
+// what the new rule matches: starts as application + destination, and is reset whenever another row is opened
+const parts = ref<MatchPart[]>([]);
 const error = ref("");
 const { copy } = useClipboard();
 let searchInput: HTMLInputElement | null = null;
@@ -79,6 +87,7 @@ function bindSearch(el: unknown) {
 
 async function open(conn: Connection) {
     selectedId.value = conn.id;
+    parts.value = defaultParts(conn);
     drawer.value = true;
     detail.value = null;
     error.value = "";
@@ -97,16 +106,16 @@ const selected = computed(
 );
 
 async function makeRule(action: Action, label: string) {
-    if (!selected.value) return;
+    if (!selected.value || !chosenParts.value.length) return;
     saving.value = label;
     error.value = "";
     try {
         const r = await api<{ id: string }>("POST", `/rules/from-connection/${selected.value.id}`, {
             action,
-            match_on: selected.value.exe ? ["app", "domain"] : ["domain"],
+            match_on: chosenParts.value,
         });
         toast.value = {
-            text: `Rule created: ${label} for ${exeName(selected.value.exe)} → ${destination(selected.value)}`,
+            text: `Rule created (${label}): ${sentence.value}`,
             ruleId: r.id,
         };
     } catch (e) {
@@ -136,6 +145,19 @@ const steps = computed(() =>
         return traceText[String(step.step)]?.(step) ?? String(step.step);
     }),
 );
+const options = computed(() => (selected.value ? partOptions(selected.value) : []));
+const chosenParts = computed(() =>
+    selected.value ? usableParts(selected.value, parts.value) : [],
+);
+const sentence = computed(() => (selected.value ? ruleSentence(selected.value, parts.value) : ""));
+const warning = computed(() => (selected.value ? broadWarning(selected.value, parts.value) : ""));
+
+function togglePart(id: MatchPart) {
+    parts.value = parts.value.includes(id)
+        ? parts.value.filter((x) => x !== id)
+        : [...parts.value, id];
+}
+
 const matchedRule = computed(() => selected.value?.rule_id ?? null);
 const whyChain = computed(() => {
     const s = selected.value;
@@ -370,14 +392,48 @@ const whyChain = computed(() => {
 
                 <div class="flex flex-col gap-2">
                     <div class="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                        Create rule from this connection
+                        Create a rule
                     </div>
+                    <div class="text-xs text-soft">Match on (all chosen things must be true):</div>
+                    <div class="flex flex-wrap gap-2" role="group" aria-label="Match on">
+                        <button
+                            v-for="o in options"
+                            :key="o.id"
+                            type="button"
+                            :disabled="!!o.unavailable"
+                            :aria-pressed="chosenParts.includes(o.id)"
+                            :title="o.unavailable"
+                            class="flex min-h-9 max-w-full cursor-pointer flex-col items-start rounded-lg border px-3 py-1 text-start text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-45"
+                            :class="
+                                chosenParts.includes(o.id)
+                                    ? 'border-accent bg-accent-soft text-ink'
+                                    : 'border-line-strong bg-raised text-soft hover:border-accent'
+                            "
+                            @click="togglePart(o.id)"
+                        >
+                            <span class="flex items-center gap-1 font-semibold">
+                                <IconCheck
+                                    v-if="chosenParts.includes(o.id)"
+                                    class="size-3.5 text-accent"
+                                />
+                                {{ o.label }}
+                            </span>
+                            <span class="max-w-[150px] truncate font-mono text-[11px] text-muted">
+                                {{ o.unavailable ? "not available" : o.value }}
+                            </span>
+                        </button>
+                    </div>
+                    <p class="m-0 rounded-lg bg-raised px-3 py-2 text-xs text-soft">
+                        {{ sentence }}
+                    </p>
+                    <p v-if="warning" role="alert" class="m-0 text-xs text-warn">{{ warning }}</p>
                     <div class="flex flex-wrap gap-2">
                         <Btn
                             v-for="p in live.status?.proxies ?? []"
                             :key="p.proxy.id"
                             tone="proxy"
                             :loading="saving === `via ${p.proxy.name}`"
+                            :disabled="!chosenParts.length"
                             @click="
                                 makeRule(
                                     { type: 'proxy', proxy_id: p.proxy.id },
@@ -390,12 +446,14 @@ const whyChain = computed(() => {
                         <Btn
                             tone="direct"
                             :loading="saving === 'direct'"
+                            :disabled="!chosenParts.length"
                             @click="makeRule({ type: 'direct' }, 'direct')"
                             >Allow direct</Btn
                         >
                         <Btn
                             tone="danger"
                             :loading="saving === 'block'"
+                            :disabled="!chosenParts.length"
                             @click="makeRule({ type: 'block' }, 'block')"
                             >Block</Btn
                         >

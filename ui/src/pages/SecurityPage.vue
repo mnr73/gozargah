@@ -6,6 +6,7 @@ import Btn from "@/components/Btn.vue";
 import Card from "@/components/Card.vue";
 import Dot from "@/components/Dot.vue";
 import Field from "@/components/Field.vue";
+import HelpNote from "@/components/HelpNote.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SelectInput from "@/components/SelectInput.vue";
 import Switch from "@/components/Switch.vue";
@@ -105,6 +106,65 @@ const outcomeText = (o: string) =>
             {{ error }}
         </p>
 
+        <HelpNote title="What is this page for?">
+            <p class="m-0">
+                Gozargah sends your programs' traffic through a proxy. This page answers one
+                question:
+                <strong class="text-ink">is that really happening, with no way around it?</strong>
+                It has three parts, from top to bottom.
+            </p>
+            <ul class="m-0 flex list-disc flex-col gap-2 ps-5">
+                <li>
+                    <strong class="text-ink">The big card.</strong> It says whether protection is
+                    on. "Verified" means Gozargah read the firewall back and found every rule it
+                    should hold. It is not just your setting.
+                </li>
+                <li>
+                    <strong class="text-ink">What the firewall holds.</strong> It lists each
+                    protection and whether it is really in the firewall. "Caught" counts packets
+                    that tried to get around it and were stopped.
+                </li>
+                <li>
+                    <strong class="text-ink">Leak tests.</strong> They try to break the protection
+                    and report what happened. A failed test is a real leak.
+                </li>
+            </ul>
+            <p class="m-0">
+                <strong class="text-ink">Why these settings exist.</strong> a program can skip your
+                proxy by asking DNS itself, by using IPv6, or by using a protocol a proxy cannot
+                carry. Each switch below closes one of those doors.
+            </p>
+            <ul class="m-0 flex list-disc flex-col gap-2 ps-5">
+                <li>
+                    <strong class="text-ink">Kill switch.</strong> Stops traffic that cannot go
+                    through a proxy (ping and other non-TCP/UDP protocols) from leaving your
+                    computer directly. If Gozargah itself stops, the rules stay, so your connections
+                    are cut instead of leaking. Run the restore script to get the internet back
+                    (<code class="font-mono">sudo /usr/lib/gozargah/panic-reset.sh</code>). Turn it
+                    on if a leak matters more than convenience.
+                </li>
+                <li>
+                    <strong class="text-ink">IPv6.</strong> Rules are written for IPv4. If IPv6 is
+                    let through, a program can reach a site over IPv6 and skip your proxy entirely.
+                    Leave it on "Block" unless you know your proxy handles IPv6.
+                </li>
+                <li>
+                    <strong class="text-ink">Block DNS-over-TLS.</strong> A program can encrypt its
+                    own DNS on port 853 and skip Gozargah's resolver. This blocks that port.
+                </li>
+                <li>
+                    <strong class="text-ink">Block known DoH servers.</strong> Some browsers send
+                    DNS to Cloudflare, Google and others over ordinary HTTPS. This blocks those
+                    servers' addresses, so the browser falls back to the system resolver (which
+                    Gozargah controls).
+                </li>
+            </ul>
+            <p class="m-0">
+                Nothing here is enforced while capture is off. The page says so, and the firewall
+                list shows "Capture is off".
+            </p>
+        </HelpNote>
+
         <Card
             row
             class="items-start gap-4"
@@ -175,8 +235,9 @@ const outcomeText = (o: string) =>
                     <div>
                         <div class="text-sm font-semibold">Kill switch</div>
                         <div class="text-xs text-muted">
-                            If Gozargah stops, all traffic stays blocked instead of leaking. Run the
-                            restore script to get your internet back.
+                            Blocks traffic that cannot go through a proxy (ping and other
+                            non-TCP/UDP protocols). If Gozargah stops, the rules stay and your
+                            connections are cut instead of leaking.
                         </div>
                     </div>
                 </div>

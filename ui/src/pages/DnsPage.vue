@@ -7,6 +7,7 @@ import Card from "@/components/Card.vue";
 import Dot from "@/components/Dot.vue";
 import Empty from "@/components/Empty.vue";
 import Field from "@/components/Field.vue";
+import HelpNote from "@/components/HelpNote.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import SelectInput from "@/components/SelectInput.vue";
 import Switch from "@/components/Switch.vue";
@@ -73,7 +74,7 @@ const dirty = computed(() => {
     );
 });
 const routeOptions = computed(() => [
-    { value: "auto", label: "Automatic: same route as the app" },
+    { value: "auto", label: "Automatic: the first proxy that is up" },
     { value: "direct", label: "Direct" },
     ...proxies.value.map((p) => ({
         value: `proxy:${p.proxy.id}`,
@@ -174,6 +175,66 @@ const sourceText = (s: string) =>
             </span>
         </template>
     </PageHeader>
+
+    <div class="px-4 pt-4 md:px-6">
+        <HelpNote title="What is DNS, and what does this page do?">
+            <p class="m-0">
+                Before a program can connect to <code class="font-mono">example.com</code>, it asks
+                a DNS server for that name's address. Normally the question travels in plain text,
+                so your network (and anyone on it) sees every site you visit, and can answer with a
+                wrong address. That is a <strong class="text-ink">DNS leak</strong>, and it happens
+                even when your traffic itself goes through a proxy.
+            </p>
+            <p class="m-0">
+                Gozargah fixes this by catching every program's DNS question (even a program that
+                asks
+                <code class="font-mono">8.8.8.8</code> directly) and answering it itself. It asks
+                the provider you choose over <strong class="text-ink">DoH</strong> (DNS over HTTPS):
+                the same question, but encrypted and sent through your proxy, so your network sees
+                nothing.
+            </p>
+            <ul class="m-0 flex list-disc flex-col gap-2 ps-5">
+                <li>
+                    <strong class="text-ink">Encrypted DNS</strong> is the main switch. Off means
+                    programs ask their own DNS servers in plain text.
+                </li>
+                <li>
+                    <strong class="text-ink">Provider</strong> is who answers: Cloudflare, Google,
+                    Quad9 or AdGuard, or your own DoH address. They all see the names you ask for,
+                    so pick the one you trust.
+                </li>
+                <li>
+                    <strong class="text-ink">Bootstrap addresses</strong> (custom only). To reach
+                    your DoH server, Gozargah first needs its address. These are the addresses to
+                    use for that one step.
+                </li>
+                <li>
+                    <strong class="text-ink">Reach the resolver</strong> is the road the encrypted
+                    question takes. "Automatic" uses the first proxy that is up. If every proxy is
+                    down, the lookup fails; it never goes direct. "Direct" skips the proxy, so your
+                    network can see that you use this provider (not the names).
+                </li>
+                <li>
+                    <strong class="text-ink">Unencrypted fallback.</strong> Off (safe): if DoH
+                    fails, the lookup fails, and that site does not open. On: the lookup is sent in
+                    plain text so it keeps working, which is exactly the leak this page prevents.
+                </li>
+            </ul>
+            <p class="m-0">
+                <strong class="text-ink">Look up a name.</strong> It asks Gozargah's resolver, to
+                check that a provider or a rule works.
+                <strong class="text-ink">Recent queries.</strong> It shows what programs asked, who
+                answered (cache, encrypted, or plain text), and how long it took. Plain text here
+                means a leak.
+            </p>
+            <p class="m-0">
+                Note: DNS is only redirected while capture is on (the dot next to the title shows
+                it). The
+                <strong class="text-ink">Security</strong> page has the matching protections:
+                blocking DNS-over-TLS and browsers' own DoH.
+            </p>
+        </HelpNote>
+    </div>
 
     <div
         class="grid gap-4 px-4 md:px-6 py-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))] items-start"

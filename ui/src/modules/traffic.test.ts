@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { connectionJson, destination, filterConnections, matchesSearch } from "./traffic";
+import {
+    broadWarning,
+    connectionJson,
+    defaultParts,
+    destination,
+    filterConnections,
+    matchesSearch,
+    partOptions,
+    ruleSentence,
+    usableParts,
+} from "./traffic";
 import type { Connection } from "./types";
 
 const c = (over: Partial<Connection>): Connection =>
@@ -51,5 +61,51 @@ describe("traffic", () => {
         expect(connectionJson(c({ trace: [{ step: "default_action" }] as never }))).not.toContain(
             "trace",
         );
+    });
+});
+
+describe("choosing what a rule matches", () => {
+    it("offers all five parts and says why one is missing", () => {
+        const o = partOptions(c({ exe: null, dst_domain: null }));
+        expect(o.map((x) => x.id)).toEqual(["app", "domain", "ip", "port", "proto"]);
+        expect(o.find((x) => x.id === "app")?.unavailable).toMatch(/no known application/);
+        expect(o.find((x) => x.id === "domain")?.unavailable).toMatch(/No domain/);
+        expect(o.find((x) => x.id === "ip")?.unavailable).toBeUndefined();
+        const full = partOptions(c({ dst_port: 8443, proto: "udp" }));
+        expect(full.find((x) => x.id === "port")?.value).toBe("8443");
+        expect(full.find((x) => x.id === "proto")?.value).toBe("UDP");
+    });
+    it("starts from the old behaviour: the application and where it went", () => {
+        expect(defaultParts(c({}))).toEqual(["app", "domain"]);
+        expect(defaultParts(c({ dst_domain: null }))).toEqual(["app", "ip"]);
+        expect(defaultParts(c({ exe: null, dst_domain: null }))).toEqual(["ip"]);
+    });
+    it("drops parts that this connection does not have", () => {
+        expect(usableParts(c({ exe: null }), ["app", "domain", "port"])).toEqual([
+            "domain",
+            "port",
+        ]);
+    });
+    it("describes the rule in words, joining parts with and", () => {
+        expect(ruleSentence(c({}), ["app", "domain"])).toBe(
+            "Every connection from firefox to example.com.",
+        );
+        expect(ruleSentence(c({}), ["domain"])).toBe(
+            "Every connection from any application to example.com.",
+        );
+        expect(ruleSentence(c({}), ["app", "domain", "ip"])).toBe(
+            "Every connection from firefox to example.com and 93.184.216.34.",
+        );
+        expect(ruleSentence(c({ dst_port: 443, proto: "tcp" }), ["app", "port", "proto"])).toBe(
+            "Every connection from firefox on port 443, TCP.",
+        );
+        expect(ruleSentence(c({}), [])).toMatch(/at least one/);
+        expect(ruleSentence(c({ exe: null }), ["app"])).toMatch(/at least one/);
+    });
+    it("warns when only port or protocol is chosen", () => {
+        expect(broadWarning(c({}), ["port"])).toMatch(/every program/);
+        expect(broadWarning(c({}), ["proto", "port"])).toMatch(/every program/);
+        expect(broadWarning(c({}), ["app", "port"])).toBe("");
+        expect(broadWarning(c({}), [])).toBe("");
     });
 });
