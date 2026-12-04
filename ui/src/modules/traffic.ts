@@ -119,3 +119,79 @@ export function broadWarning(c: Connection, parts: MatchPart[]): string {
     }
     return "";
 }
+
+export interface AppGroup {
+    /** The executable path; empty for connections whose process is unknown. */
+    key: string;
+    name: string;
+    conns: Connection[];
+    /** Connections that have not ended yet. */
+    open: number;
+    up: number;
+    down: number;
+    routes: Record<Route, number>;
+}
+
+/**
+ * Group connections by the program that made them. The order is alphabetical, not "latest activity": a table that
+ * reshuffles while you read it is worse than one that stays put. Connections keep their incoming order inside a group.
+ */
+export function groupByApp(list: Connection[]): AppGroup[] {
+    const by = new Map<string, AppGroup>();
+    for (const c of list) {
+        const key = c.exe ?? "";
+        let g = by.get(key);
+        if (!g) {
+            g = {
+                key,
+                name: key ? exeName(key) : "Unknown process",
+                conns: [],
+                open: 0,
+                up: 0,
+                down: 0,
+                routes: { proxy: 0, direct: 0, block: 0 },
+            };
+            by.set(key, g);
+        }
+        g.conns.push(c);
+        if (c.ended_ms == null) g.open++;
+        g.up += c.bytes_up;
+        g.down += c.bytes_down;
+        g.routes[routeOf(c)]++;
+    }
+    return [...by.values()].sort(
+        (a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key),
+    );
+}
+
+/**
+ * How many rows each group may draw so that the total stays within `budget` and EVERY group shows something.
+ * Every group first gets up to `floor` rows (as many as it has); what is left is handed out in order. A group that is
+ * collapsed gets none and costs nothing. Returns one number per group, in the input order.
+ */
+export function shareRows(
+    sizes: number[],
+    collapsed: boolean[],
+    budget: number,
+    floor = 8,
+): number[] {
+    const open = sizes.map((n, i) => (collapsed[i] ? 0 : n));
+    const give = open.map((n) => Math.min(n, floor));
+    let left = budget - give.reduce((a, b) => a + b, 0);
+    // if even the floors do not fit, the first groups win (the table stays in a stable order)
+    if (left < 0) {
+        let over = -left;
+        for (let i = give.length - 1; i >= 0 && over > 0; i--) {
+            const cut = Math.min(give[i], over);
+            give[i] -= cut;
+            over -= cut;
+        }
+        return give;
+    }
+    for (let i = 0; i < give.length && left > 0; i++) {
+        const more = Math.min(open[i] - give[i], left);
+        give[i] += more;
+        left -= more;
+    }
+    return give;
+}

@@ -6,9 +6,11 @@ import {
     defaultParts,
     destination,
     filterConnections,
+    groupByApp,
     matchesSearch,
     partOptions,
     ruleSentence,
+    shareRows,
     usableParts,
 } from "./traffic";
 import type { Connection } from "./types";
@@ -107,5 +109,89 @@ describe("choosing what a rule matches", () => {
         expect(broadWarning(c({}), ["proto", "port"])).toMatch(/every program/);
         expect(broadWarning(c({}), ["app", "port"])).toBe("");
         expect(broadWarning(c({}), [])).toBe("");
+    });
+});
+
+describe("grouping by application", () => {
+    const list = [
+        c({
+            id: 1,
+            exe: "/usr/bin/firefox",
+            bytes_up: 10,
+            bytes_down: 100,
+            ended_ms: null,
+            action: { type: "proxy", proxy_id: "p" },
+        }),
+        c({
+            id: 2,
+            exe: "/usr/bin/code",
+            bytes_up: 1,
+            bytes_down: 2,
+            ended_ms: 5,
+            action: { type: "direct" },
+        }),
+        c({
+            id: 3,
+            exe: "/usr/bin/firefox",
+            bytes_up: 5,
+            bytes_down: 50,
+            ended_ms: 9,
+            action: { type: "block" },
+        }),
+        c({
+            id: 4,
+            exe: null,
+            bytes_up: 0,
+            bytes_down: 0,
+            ended_ms: null,
+            action: { type: "direct" },
+        }),
+    ];
+    it("makes one group per program with totals", () => {
+        const g = groupByApp(list);
+        expect(g.map((x) => x.name)).toEqual(["code", "firefox", "Unknown process"]);
+        const ff = g.find((x) => x.name === "firefox")!;
+        expect(ff.conns.map((x) => x.id)).toEqual([1, 3]);
+        expect([ff.open, ff.up, ff.down]).toEqual([1, 15, 150]);
+        expect(ff.routes).toEqual({ proxy: 1, direct: 0, block: 1 });
+    });
+    it("keeps programs with the same name but different paths apart", () => {
+        const g = groupByApp([
+            c({ id: 1, exe: "/usr/bin/python3" }),
+            c({ id: 2, exe: "/home/a/venv/bin/python3" }),
+        ]);
+        expect(g).toHaveLength(2);
+        expect(g.map((x) => x.name)).toEqual(["python3", "python3"]);
+        expect(g[0].key < g[1].key).toBe(true);
+    });
+    it("is empty for no connections and does not change its input", () => {
+        expect(groupByApp([])).toEqual([]);
+        const copy = JSON.stringify(list);
+        groupByApp(list);
+        expect(JSON.stringify(list)).toBe(copy);
+    });
+});
+
+describe("sharing the row budget between groups", () => {
+    it("gives every group something instead of letting the first one take it all", () => {
+        // 387 / 387 / 129 / 97 connections, 300 rows to draw: the old code drew 300 / 0 / 0 / 0
+        const r = shareRows([387, 387, 129, 97], [false, false, false, false], 300);
+        expect(r.every((n) => n > 0)).toBe(true);
+        expect(r.reduce((a, b) => a + b, 0)).toBe(300);
+        expect(r[3]).toBeGreaterThanOrEqual(8);
+    });
+    it("never gives a group more than it has, and spends nothing on collapsed groups", () => {
+        expect(shareRows([3, 500], [false, false], 100)).toEqual([3, 97]);
+        // the collapsed group costs nothing; the others fill in order, each keeping at least its minimum
+        expect(shareRows([50, 50, 50], [true, false, false], 60)).toEqual([0, 50, 10]);
+    });
+    it("shows everything when it all fits", () => {
+        expect(shareRows([5, 6], [false, false], 300)).toEqual([5, 6]);
+        expect(shareRows([], [], 300)).toEqual([]);
+    });
+    it("when even the minimum does not fit, the first groups keep their rows", () => {
+        const r = shareRows([20, 20, 20], [false, false, false], 20, 8);
+        expect(r.reduce((a, b) => a + b, 0)).toBe(20);
+        expect(r[0]).toBe(8);
     });
 });

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { onKeyStroke, useClipboard } from "@vueuse/core";
+import { onKeyStroke, useClipboard, useLocalStorage } from "@vueuse/core";
 
 import AppIcon from "@/components/AppIcon.vue";
 import Btn from "@/components/Btn.vue";
@@ -12,7 +12,16 @@ import PageHeader from "@/components/PageHeader.vue";
 import RouteBadge from "@/components/RouteBadge.vue";
 import TextInput from "@/components/TextInput.vue";
 
-import { IconCheck, IconCopy, IconPause, IconPlay, IconSearch, IconTraffic } from "@/icons";
+import {
+    IconCheck,
+    IconChevronDown,
+    IconChevronRight,
+    IconCopy,
+    IconPause,
+    IconPlay,
+    IconSearch,
+    IconTraffic,
+} from "@/icons";
 import { bytes, duration, exeName, plural } from "@/modules/format";
 import { counts, routeOf } from "@/modules/summary";
 import {
@@ -23,14 +32,17 @@ import {
     defaultParts,
     destination,
     filterConnections,
+    groupByApp,
     partOptions,
     ruleSentence,
+    shareRows,
     usableParts,
 } from "@/modules/traffic";
 import { ApiError, api } from "@/modules/transport";
 import type { Action, Connection, ConnectionDetail } from "@/modules/types";
 import { useLiveStore } from "@/stores/live";
 
+const MAX_ROWS = 300;
 const live = useLiveStore();
 const search = ref("");
 const filter = ref<RouteFilter>("all");
@@ -46,10 +58,37 @@ const { copy } = useClipboard();
 let searchInput: HTMLInputElement | null = null;
 
 const c = computed(() => counts(live.conns));
-const rows = computed(() =>
-    filterConnections(live.conns, filter.value, search.value).slice(0, 300),
-);
+// every connection that passes the filter and the search; the 300-row cap is applied only to what is DRAWN, so group
+// totals count all of them
+const matching = computed(() => filterConnections(live.conns, filter.value, search.value));
+const rows = computed(() => matching.value.slice(0, MAX_ROWS));
 const total = computed(() => live.conns.length);
+
+// "Group by application" is a view preference, so it is remembered between visits
+const grouped = useLocalStorage("gzg.traffic.grouped", false);
+const collapsed = ref<Set<string>>(new Set());
+// one section per program when grouped, otherwise a single header-less section with every row
+const sections = computed(() => {
+    if (!grouped.value) return [{ group: null, conns: rows.value }];
+    // the groups are built from ALL matching connections (so their counts and byte totals are right); the rows drawn
+    // under them share one budget of MAX_ROWS, and every open group gets some of it
+    const groups = groupByApp(matching.value);
+    const take = shareRows(
+        groups.map((g) => g.conns.length),
+        groups.map((g) => collapsed.value.has(g.key)),
+        MAX_ROWS,
+    );
+    return groups.map((g, i) => ({ group: g, conns: g.conns.slice(0, take[i]) }));
+});
+
+// how many rows are drawn (the footer says so)
+const shown = computed(() => sections.value.reduce((n, x) => n + x.conns.length, 0));
+
+function toggleGroup(key: string) {
+    const next = new Set(collapsed.value);
+    if (!next.delete(key)) next.add(key);
+    collapsed.value = next;
+}
 
 const filters = computed<{ id: RouteFilter; label: string; count: number; dot: string }[]>(() => [
     { id: "all", label: "All", count: total.value, dot: "bg-muted" },
@@ -212,7 +251,21 @@ const whyChain = computed(() => {
             <span class="size-[7px] rounded-full" :class="f.dot" />{{ f.label }}
             <span class="opacity-75">{{ f.count }}</span>
         </button>
-        <div class="ms-auto">
+        <div class="ms-auto flex items-center gap-2">
+            <button
+                type="button"
+                :aria-pressed="grouped"
+                class="inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium"
+                :class="
+                    grouped
+                        ? 'border-accent bg-accent-soft text-ink'
+                        : 'border-line-strong bg-card text-soft hover:bg-raised'
+                "
+                @click="grouped = !grouped"
+            >
+                <IconCheck v-if="grouped" class="size-3.5 text-accent" />
+                Group by application
+            </button>
             <Btn
                 :icon="live.paused ? IconPlay : IconPause"
                 size="sm"
@@ -233,7 +286,7 @@ const whyChain = computed(() => {
                 ><span>Duration</span><span>Route</span>
             </div>
             <Empty
-                v-if="!rows.length"
+                v-if="!matching.length"
                 :icon="IconTraffic"
                 :title="total ? 'Nothing matches this filter' : 'No connections yet'"
             >
@@ -243,56 +296,112 @@ const whyChain = computed(() => {
                         : "Connections appear here as programs use the network while capture is on."
                 }}
             </Empty>
-            <button
-                v-for="r in rows"
-                :key="r.id"
-                type="button"
-                :aria-pressed="selectedId === r.id"
-                class="grid w-full max-md:grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-0 border-b border-line-soft px-4 py-3 text-start md:gap-3 md:px-6 md:py-2 md:[grid-template-columns:minmax(170px,1.1fr)_minmax(220px,1.7fr)_92px_118px_92px_178px] hover:bg-card"
-                :class="selectedId === r.id && drawer ? 'bg-accent-soft' : ''"
-                @click="open(r)"
-            >
-                <span class="order-1 flex min-w-0 items-center gap-2.5 md:order-none">
-                    <AppIcon :name="exeName(r.exe)" />
-                    <span class="flex min-w-0 flex-col">
-                        <span class="truncate font-semibold">{{ exeName(r.exe) }}</span>
-                        <span class="font-mono text-[11px] text-muted">{{
-                            r.pid ? `PID ${r.pid}` : "process unknown"
+            <template v-for="sec in sections" :key="sec.group?.key ?? 'all'">
+                <button
+                    v-if="sec.group"
+                    type="button"
+                    :aria-expanded="!collapsed.has(sec.group.key)"
+                    :aria-label="`${sec.group.name}: ${plural(sec.group.conns.length, 'connection')}`"
+                    class="flex w-full cursor-pointer items-center gap-2.5 border-0 border-b border-line bg-header px-4 py-2 text-start md:px-6"
+                    @click="toggleGroup(sec.group.key)"
+                >
+                    <component
+                        :is="collapsed.has(sec.group.key) ? IconChevronRight : IconChevronDown"
+                        class="size-5 shrink-0 text-soft"
+                    />
+                    <AppIcon :name="sec.group.name" />
+                    <span
+                        class="min-w-0 flex-1 truncate font-semibold"
+                        :class="collapsed.has(sec.group.key) && 'text-soft'"
+                        >{{ sec.group.name }}</span
+                    >
+                    <span class="hidden items-center gap-3 text-xs text-soft sm:flex">
+                        <span>{{ plural(sec.group.conns.length, "connection") }}</span>
+                        <span v-if="sec.group.open">{{ sec.group.open }} open</span>
+                        <span class="font-mono"
+                            >{{ bytes(sec.group.up) }} / {{ bytes(sec.group.down) }}</span
+                        >
+                    </span>
+                    <span class="flex items-center gap-1">
+                        <span
+                            v-if="sec.group.routes.proxy"
+                            class="rounded bg-proxy-bg px-1.5 text-[11px] font-semibold text-proxy"
+                            title="Via proxy"
+                            >{{ sec.group.routes.proxy }}</span
+                        >
+                        <span
+                            v-if="sec.group.routes.direct"
+                            class="rounded bg-direct-bg px-1.5 text-[11px] font-semibold text-direct"
+                            title="Direct"
+                            >{{ sec.group.routes.direct }}</span
+                        >
+                        <span
+                            v-if="sec.group.routes.block"
+                            class="rounded bg-[rgba(255,107,107,0.12)] px-1.5 text-[11px] font-semibold text-block"
+                            title="Blocked"
+                            >{{ sec.group.routes.block }}</span
+                        >
+                    </span>
+                </button>
+                <button
+                    v-for="r in sec.conns"
+                    :key="r.id"
+                    type="button"
+                    :aria-pressed="selectedId === r.id"
+                    class="grid w-full max-md:grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-0 border-b border-line-soft px-4 py-3 text-start md:gap-3 md:px-6 md:py-2 md:[grid-template-columns:minmax(170px,1.1fr)_minmax(220px,1.7fr)_92px_118px_92px_178px] hover:bg-card"
+                    :class="selectedId === r.id && drawer ? 'bg-accent-soft' : ''"
+                    @click="open(r)"
+                >
+                    <span class="order-1 flex min-w-0 items-center gap-2.5 md:order-none">
+                        <template v-if="sec.group">
+                            <span class="ps-9 font-mono text-[11px] text-muted">{{
+                                r.pid ? `PID ${r.pid}` : "process unknown"
+                            }}</span>
+                        </template>
+                        <template v-else>
+                            <AppIcon :name="exeName(r.exe)" />
+                            <span class="flex min-w-0 flex-col">
+                                <span class="truncate font-semibold">{{ exeName(r.exe) }}</span>
+                                <span class="font-mono text-[11px] text-muted">{{
+                                    r.pid ? `PID ${r.pid}` : "process unknown"
+                                }}</span>
+                            </span>
+                        </template>
+                    </span>
+                    <span class="order-3 flex min-w-0 flex-col md:order-none">
+                        <span class="truncate">{{ destination(r) }}</span>
+                        <span v-if="r.dst_domain" class="font-mono text-[11px] text-muted">{{
+                            r.dst_ip
                         }}</span>
                     </span>
-                </span>
-                <span class="order-3 flex min-w-0 flex-col md:order-none">
-                    <span class="truncate">{{ destination(r) }}</span>
-                    <span v-if="r.dst_domain" class="font-mono text-[11px] text-muted">{{
-                        r.dst_ip
-                    }}</span>
-                </span>
-                <span
-                    class="order-4 justify-self-end font-mono text-xs md:order-none md:justify-self-auto"
-                    >{{ r.dst_port
-                    }}<span class="ms-1 text-muted">{{ r.proto.toUpperCase() }}</span></span
-                >
-                <span class="order-5 hidden font-mono text-xs text-soft md:order-none md:block"
-                    >{{ bytes(r.bytes_up) }} / {{ bytes(r.bytes_down) }}</span
-                >
-                <span class="order-6 hidden text-xs text-soft md:order-none md:block">{{
-                    duration((r.ended_ms ?? live.now) - r.started_ms)
-                }}</span>
-                <span
-                    class="order-2 flex min-w-0 flex-col items-end gap-0.5 md:order-none md:items-stretch"
-                >
-                    <RouteBadge :action="r.action" class="self-end md:self-start" />
                     <span
-                        class="truncate text-[11px]"
-                        :class="r.error ? 'text-block' : 'text-muted'"
+                        class="order-4 justify-self-end font-mono text-xs md:order-none md:justify-self-auto"
+                        >{{ r.dst_port
+                        }}<span class="ms-1 text-muted">{{ r.proto.toUpperCase() }}</span></span
                     >
-                        {{ r.error ?? (r.rule_id ? `Rule ${r.rule_id}` : "Default action") }}
+                    <span class="order-5 hidden font-mono text-xs text-soft md:order-none md:block"
+                        >{{ bytes(r.bytes_up) }} / {{ bytes(r.bytes_down) }}</span
+                    >
+                    <span class="order-6 hidden text-xs text-soft md:order-none md:block">{{
+                        duration((r.ended_ms ?? live.now) - r.started_ms)
+                    }}</span>
+                    <span
+                        class="order-2 flex min-w-0 flex-col items-end gap-0.5 md:order-none md:items-stretch"
+                    >
+                        <RouteBadge :action="r.action" class="self-end md:self-start" />
+                        <span
+                            class="truncate text-[11px]"
+                            :class="r.error ? 'text-block' : 'text-muted'"
+                        >
+                            {{ r.error ?? (r.rule_id ? `Rule ${r.rule_id}` : "Default action") }}
+                        </span>
                     </span>
-                </span>
-            </button>
-            <div v-if="rows.length" class="px-4 md:px-6 py-3 text-xs text-muted">
-                Showing {{ rows.length }} of {{ total }} · click a connection to inspect it or
-                create a rule
+                </button>
+            </template>
+            <div v-if="matching.length" class="px-4 md:px-6 py-3 text-xs text-muted">
+                Showing {{ shown }} of {{ matching.length
+                }}{{ matching.length < total ? ` matching (${total} in all)` : "" }} · click a
+                connection to inspect it or create a rule
             </div>
         </div>
     </section>
