@@ -232,3 +232,21 @@ export function nameNote(c: Connection): string {
     if (c.dst_domain) return "";
     return "No name was recorded for this connection (the program did not use Gozargah's DNS and sent no readable name), so a rule can only match its IP address. Sites behind a CDN change address, and a rule on one address will not cover the next.";
 }
+
+/** The list after adding `exe` (same list when it is already there). */
+export function withBypass(list: string[], exe: string): string[] {
+    return list.includes(exe) ? list : [...list, exe];
+}
+
+export function withoutBypass(list: string[], exe: string): string[] {
+    return list.filter((x) => x !== exe);
+}
+
+/**
+ * Why adding this program to the bypass list needs care. The bypass list is not a rule: it is checked BEFORE every rule
+ * and before the profile's default, and it keeps working when a proxy is down, so it is meant for the proxy core
+ * itself (sing-box, xray) and for little else.
+ */
+export function bypassWarning(exe: string): string {
+    return `${exeName(exe)} will always go direct: no rule and no block profile will apply to it, and it will keep working when the proxy is down. Use this for the proxy program itself (sing-box, xray), not for a program you only want to stay unproxied: for that, make an "Allow direct" rule.`;
+}

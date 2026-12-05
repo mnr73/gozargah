@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     broadWarning,
+    bypassWarning,
     connectionJson,
     defaultParts,
     destination,
@@ -14,6 +15,8 @@ import {
     ruleSentence,
     shareRows,
     usableParts,
+    withBypass,
+    withoutBypass,
 } from "./traffic";
 import type { Connection } from "./types";
 
@@ -224,5 +227,20 @@ describe("sub-domains and the missing name", () => {
     it("explains a missing name, and stays quiet when there is one", () => {
         expect(nameNote(c({ dst_domain: null }))).toMatch(/only match its IP address/);
         expect(nameNote(c({ dst_domain: "example.com" }))).toBe("");
+    });
+});
+
+describe("bypass list edits", () => {
+    it("adds once and removes only that entry", () => {
+        const sb = "/home/mnr/.local/share/v2rayN/bin/sing_box/sing-box";
+        expect(withBypass(["/a"], sb)).toEqual(["/a", sb]);
+        expect(withBypass(["/a", sb], sb)).toEqual(["/a", sb]);
+        expect(withoutBypass(["/a", sb], sb)).toEqual(["/a"]);
+        expect(withoutBypass(["/a"], sb)).toEqual(["/a"]);
+    });
+    it("warns that the bypass beats every rule and points to the right tool", () => {
+        const w = bypassWarning("/usr/bin/curl");
+        expect(w).toMatch(/curl will always go direct/);
+        expect(w).toMatch(/Allow direct/);
     });
 });

@@ -29,6 +29,7 @@ import {
     type MatchPart,
     type RouteFilter,
     broadWarning,
+    bypassWarning,
     connectionJson,
     defaultParts,
     destination,
@@ -39,6 +40,8 @@ import {
     ruleSentence,
     shareRows,
     usableParts,
+    withBypass,
+    withoutBypass,
 } from "@/modules/traffic";
 import { ApiError, api } from "@/modules/transport";
 import type { Action, Connection, ConnectionDetail } from "@/modules/types";
@@ -51,7 +54,7 @@ const filter = ref<RouteFilter>("all");
 const selectedId = ref<number | null>(null);
 const detail = ref<ConnectionDetail | null>(null);
 const drawer = ref(false);
-const toast = ref<{ text: string; ruleId?: string } | null>(null);
+const toast = ref<{ text: string; ruleId?: string; undoBypass?: string } | null>(null);
 const saving = ref("");
 // what the new rule matches: starts as application + destination, and is reset whenever another row is opened
 const parts = ref<MatchPart[]>([]);
@@ -128,6 +131,10 @@ function bindSearch(el: unknown) {
 
 async function open(conn: Connection) {
     selectedId.value = conn.id;
+    bypassConfirm.value = false;
+    readBypass()
+        .then((l) => (onBypass.value = l))
+        .catch(() => {});
     parts.value = defaultParts(conn);
     drawer.value = true;
     detail.value = null;
@@ -179,9 +186,44 @@ async function clearAll() {
     }
 }
 
+// "Never capture this program": the bypass list is read fresh each time, because another window may have changed it
+const bypassConfirm = ref(false);
+const bypassSaving = ref(false);
+async function readBypass(): Promise<string[]> {
+    const s = await api<{ bypass_exes: string[] }>("GET", "/settings");
+    return s.bypass_exes;
+}
+const onBypass = ref<string[]>([]);
+async function addBypass() {
+    const exe = selected.value?.exe;
+    if (!exe) return;
+    bypassSaving.value = true;
+    error.value = "";
+    try {
+        await api("PUT", "/bypass", { exes: withBypass(await readBypass(), exe) });
+        onBypass.value = await readBypass();
+        bypassConfirm.value = false;
+        toast.value = {
+            text: `${exeName(exe)} is on the bypass list: it is never captured`,
+            undoBypass: exe,
+        };
+    } catch (e) {
+        error.value = e instanceof ApiError ? e.message : "Could not change the bypass list";
+    } finally {
+        bypassSaving.value = false;
+    }
+}
+
 async function undo() {
     const id = toast.value?.ruleId;
+    const exe = toast.value?.undoBypass;
     toast.value = null;
+    if (exe) {
+        await api("PUT", "/bypass", { exes: withoutBypass(await readBypass(), exe) }).catch(
+            () => {},
+        );
+        onBypass.value = await readBypass().catch(() => onBypass.value);
+    }
     if (id) await api("DELETE", `/rules/${id}`).catch(() => {});
 }
 
@@ -529,6 +571,14 @@ const whyChain = computed(() => {
                         Create a rule
                     </div>
                     <div class="text-xs text-soft">Match on (all chosen things must be true):</div>
+                    <p
+                        v-if="selected.exe && onBypass.includes(selected.exe)"
+                        role="status"
+                        class="m-0 text-xs text-warn"
+                    >
+                        {{ exeName(selected.exe) }} is on the bypass list: a rule made here will
+                        have no effect.
+                    </p>
                     <p v-if="selected && nameNote(selected)" class="m-0 text-xs text-warn">
                         {{ nameNote(selected) }}
                     </p>
@@ -594,6 +644,58 @@ const whyChain = computed(() => {
                             @click="makeRule({ type: 'block' }, 'block')"
                             >Block</Btn
                         >
+                    </div>
+                    <div v-if="selected.exe" class="flex flex-col gap-2 border-t border-line pt-3">
+                        <div class="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                            Never capture this program
+                        </div>
+                        <p v-if="onBypass.includes(selected.exe)" class="m-0 text-xs text-soft">
+                            {{ exeName(selected.exe) }} is on the bypass list, so it is never
+                            captured and the rules above do not apply to it.
+                            <RouterLink
+                                :to="{ name: 'settings' }"
+                                class="text-accent hover:underline"
+                            >
+                                Remove it in Settings
+                            </RouterLink>
+                        </p>
+                        <template v-else>
+                            <p class="m-0 text-xs text-soft">
+                                For the proxy program itself (sing-box, xray). It then skips every
+                                rule.
+                            </p>
+                            <Btn
+                                v-if="!bypassConfirm"
+                                size="sm"
+                                class="self-start"
+                                @click="bypassConfirm = true"
+                            >
+                                Add {{ exeName(selected.exe) }} to bypass…
+                            </Btn>
+                            <div
+                                v-else
+                                role="alert"
+                                class="flex flex-col gap-2 rounded-lg border border-line-strong bg-raised p-3"
+                            >
+                                <p class="m-0 text-xs text-warn">
+                                    {{ bypassWarning(selected.exe) }}
+                                </p>
+                                <p class="m-0 font-mono text-[11px] break-all text-muted">
+                                    {{ selected.exe }}
+                                </p>
+                                <div class="flex gap-2">
+                                    <Btn
+                                        size="sm"
+                                        tone="danger"
+                                        :loading="bypassSaving"
+                                        @click="addBypass"
+                                    >
+                                        Add to bypass
+                                    </Btn>
+                                    <Btn size="sm" @click="bypassConfirm = false">Cancel</Btn>
+                                </div>
+                            </div>
+                        </template>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <Btn size="sm" :icon="IconCopy" @click="copy(selected.dst_ip)">Copy IP</Btn>
