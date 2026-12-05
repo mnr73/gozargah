@@ -166,6 +166,18 @@ pub struct Profile {
     pub default_action: Action,
 }
 
+/// Which lookups are answered over DoH.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DnsScope {
+    /// Every lookup is encrypted (except those of programs on the bypass list: see `engine::dns_path`).
+    #[default]
+    All,
+    /// Only lookups for names the rules would send through a proxy. Everything else is resolved by the system
+    /// resolver, because that traffic leaves directly anyway. Saves the proxy from carrying DNS it does not need.
+    Proxied,
+}
+
 /// Where DNS-over-HTTPS requests travel.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -207,6 +219,9 @@ pub struct DnsSettings {
     pub custom_bootstrap: Vec<IpAddr>,
     #[serde(default)]
     pub route: DnsRoute,
+    /// Which lookups are encrypted. Defaults to `all`, so an upgrade never weakens an existing setup.
+    #[serde(default)]
+    pub scope: DnsScope,
     /// When DoH fails, forward the query in clear text to the resolver the app asked. OFF by default: a DoH
     /// failure is a SERVFAIL, never a silent downgrade. Every fallback is counted and shown.
     #[serde(default)]
@@ -246,6 +261,7 @@ impl Default for DnsSettings {
             custom_url: None,
             custom_bootstrap: vec![],
             route: DnsRoute::Auto,
+            scope: DnsScope::All,
             fallback_plain: false,
             block_dot: true,
             block_known_doh: false,

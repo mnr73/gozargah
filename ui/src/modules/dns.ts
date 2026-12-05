@@ -128,3 +128,36 @@ export function leakSummary(tests: LeakTest[]): { pass: number; fail: number; un
     for (const t of tests) n[t.outcome]++;
     return n;
 }
+
+export type DnsScope = "all" | "proxied";
+
+export const SCOPE_OPTIONS: { value: DnsScope; label: string }[] = [
+    { value: "all", label: "Every lookup" },
+    { value: "proxied", label: "Only names that go through a proxy" },
+];
+
+/**
+ * What to say about DNS protection. The setting and the reality differ whenever capture is off: the switch can be on
+ * while nothing is intercepted, and the page must not show that as protection.
+ */
+export function dnsState(
+    d: { enabled: boolean; active: boolean },
+    captureOn: boolean,
+): {
+    tone: "ok" | "off" | "warn";
+    text: string;
+} {
+    if (!d.enabled) return { tone: "off", text: "Off: programs use their own DNS servers" };
+    if (d.active) return { tone: "ok", text: "Active: verified in the firewall" };
+    if (!captureOn) return { tone: "warn", text: "On, but waiting: it starts with capture" };
+    return { tone: "warn", text: "On, but not active: the redirect is missing from the firewall" };
+}
+
+/** One line for the tray and the dashboard. */
+export function dnsBadge(d: { enabled: boolean; active: boolean }): {
+    tone: "direct" | "warn";
+    text: string;
+} {
+    if (d.active) return { tone: "direct", text: "DoH" };
+    return { tone: "warn", text: d.enabled ? "Waiting for capture" : "Not intercepted" };
+}

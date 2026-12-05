@@ -7,6 +7,7 @@ import Dot from "@/components/Dot.vue";
 import PageHeader from "@/components/PageHeader.vue";
 
 import { IconShieldOk, IconWarning } from "@/icons";
+import { dnsBadge } from "@/modules/dns";
 import { ago, bytes, clock, plural } from "@/modules/format";
 import { bars, counts, failedLeakTests, protection } from "@/modules/summary";
 import { useLiveStore } from "@/stores/live";
@@ -102,8 +103,9 @@ const stateTone = { up: "ok", degraded: "warn", down: "bad", unknown: "off" } as
                 <div class="text-[11px] font-semibold tracking-wide text-muted uppercase">DNS</div>
                 <div class="text-lg font-[650] capitalize">
                     {{ s.dns.provider === "custom" ? "Custom server" : s.dns.provider }}
-                    <Badge v-if="s.dns.enabled" tone="direct" class="ms-1 align-middle">DoH</Badge>
-                    <Badge v-else tone="warn" class="ms-1 align-middle">Not intercepted</Badge>
+                    <Badge :tone="dnsBadge(s.dns).tone" class="ms-1 align-middle">{{
+                        dnsBadge(s.dns).text
+                    }}</Badge>
                 </div>
                 <div class="text-xs text-soft">
                     {{ plural(s.dns.stats.total, "query", "queries") }} ·

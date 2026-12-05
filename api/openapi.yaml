@@ -720,7 +720,8 @@ components:
         ipv6: {type: string, enum: [block, pass]}
         kill_switch: {type: string, enum: ["on", "off"]}
         listen_port: {type: integer}
-        dns_enabled: {type: boolean}
+        dns_enabled: {type: boolean, description: "Encrypt DNS while capture is on. Has no effect while capture is off."}
+        dns_scope: {type: string, enum: [all, proxied], description: "all = every lookup over DoH; proxied = only names a proxy rule may apply to, the rest go to the system resolver"}
         dns_provider: {type: string, description: "cloudflare | google | quad9 | adguard | custom"}
         dns_custom_url: {type: string}
         dns_bootstrap: {type: array, items: {type: string}}

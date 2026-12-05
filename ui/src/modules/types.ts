@@ -55,6 +55,8 @@ export interface DnsStats {
     cache: number;
     plain_fallbacks: number;
     failures: number;
+    /** Answered by the system resolver on purpose (bypass list, or scope "proxied"). */
+    direct?: number;
     encrypted_pct: number;
     last_error?: string | null;
     upstream?: string | null;
@@ -68,7 +70,11 @@ export interface Status {
     security: Verified;
     features: Features;
     dns: {
+        /** The setting: encrypt DNS while capture is on. */
         enabled: boolean;
+        /** What is really happening: the redirect rule was read back from the firewall. */
+        active: boolean;
+        scope: "all" | "proxied";
         provider: string;
         route: { type: string; proxy_id?: string };
         fallback_plain: boolean;

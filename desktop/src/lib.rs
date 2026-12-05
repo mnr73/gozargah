@@ -199,6 +199,13 @@ fn build_menu(
             true,
             None::<&str>,
         )?)?;
+        menu.append(&MenuItem::with_id(
+            app,
+            "dns-toggle",
+            state::dns_label(snap),
+            true,
+            None::<&str>,
+        )?)?;
         if !profiles.is_empty() {
             menu.append(&PredefinedMenuItem::separator(app)?)?;
             for (id, name) in profiles {
@@ -353,6 +360,24 @@ fn on_menu(app: &AppHandle, ev: MenuEvent) {
             tauri::async_runtime::spawn(async move {
                 if let Err(e) = unix_http::request(&socket_path(), "POST", path, None).await {
                     eprintln!("gozargah: {path}: {}", e.message());
+                }
+            });
+        }
+        "dns-toggle" => {
+            // the setting flips; what it MEANS (active or waiting for capture) is shown by the label afterwards
+            let turn_on = !app
+                .state::<Arc<Shared>>()
+                .snapshot
+                .lock()
+                .unwrap()
+                .dns_enabled;
+            let body = format!("{{\"dns_enabled\":{turn_on}}}");
+            tauri::async_runtime::spawn(async move {
+                if let Err(e) =
+                    unix_http::request(&socket_path(), "PATCH", "/api/v1/settings", Some(&body))
+                        .await
+                {
+                    eprintln!("gozargah: dns toggle: {}", e.message());
                 }
             });
         }

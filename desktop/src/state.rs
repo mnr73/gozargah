@@ -32,6 +32,9 @@ pub struct Snapshot {
     pub reason: Option<String>,
     pub profile_id: String,
     pub profile_name: String,
+    /// The DNS setting (what the toggle changes) and whether the daemon read the redirect back from the firewall.
+    pub dns_enabled: bool,
+    pub dns_active: bool,
     pub proxies: Vec<ProxyInfo>,
     /// kind -> detail of every leak test that currently FAILS (unknown is not a failure).
     pub failed_leaks: BTreeMap<String, String>,
@@ -43,6 +46,8 @@ pub fn offline() -> Snapshot {
         reason: None,
         profile_id: String::new(),
         profile_name: String::new(),
+        dns_enabled: false,
+        dns_active: false,
         proxies: Vec::new(),
         failed_leaks: BTreeMap::new(),
     }
@@ -102,6 +107,16 @@ pub fn snapshot_from_status(data: &Value) -> Option<Snapshot> {
             .map(str::to_string),
         profile_id: text(data, "active_profile"),
         profile_name: text(data, "profile_name"),
+        dns_enabled: data
+            .get("dns")
+            .and_then(|d| d.get("enabled"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        dns_active: data
+            .get("dns")
+            .and_then(|d| d.get("active"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
         proxies,
         failed_leaks,
     })
@@ -118,6 +133,16 @@ pub fn tooltip(s: &Snapshot) -> String {
         Tone::Degraded => format!("Gozargah: protection degraded{profile}"),
         Tone::Off => format!("Gozargah: capture is off{profile}"),
         Tone::Offline => "Gozargah: the service is not reachable".into(),
+    }
+}
+
+/// The label of the DNS item in the tray menu. It states the REAL state first: the switch can be on while nothing is
+/// intercepted (capture off), and the tray must not call that protection.
+pub fn dns_label(s: &Snapshot) -> String {
+    match (s.dns_enabled, s.dns_active) {
+        (_, true) => "✓ Encrypted DNS: active (turn off)".into(),
+        (true, false) => "Encrypted DNS: on, starts with capture (turn off)".into(),
+        (false, _) => "Encrypted DNS: off (turn on)".into(),
     }
 }
 
@@ -277,5 +302,28 @@ mod tests {
         );
         assert_eq!(notes(&ok, &offline())[0].title, "Gozargah service stopped");
         assert!(notes(&offline(), &offline()).is_empty());
+    }
+
+    #[test]
+    fn dns_item_tells_the_truth_about_capture() {
+        let mut v = status("off", "up", "pass");
+        v["dns"] = json!({"enabled": true, "active": false});
+        let s = snapshot_from_status(&v).unwrap();
+        assert!(s.dns_enabled && !s.dns_active);
+        assert!(
+            dns_label(&s).contains("starts with capture"),
+            "on but not active is not protection"
+        );
+        assert!(!dns_label(&s).contains("active"));
+        v["security"] = json!({"state": "ok"});
+        v["dns"] = json!({"enabled": true, "active": true});
+        let s = snapshot_from_status(&v).unwrap();
+        assert!(dns_label(&s).contains("active"));
+        v["dns"] = json!({"enabled": false, "active": false});
+        assert!(dns_label(&snapshot_from_status(&v).unwrap()).contains("off (turn on)"));
+        // an old daemon without the field: nothing is claimed
+        v["dns"] = json!({});
+        let s = snapshot_from_status(&v).unwrap();
+        assert!(!s.dns_active && !s.dns_enabled);
     }
 }

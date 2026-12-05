@@ -410,7 +410,7 @@ dependencies = [
 
 [[package]]
 name = "gozargah-api"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "anyhow",
  "axum",
@@ -436,7 +436,7 @@ dependencies = [
 
 [[package]]
 name = "gozargah-cli"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "anyhow",
  "clap",
@@ -447,7 +447,7 @@ dependencies = [
 
 [[package]]
 name = "gozargah-core"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "anyhow",
  "argon2",
@@ -469,7 +469,7 @@ dependencies = [
 
 [[package]]
 name = "gozargahd"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "anyhow",
  "gozargah-api",

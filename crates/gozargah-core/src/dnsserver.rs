@@ -37,6 +37,15 @@ pub fn system_resolver(resolv_conf: &str) -> Option<SocketAddr> {
         .map(|ip| SocketAddr::new(ip, 53))
 }
 
+/// The resolver to ask for lookups that are deliberately not encrypted. `/etc/resolv.conf` first; when it only names a
+/// loopback stub (systemd-resolved), the stub's own upstream list.
+pub fn current_system_resolver() -> Option<SocketAddr> {
+    ["/etc/resolv.conf", "/run/systemd/resolve/resolv.conf"]
+        .iter()
+        .filter_map(|p| std::fs::read_to_string(p).ok())
+        .find_map(|t| system_resolver(&t))
+}
+
 const MAX_UDP: usize = 1232; // answers above this are truncated so the client retries over TCP (no IP fragmentation)
 
 pub fn spawn(app: Arc<App>, port: u16) -> std::io::Result<Vec<JoinHandle<()>>> {
@@ -53,9 +62,7 @@ pub fn spawn(app: Arc<App>, port: u16) -> std::io::Result<Vec<JoinHandle<()>>> {
             };
             let (q, a, s) = (buf[..n].to_vec(), a1.clone(), udp.clone());
             tokio::spawn(async move {
-                let sys = std::fs::read_to_string("/etc/resolv.conf")
-                    .ok()
-                    .and_then(|t| system_resolver(&t));
+                let sys = current_system_resolver();
                 let mut r = answer(&a, &q, from, Proto::Udp, sys).await;
                 if r.len() > MAX_UDP {
                     r = w::truncate_reply(&r);
@@ -150,6 +157,17 @@ async fn answer(
         }
         _ => Default::default(),
     };
+    // which lookups are encrypted is a setting: the bypass list and the scope are consulted per lookup
+    let path = match w::parse_query(q) {
+        Some(parsed) => crate::engine::dns_path(
+            &cfg,
+            now_ms() / 1000,
+            proc.exe.as_deref(),
+            proc.cmdline.as_deref(),
+            &parsed.name,
+        ),
+        None => crate::engine::DnsPath::Encrypt,
+    };
     let ctx = Ctx {
         dns: &cfg.settings.dns,
         proxies: &cfg.proxies,
@@ -158,6 +176,7 @@ async fn answer(
         exe: proc.exe,
         pid: proc.pid,
         asked,
+        path,
     };
     let a2 = app.clone();
     app.resolver

@@ -231,6 +231,8 @@ pub async fn handle(app: &Arc<App>, req: Request) -> Reply {
                 exe: Some("gzg".into()),
                 pid: None,
                 asked: None,
+                // `gzg dns query` shows what the encrypted path returns
+                path: crate::engine::DnsPath::Encrypt,
             };
             let q = crate::dnswire::build_query(0x4747, &name, t);
             let a2 = app.clone();

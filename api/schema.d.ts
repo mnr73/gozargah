@@ -746,7 +746,7 @@ export interface components {
         };
         FromConnection: {
             action: components["schemas"]["Action"];
-            match_on?: ("app" | "domain" | "ip" | "port" | "proto")[];
+            match_on?: ("app" | "domain" | "suffix" | "ip" | "port" | "proto")[];
             note?: string;
             priority?: number;
         };
@@ -879,7 +879,13 @@ export interface components {
             /** @enum {string} */
             kill_switch?: "on" | "off";
             listen_port?: number;
+            /** @description Encrypt DNS while capture is on. Has no effect while capture is off. */
             dns_enabled?: boolean;
+            /**
+             * @description all = every lookup over DoH; proxied = only names a proxy rule may apply to, the rest go to the system resolver
+             * @enum {string}
+             */
+            dns_scope?: "all" | "proxied";
             /** @description cloudflare | google | quad9 | adguard | custom */
             dns_provider?: string;
             dns_custom_url?: string;

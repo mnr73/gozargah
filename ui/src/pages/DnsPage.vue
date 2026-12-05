@@ -16,9 +16,11 @@ import TextInput from "@/components/TextInput.vue";
 import { IconDns } from "@/icons";
 import {
     PROVIDERS,
+    SCOPE_OPTIONS,
     bootstrapError,
     bootstrapList,
     customUrlError,
+    dnsState,
     parseRoute,
     qtypeName,
     rcodeText,
@@ -36,6 +38,7 @@ interface DnsSettings {
     route: { type: string; proxy_id?: string };
     fallback_plain: boolean;
     enabled: boolean;
+    scope?: "all" | "proxied";
 }
 
 const live = useLiveStore();
@@ -45,6 +48,7 @@ const customUrl = ref("");
 const bootstrap = ref("");
 const route = ref("auto");
 const fallback = ref(false);
+const scope = ref<"all" | "proxied">("all");
 const saving = ref(false);
 const saved = ref(false);
 const error = ref("");
@@ -57,6 +61,12 @@ const recent = computed(() => live.dns.slice(0, 100));
 const answerText = (q: { answers: string[]; rcode: number }) =>
     q.answers.length ? q.answers.join(", ") : rcodeText(q.rcode);
 const stats = computed(() => live.status?.dns.stats);
+// the truth: read back from the firewall, not the switch
+const protection = computed(() =>
+    live.status
+        ? dnsState(live.status.dns, live.status.security.state !== "off")
+        : { tone: "off" as const, text: "Reading the state…" },
+);
 const proxies = computed(() => live.status?.proxies ?? []);
 const isCustom = computed(() => provider.value === "custom");
 const urlError = computed(() => (isCustom.value ? customUrlError(customUrl.value) : ""));
@@ -68,6 +78,7 @@ const dirty = computed(() => {
         provider.value !== s.provider ||
         route.value !== routeValue(s.route) ||
         fallback.value !== s.fallback_plain ||
+        scope.value !== (s.scope ?? "all") ||
         (isCustom.value &&
             (customUrl.value !== (s.custom_url ?? "") ||
                 bootstrap.value !== (s.custom_bootstrap ?? []).join(", ")))
@@ -89,6 +100,7 @@ function fill(s: DnsSettings) {
     bootstrap.value = (s.custom_bootstrap ?? []).join(", ");
     route.value = routeValue(s.route);
     fallback.value = s.fallback_plain;
+    scope.value = s.scope ?? "all";
 }
 
 async function load() {
@@ -116,6 +128,7 @@ async function save() {
             dns_provider: provider.value,
             dns_route: parseRoute(route.value),
             dns_fallback_plain: fallback.value,
+            dns_scope: scope.value,
         };
         if (isCustom.value) {
             patch.dns_custom_url = customUrl.value.trim();
@@ -159,19 +172,25 @@ async function lookup() {
 
 const sourceTone = (s: string) => (s === "doh" ? "direct" : s === "cache" ? "neutral" : "warn");
 const sourceText = (s: string) =>
-    s === "doh" ? "Encrypted (DoH)" : s === "cache" ? "Cache" : s === "plain" ? "Plain text" : s;
+    s === "doh"
+        ? "Encrypted (DoH)"
+        : s === "cache"
+          ? "Cache"
+          : s === "direct"
+            ? "Not encrypted (on purpose)"
+            : s === "plain_fallback"
+              ? "Plain text (fallback)"
+              : s === "failed"
+                ? "Failed"
+                : s;
 </script>
 
 <template>
     <PageHeader title="DNS">
         <template #meta>
             <span class="inline-flex items-center gap-1.5 text-xs text-soft">
-                <Dot :tone="live.status?.features.dns_redirect ? 'ok' : 'off'" />
-                {{
-                    live.status?.features.dns_redirect
-                        ? "Redirect is in the firewall"
-                        : "DNS redirect is not active"
-                }}
+                <Dot :tone="protection.tone === 'ok' ? 'ok' : 'off'" />
+                {{ protection.text }}
             </span>
         </template>
     </PageHeader>
@@ -277,8 +296,16 @@ const sourceText = (s: string) =>
                 <div class="flex-1">
                     <div class="font-semibold">Encrypted DNS</div>
                     <div class="text-xs text-soft">
-                        Every app's DNS is redirected to the resolver below, even apps that
-                        hard-code 8.8.8.8.
+                        Works together with capture: it starts when capture starts and stops when
+                        capture stops. Programs' DNS is then redirected to the resolver below, even
+                        programs that hard-code 8.8.8.8.
+                    </div>
+                    <div
+                        class="mt-1 text-xs"
+                        :class="protection.tone === 'ok' ? 'text-proxy' : 'text-warn'"
+                        role="status"
+                    >
+                        {{ protection.text }}
                     </div>
                 </div>
                 <Switch
@@ -317,6 +344,18 @@ const sourceText = (s: string) =>
                     />
                 </Field>
             </template>
+            <Field
+                label="Encrypt"
+                for="dns-scope"
+                hint="Programs on the bypass list (the proxy core itself) are never encrypted by Gozargah, in either mode"
+            >
+                <SelectInput id="dns-scope" v-model="scope" :options="SCOPE_OPTIONS" />
+            </Field>
+            <p v-if="scope === 'proxied'" class="m-0 text-xs text-warn">
+                Only names that a rule sends through a proxy are encrypted. Every other lookup goes
+                to your network's own DNS in plain text, so your network can see which sites those
+                are. It is also not counted as encrypted in the numbers above.
+            </p>
             <Field label="Reach the resolver" for="dns-route">
                 <SelectInput id="dns-route" v-model="route" :options="routeOptions" />
             </Field>

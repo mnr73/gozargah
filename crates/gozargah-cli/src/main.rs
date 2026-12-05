@@ -118,8 +118,10 @@ enum DnsCmd {
     BlockDot { state: String },
     /// Drop HTTPS to well-known public DoH resolvers: on | off
     BlockKnownDoh { state: String },
-    /// Turn the whole DNS interception on or off.
+    /// Encrypt DNS while capture is on: on | off. (Nothing is intercepted while capture is off.)
     Intercept { state: String },
+    /// Which lookups are encrypted: all | proxied (only names a proxy rule may apply to)
+    Scope { scope: String },
     /// PEM file with an extra trusted CA for the DoH server.
     Ca { path: String },
 }
@@ -535,8 +537,16 @@ async fn main() -> Result<()> {
                     if !out(&cli, &d) {
                         let (x, st, f) = (&d["dns"], &d["dns"]["stats"], &d["features"]);
                         println!(
-                            "DNS interception: {}   provider: {}   route: {}",
-                            if x["enabled"] == true { "on" } else { "off" },
+                            "DNS protection: {}   scope: {}   provider: {}   route: {}",
+                            match (x["enabled"] == true, x["active"] == true) {
+                                (_, true) => "ACTIVE (verified in the firewall)",
+                                (true, false) => "set to on, NOT active (capture is off)",
+                                (false, _) => "off",
+                            },
+                            match x["scope"].as_str() {
+                                Some("proxied") => "only names that go through a proxy",
+                                _ => "all lookups",
+                            },
                             s(x, "provider"),
                             match x["route"]["type"].as_str() {
                                 Some("proxy") => format!("proxy:{}", s(&x["route"], "proxy_id")),
@@ -653,6 +663,14 @@ async fn main() -> Result<()> {
                 DnsCmd::BlockDot { state } => p.dns_block_dot = Some(onoff(state)?),
                 DnsCmd::BlockKnownDoh { state } => p.dns_block_known_doh = Some(onoff(state)?),
                 DnsCmd::Intercept { state } => p.dns_enabled = Some(onoff(state)?),
+                DnsCmd::Scope { scope } => {
+                    use gozargah_core::model::DnsScope;
+                    p.dns_scope = Some(match scope.as_str() {
+                        "all" => DnsScope::All,
+                        "proxied" => DnsScope::Proxied,
+                        o => bail!("scope must be all or proxied, not {o:?}"),
+                    });
+                }
                 DnsCmd::Ca { path } => p.dns_ca_file = Some(path.clone()),
             }
             let d = ask(&cli, Request::Settings { patch: p }).await?;

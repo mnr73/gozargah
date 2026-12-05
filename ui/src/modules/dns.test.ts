@@ -5,6 +5,8 @@ import {
     bootstrapList,
     checks,
     customUrlError,
+    dnsBadge,
+    dnsState,
     leakSummary,
     parseRoute,
     qtypeName,
@@ -58,5 +60,26 @@ describe("dns", () => {
             fail: 1,
             unknown: 1,
         });
+    });
+});
+
+describe("DNS protection state", () => {
+    it("is active only when it was read back from the firewall", () => {
+        expect(dnsState({ enabled: true, active: true }, true).tone).toBe("ok");
+        expect(dnsState({ enabled: true, active: false }, false).text).toMatch(
+            /starts with capture/,
+        );
+        expect(dnsState({ enabled: true, active: false }, true).text).toMatch(
+            /redirect is missing/,
+        );
+        expect(dnsState({ enabled: false, active: false }, true).tone).toBe("off");
+    });
+    it("never shows the setting as protection while capture is off", () => {
+        expect(dnsBadge({ enabled: true, active: false })).toEqual({
+            tone: "warn",
+            text: "Waiting for capture",
+        });
+        expect(dnsBadge({ enabled: true, active: true }).text).toBe("DoH");
+        expect(dnsBadge({ enabled: false, active: false }).text).toBe("Not intercepted");
     });
 });

@@ -11,7 +11,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use crate::glob::glob_match;
-use crate::model::{Action, Config, Matcher, Profile, Proto, Rule};
+use crate::model::{Action, Config, DnsScope, Matcher, Profile, Proto, Rule};
 
 /// Facts about one connection. `exe`/`cmdline` are `None` when the process could not be identified.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -208,6 +208,148 @@ fn matches<'a>(
         Matcher::Port { from, to } => (*from..=*to).contains(&c.dst_port),
         Matcher::Protocol { proto } => *proto == c.proto,
         Matcher::UnknownProcess => c.exe.is_none(),
+    }
+}
+
+/// How one DNS lookup is answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DnsPath {
+    /// Over DoH, through the configured route.
+    Encrypt,
+    /// By the system resolver, outside the encrypted scope.
+    Direct(DirectWhy),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DirectWhy {
+    /// The asking program is on the bypass list (the proxy core itself). Always direct, whatever the scope:
+    /// its lookups find the proxy server, so sending them through that same proxy can never succeed.
+    Bypass,
+    /// Scope is "proxied only" and no rule would send this name through a proxy.
+    NotProxied,
+}
+
+/// System resolver daemons ask on behalf of the programs that use them (`/etc/resolv.conf` points at 127.0.0.53 or
+/// similar), so the socket we see belongs to the daemon, not to the program the user wrote a rule about.
+pub fn is_resolver_daemon(exe: &str) -> bool {
+    let base = exe.rsplit('/').next().unwrap_or(exe);
+    matches!(
+        base,
+        "systemd-resolved"
+            | "dnsmasq"
+            | "unbound"
+            | "named"
+            | "nscd"
+            | "resolvconf"
+            | "NetworkManager"
+            | "dnscrypt-proxy"
+    )
+}
+
+/// Decide how to answer a lookup of `name` asked by the program `exe`.
+///
+/// When a name is asked, the destination address, port and protocol of the connection that will follow are not
+/// known yet, so matchers on those are "maybe". The answer is `Encrypt` unless it is certain that no proxy rule can
+/// apply: a rule that MAY match and proxies keeps the lookup encrypted, so the scope can only ever be too wide,
+/// never too narrow.
+pub fn dns_path(
+    cfg: &Config,
+    now_unix: u64,
+    exe: Option<&str>,
+    cmdline: Option<&str>,
+    name: &str,
+) -> DnsPath {
+    if let Some(exe) = exe {
+        if cfg.settings.bypass_exes.iter().any(|g| glob_match(g, exe)) {
+            return DnsPath::Direct(DirectWhy::Bypass);
+        }
+    }
+    if cfg.settings.dns.scope == DnsScope::All {
+        return DnsPath::Encrypt;
+    }
+    let name = name.trim_end_matches('.').to_ascii_lowercase();
+    // behind a resolver daemon the real asker is unknown: app rules then "may" match, which keeps the lookup encrypted
+    let (exe, cmdline) = match exe {
+        Some(e) if is_resolver_daemon(e) => (None, None),
+        other => (other, cmdline),
+    };
+    let profile = cfg.active();
+    let mut ordered: Vec<&Rule> = profile.rules.iter().collect();
+    ordered.sort_by_key(|r| r.priority);
+    let mut re_cache: HashMap<&str, Option<Regex>> = HashMap::new();
+    let mut maybe_proxy = false;
+    let verdict = |a: &Action, maybe_proxy: bool| {
+        if matches!(a, Action::Proxy { .. }) || maybe_proxy {
+            DnsPath::Encrypt
+        } else {
+            DnsPath::Direct(DirectWhy::NotProxied)
+        }
+    };
+    for r in ordered {
+        if !r.enabled || r.expires_at.is_some_and(|e| now_unix >= e) {
+            continue;
+        }
+        let mut certain = true;
+        let mut excluded = false;
+        for m in &r.matchers {
+            match matches_early(m, exe, cmdline, &name, &mut re_cache) {
+                Some(false) => {
+                    excluded = true;
+                    break;
+                }
+                Some(true) => {}
+                None => certain = false,
+            }
+        }
+        if excluded {
+            continue;
+        }
+        if certain {
+            return verdict(&r.action, maybe_proxy);
+        }
+        maybe_proxy |= matches!(r.action, Action::Proxy { .. });
+    }
+    verdict(&profile.default_action, maybe_proxy)
+}
+
+/// A matcher judged with what is known when a name is asked: `None` means "depends on the connection that follows".
+fn matches_early<'a>(
+    m: &'a Matcher,
+    exe: Option<&str>,
+    cmdline: Option<&str>,
+    name: &str,
+    re_cache: &mut HashMap<&'a str, Option<Regex>>,
+) -> Option<bool> {
+    // a program that could not be identified might match any app rule: stay on the encrypted side
+    let known = |hit: fn(&str, &str) -> bool, pat: &str, v: Option<&str>| v.map(|v| hit(pat, v));
+    match m {
+        Matcher::App { exe: pat } => known(glob_match, pat, exe),
+        Matcher::AppName { name: pat } => {
+            exe.map(|e| glob_match(pat, e.rsplit('/').next().unwrap_or(e)))
+        }
+        Matcher::Cmdline { glob } => known(glob_match, glob, cmdline),
+        // "unknown" is exactly what we cannot tell behind a resolver daemon, so it never excludes a rule
+        Matcher::UnknownProcess => exe.is_some().then_some(false),
+        Matcher::Ip { .. }
+        | Matcher::Cidr { .. }
+        | Matcher::Port { .. }
+        | Matcher::Protocol { .. } => None,
+        Matcher::DomainExact { domain } => Some(name.eq_ignore_ascii_case(domain)),
+        Matcher::DomainSuffix { suffix } => {
+            let s = suffix
+                .trim_start_matches("*.")
+                .trim_start_matches('.')
+                .to_ascii_lowercase();
+            Some(name == s || name.ends_with(&format!(".{s}")))
+        }
+        Matcher::DomainKeyword { keyword } => Some(name.contains(&keyword.to_ascii_lowercase())),
+        Matcher::DomainRegex { regex } => {
+            let re = re_cache
+                .entry(regex.as_str())
+                .or_insert_with(|| Regex::new(regex).ok());
+            // an invalid regex never matches, like in `matches`
+            Some(re.as_ref().is_some_and(|re| re.is_match(name)))
+        }
     }
 }
 
@@ -550,5 +692,245 @@ mod tests {
         let c = cfg(vec![], Action::Direct);
         let d = decide_simple(&c, &conn(None, "1.1.1.1", 1, None), 0);
         assert_eq!(d.trace, vec![TraceStep::DefaultAction]);
+    }
+
+    // ---- dns_path: which lookups are encrypted
+
+    fn scoped(rules: Vec<Rule>, default: Action, scope: DnsScope) -> Config {
+        let mut c = cfg(rules, default);
+        c.settings.dns.scope = scope;
+        c.settings.bypass_exes = vec!["*/sing-box".into()];
+        c
+    }
+    fn path(c: &Config, exe: Option<&str>, name: &str) -> DnsPath {
+        dns_path(c, 0, exe, None, name)
+    }
+
+    #[test]
+    fn scope_all_encrypts_everything_except_the_bypass_list() {
+        let c = scoped(vec![], Action::Direct, DnsScope::All);
+        assert_eq!(
+            path(&c, Some("/usr/bin/curl"), "example.com"),
+            DnsPath::Encrypt
+        );
+        assert_eq!(path(&c, None, "example.com"), DnsPath::Encrypt);
+        assert_eq!(
+            path(&c, Some("/opt/v2rayN/sing-box"), "example.com"),
+            DnsPath::Direct(DirectWhy::Bypass),
+            "the proxy core's own lookups can never go through that proxy"
+        );
+    }
+
+    #[test]
+    fn the_bypass_list_wins_even_when_the_scope_is_proxied_and_a_rule_matches() {
+        let c = scoped(
+            vec![rule(
+                "r",
+                0,
+                vec![Matcher::DomainSuffix {
+                    suffix: "x.com".into(),
+                }],
+                via(),
+            )],
+            Action::Direct,
+            DnsScope::Proxied,
+        );
+        assert_eq!(
+            path(&c, Some("/a/sing-box"), "x.com"),
+            DnsPath::Direct(DirectWhy::Bypass)
+        );
+    }
+
+    #[test]
+    fn proxied_scope_encrypts_names_a_proxy_rule_covers_and_only_those() {
+        let c = scoped(
+            vec![rule(
+                "r",
+                0,
+                vec![Matcher::DomainSuffix {
+                    suffix: "github.com".into(),
+                }],
+                via(),
+            )],
+            Action::Direct,
+            DnsScope::Proxied,
+        );
+        let e = Some("/usr/bin/curl");
+        assert_eq!(path(&c, e, "api.github.com"), DnsPath::Encrypt);
+        assert_eq!(
+            path(&c, e, "GitHub.com."),
+            DnsPath::Encrypt,
+            "case and trailing dot do not matter"
+        );
+        assert_eq!(
+            path(&c, e, "example.com"),
+            DnsPath::Direct(DirectWhy::NotProxied)
+        );
+        assert_eq!(
+            path(&c, e, "notgithub.com"),
+            DnsPath::Direct(DirectWhy::NotProxied),
+            "suffix is not a substring"
+        );
+    }
+
+    #[test]
+    fn proxied_scope_follows_the_default_action_when_no_rule_decides() {
+        let e = Some("/usr/bin/curl");
+        let proxy_by_default = scoped(vec![], via(), DnsScope::Proxied);
+        assert_eq!(path(&proxy_by_default, e, "anything.org"), DnsPath::Encrypt);
+        let direct_by_default = scoped(vec![], Action::Direct, DnsScope::Proxied);
+        assert_eq!(
+            path(&direct_by_default, e, "anything.org"),
+            DnsPath::Direct(DirectWhy::NotProxied)
+        );
+        let block_by_default = scoped(vec![], Action::Block, DnsScope::Proxied);
+        assert_eq!(
+            path(&block_by_default, e, "anything.org"),
+            DnsPath::Direct(DirectWhy::NotProxied),
+            "a blocked connection needs no encrypted lookup"
+        );
+    }
+
+    /// The dangerous mistake would be an unencrypted lookup for something that then goes through a proxy.
+    /// A rule that depends on the connection (address, port, protocol) may still send it there: stay encrypted.
+    #[test]
+    fn a_rule_that_depends_on_the_connection_keeps_the_lookup_encrypted() {
+        let e = Some("/usr/bin/curl");
+        for m in [
+            Matcher::Port { from: 443, to: 443 },
+            Matcher::Protocol { proto: Proto::Tcp },
+            Matcher::Ip {
+                ip: "1.2.3.4".parse().unwrap(),
+            },
+            Matcher::Cidr {
+                cidr: "10.0.0.0/8".parse().unwrap(),
+            },
+        ] {
+            let c = scoped(
+                vec![rule("r", 0, vec![m.clone()], via())],
+                Action::Direct,
+                DnsScope::Proxied,
+            );
+            assert_eq!(path(&c, e, "example.com"), DnsPath::Encrypt, "{m:?}");
+        }
+        // ... but only when that rule would proxy
+        let c = scoped(
+            vec![rule(
+                "r",
+                0,
+                vec![Matcher::Port { from: 443, to: 443 }],
+                Action::Direct,
+            )],
+            Action::Direct,
+            DnsScope::Proxied,
+        );
+        assert_eq!(
+            path(&c, e, "example.com"),
+            DnsPath::Direct(DirectWhy::NotProxied)
+        );
+    }
+
+    #[test]
+    fn app_rules_are_judged_by_the_asking_program() {
+        let c = scoped(
+            vec![rule(
+                "r",
+                0,
+                vec![Matcher::AppName {
+                    name: "firefox".into(),
+                }],
+                via(),
+            )],
+            Action::Direct,
+            DnsScope::Proxied,
+        );
+        assert_eq!(
+            path(&c, Some("/usr/lib/firefox/firefox"), "a.com"),
+            DnsPath::Encrypt
+        );
+        assert_eq!(
+            path(&c, Some("/usr/bin/curl"), "a.com"),
+            DnsPath::Direct(DirectWhy::NotProxied)
+        );
+        assert_eq!(
+            path(&c, None, "a.com"),
+            DnsPath::Encrypt,
+            "an unidentified program might be firefox: encrypt"
+        );
+    }
+
+    #[test]
+    fn a_rule_in_front_with_an_earlier_exact_answer_decides() {
+        // direct for github.com first, proxy for everything else (a catch-all)
+        let c = scoped(
+            vec![
+                rule(
+                    "a",
+                    0,
+                    vec![Matcher::DomainSuffix {
+                        suffix: "github.com".into(),
+                    }],
+                    Action::Direct,
+                ),
+                rule("b", 1, vec![], via()),
+            ],
+            Action::Direct,
+            DnsScope::Proxied,
+        );
+        let e = Some("/usr/bin/curl");
+        assert_eq!(
+            path(&c, e, "github.com"),
+            DnsPath::Direct(DirectWhy::NotProxied)
+        );
+        assert_eq!(path(&c, e, "other.com"), DnsPath::Encrypt);
+    }
+
+    #[test]
+    fn disabled_and_expired_rules_do_not_keep_a_lookup_encrypted() {
+        let mut off = rule("a", 0, vec![], via());
+        off.enabled = false;
+        let mut old = rule("b", 1, vec![], via());
+        old.expires_at = Some(5);
+        let c = scoped(vec![off, old], Action::Direct, DnsScope::Proxied);
+        assert_eq!(
+            dns_path(&c, 10, Some("/usr/bin/curl"), None, "a.com"),
+            DnsPath::Direct(DirectWhy::NotProxied)
+        );
+    }
+
+    #[test]
+    fn behind_a_resolver_daemon_an_app_rule_still_keeps_the_lookup_encrypted() {
+        // resolv.conf -> 127.0.0.53: firefox asks systemd-resolved, and resolved asks the network
+        let c = scoped(
+            vec![rule(
+                "r",
+                0,
+                vec![Matcher::AppName {
+                    name: "firefox".into(),
+                }],
+                via(),
+            )],
+            Action::Direct,
+            DnsScope::Proxied,
+        );
+        for d in [
+            "/usr/lib/systemd/systemd-resolved",
+            "/usr/sbin/dnsmasq",
+            "/usr/bin/NetworkManager",
+        ] {
+            assert_eq!(path(&c, Some(d), "a.com"), DnsPath::Encrypt, "{d}");
+        }
+        assert!(is_resolver_daemon("/usr/lib/systemd/systemd-resolved"));
+        assert!(!is_resolver_daemon("/usr/bin/curl"));
+        // an "unknown process" rule that would block/proxy cannot be excluded either
+        let c = scoped(
+            vec![rule("u", 0, vec![Matcher::UnknownProcess], via())],
+            Action::Direct,
+            DnsScope::Proxied,
+        );
+        assert_eq!(
+            path(&c, Some("/usr/lib/systemd/systemd-resolved"), "a.com"),
+            DnsPath::Encrypt
+        );
     }
 }

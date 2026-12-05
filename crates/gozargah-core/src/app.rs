@@ -48,6 +48,7 @@ pub struct SettingsPatch {
     pub kill_switch: Option<crate::model::KillSwitch>,
     pub listen_port: Option<u16>,
     pub dns_enabled: Option<bool>,
+    pub dns_scope: Option<crate::model::DnsScope>,
     pub dns_provider: Option<String>,
     pub dns_custom_url: Option<String>,
     pub dns_bootstrap: Option<Vec<std::net::IpAddr>>,
@@ -113,7 +114,12 @@ pub struct Status {
 
 #[derive(Debug, Serialize)]
 pub struct DnsStatus {
+    /// The SETTING: encrypt DNS while capture is on.
     pub enabled: bool,
+    /// What is really happening: the redirect rule was read back from the firewall. False whenever capture is off,
+    /// whatever `enabled` says. This is the field to show as "protection is active".
+    pub active: bool,
+    pub scope: crate::model::DnsScope,
     pub provider: String,
     pub route: crate::model::DnsRoute,
     pub fallback_plain: bool,
@@ -187,6 +193,11 @@ impl App {
     pub fn status(&self) -> Status {
         let cfg = self.cfg();
         let hs = self.health.all();
+        // computed BEFORE the struct below: a guard taken inside a struct literal lives until the end of the whole
+        // literal, and `features` is locked again there (the same std Mutex would deadlock)
+        let dns_active = cfg.settings.dns.enabled
+            && matches!(self.security(), Verified::Ok { .. })
+            && self.features.lock().unwrap().dns_redirect;
         Status {
             enabled: cfg.settings.enabled,
             active_profile: cfg.active_profile.clone(),
@@ -196,6 +207,8 @@ impl App {
             features: self.features.lock().unwrap().clone(),
             dns: DnsStatus {
                 enabled: cfg.settings.dns.enabled,
+                active: dns_active,
+                scope: cfg.settings.dns.scope,
                 provider: cfg.settings.dns.provider.clone(),
                 route: cfg.settings.dns.route.clone(),
                 fallback_plain: cfg.settings.dns.fallback_plain,
@@ -472,6 +485,9 @@ impl App {
             }
             if let Some(v) = p.dns_enabled {
                 s.dns.enabled = v;
+            }
+            if let Some(v) = p.dns_scope {
+                s.dns.scope = v;
             }
             if let Some(v) = p.dns_provider {
                 s.dns.provider = v;
@@ -809,6 +825,8 @@ impl App {
             exe: None,
             pid: None,
             asked: None,
+            // the daemon's own lookup (it finds a proxy host): always encrypted, whatever the scope says
+            path: crate::engine::DnsPath::Encrypt,
         };
         let reply = self.resolver.handle(&q, &ctx, &|_, _, _| {}).await;
         let ip = crate::dnswire::answers(&reply)?
@@ -932,6 +950,39 @@ mod tests {
             expires_at: None,
             note: None,
         }
+    }
+
+    /// `status()` takes the `features` lock once; taking it a second time while the first guard is alive hangs the
+    /// whole daemon (found in the lab: `gzg enable` never returned). Run it on a thread with a deadline.
+    #[test]
+    fn status_returns_and_reports_dns_as_not_active_until_the_firewall_says_so() {
+        let a = app("status-lock");
+        let (tx, rx) = std::sync::mpsc::channel();
+        let a2 = a.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(a2.status());
+        });
+        let st = rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("status() must not block");
+        assert!(st.dns.enabled, "the SETTING is on by default");
+        assert!(
+            !st.dns.active,
+            "capture is off: nothing is intercepted, so it is not active"
+        );
+        // the setting alone never makes it active, even with a stale `features` value
+        a.features.lock().unwrap().dns_redirect = true;
+        assert!(
+            !a.status().dns.active,
+            "no verified firewall state: still not active"
+        );
+        *a.security.lock().unwrap() = Verified::Ok { at_ms: 1 };
+        assert!(a.status().dns.active, "verified + redirect present: active");
+        a.features.lock().unwrap().dns_redirect = false;
+        assert!(
+            !a.status().dns.active,
+            "verified but the redirect is missing: not active"
+        );
     }
 
     #[test]

@@ -9,6 +9,11 @@
 set -e
 if [ -z "$GZG_IN_LAB" ]; then
   export GZG_IN_LAB=1
+  # GZG_LAB_PIDNS=1: also a private PID namespace, so `pgrep`/`pkill` inside the lab cannot see or touch the host's
+  # processes (the emergency-restore test kills every `gozargahd` it finds, and the real service may be running)
+  if [ -n "$GZG_LAB_PIDNS" ]; then
+    exec unshare -Urnm -p -f --mount-proc --kill-child "$0" "$@"
+  fi
   exec unshare -Urnm --kill-child "$0" "$@"
 fi
 # a proxy variable inherited from the caller would send lab curls to the REAL proxy and fake every result
