@@ -22,6 +22,7 @@ pub mod netwatch;
 pub mod procmon;
 pub mod relay;
 pub mod resolver;
+pub mod rulelist; // pure
 pub mod sniff; // pure
 pub mod store;
 pub mod upstream;

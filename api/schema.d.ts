@@ -279,6 +279,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rules/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a pasted list as rules, one per line, all or nothing
+         * @description Each line is `<pattern> [<destination>]`. Patterns: `*.example.com` (the domain and every sub-domain),
+         *     `example.com` (exactly that name), an IP address, or a CIDR range. A destination is `direct`, `block`,
+         *     `proxy:<id>` or `profile:<id>`; lines without one use `default`. `#` starts a comment. Any problem rejects
+         *     the whole list and names every bad line; with `dry_run` the same checks run and nothing is stored.
+         */
+        post: operations["importRules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rules/{id}": {
         parameters: {
             query?: never;
@@ -553,6 +576,25 @@ export interface paths {
         patch: operations["patchSettings"];
         trace?: never;
     };
+    "/profiles/{id}/point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Repoint a virtual profile at a proxy, direct or block. Everything that refers to it follows at once. */
+        post: operations["pointVirtualProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bypass": {
         parameters: {
             query?: never;
@@ -661,6 +703,10 @@ export interface components {
         } | {
             /** @enum {string} */
             type: "block";
+        } | {
+            /** @enum {string} */
+            type: "profile";
+            profile_id: string;
         };
         /** @description `type` is one of app (exe), app_name (name), cmdline (glob), domain_exact (domain), domain_suffix (suffix), domain_keyword (keyword), domain_regex (regex), ip (ip), cidr (cidr), port (from,to), protocol (proto: tcp|udp), unknown_process */
         Matcher: {
@@ -752,6 +798,11 @@ export interface components {
         };
         ProfileInput: {
             id?: string;
+            /**
+             * @description virtual = a switchable destination with no rules; rules and profiles point at it with an action of type profile
+             * @enum {string}
+             */
+            kind?: "normal" | "virtual";
             name: string;
             color?: string | null;
             default_action: components["schemas"]["Action"];
@@ -765,6 +816,10 @@ export interface components {
             active: string;
             profiles: {
                 id: string;
+                /** @enum {string} */
+                kind?: "normal" | "virtual";
+                /** @description how many rules and defaults point at this profile */
+                used_by?: number;
                 name: string;
                 color?: string | null;
                 rules: number;
@@ -1392,6 +1447,40 @@ export interface operations {
             422: components["responses"]["Error"];
         };
     };
+    importRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                    default?: components["schemas"]["Action"];
+                    group?: string;
+                    profile?: string;
+                    dry_run?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        added: number;
+                        dry_run: boolean;
+                    };
+                };
+            };
+            422: components["responses"]["Error"];
+        };
+    };
     updateRule: {
         parameters: {
             query?: never;
@@ -1906,6 +1995,32 @@ export interface operations {
                 };
                 content?: never;
             };
+            422: components["responses"]["Error"];
+        };
+    };
+    pointVirtualProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Action"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };

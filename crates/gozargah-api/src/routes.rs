@@ -10,7 +10,9 @@ use gozargah_core::app::SettingsPatch;
 use gozargah_core::conntable::ConnRecord;
 use gozargah_core::control::describe_trace;
 use gozargah_core::events::Event;
-use gozargah_core::model::{Action, Matcher, Profile, Proto, Proxy, ProxyKind, Rule, UdpMode};
+use gozargah_core::model::{
+    Action, Matcher, Profile, ProfileKind, Proto, Proxy, ProxyKind, Rule, UdpMode,
+};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -480,6 +482,7 @@ async fn profiles_list(State(st): State<ApiState>) -> Json<Value> {
     Json(
         json!({"active": cfg.active_profile, "profiles": cfg.profiles.iter().map(|p| json!({
         "id": p.id, "name": p.name, "color": p.color, "rules": p.rules.len(), "default_action": p.default_action,
+        "kind": p.kind, "used_by": cfg.profile_references(&p.id),
     })).collect::<Vec<_>>()}),
     )
 }
@@ -488,6 +491,8 @@ async fn profiles_list(State(st): State<ApiState>) -> Json<Value> {
 struct ProfileInput {
     #[serde(default)]
     id: Option<String>,
+    #[serde(default)]
+    kind: ProfileKind,
     name: String,
     #[serde(default)]
     color: Option<String>,
@@ -500,6 +505,7 @@ async fn profiles_add(
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     let id = st.app.profile_add(Profile {
         id: b.id.unwrap_or_default(),
+        kind: b.kind,
         name: b.name,
         color: b.color,
         rules: vec![],
@@ -541,6 +547,44 @@ async fn profiles_delete(
 ) -> Result<StatusCode, ApiError> {
     st.app.profile_rm(&id)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct ImportBody {
+    /// One entry per line, see `rulelist`.
+    text: String,
+    /// Destination for lines that do not name one.
+    #[serde(default)]
+    default: Option<Action>,
+    #[serde(default)]
+    group: Option<String>,
+    #[serde(default)]
+    profile: Option<String>,
+    /// Check only: the same validation runs, nothing is stored.
+    #[serde(default)]
+    dry_run: bool,
+}
+
+/// `POST /rules/import`: add a pasted list as rules, all or nothing.
+async fn rules_import(
+    State(st): State<ApiState>,
+    ApiJson(b): ApiJson<ImportBody>,
+) -> ApiResult<Value> {
+    let added =
+        st.app
+            .rules_import(b.profile.as_deref(), &b.text, b.default, b.group, b.dry_run)?;
+    Ok(Json(json!({"added": added, "dry_run": b.dry_run})))
+}
+
+/// `POST /profiles/{id}/point`: repoint a VIRTUAL profile at a proxy, direct or block. Every rule that points at it
+/// follows, in one step.
+async fn profiles_point(
+    State(st): State<ApiState>,
+    Path(id): Path<String>,
+    ApiJson(to): ApiJson<Action>,
+) -> ApiResult<Value> {
+    st.app.virtual_set(&id, to.clone())?;
+    Ok(Json(json!({"id": id, "points_at": to})))
 }
 
 async fn profiles_activate(State(st): State<ApiState>, Path(id): Path<String>) -> ApiResult<Value> {
@@ -593,6 +637,8 @@ pub fn conn_matches(c: &ConnRecord, q: &ConnQueryView<'_>) -> bool {
             Action::Direct => "direct",
             Action::Block => "block",
             Action::Proxy { .. } => "proxy",
+            // a recorded connection always has the FINAL action; a link is resolved before it is stored
+            Action::Profile { .. } => "profile",
         };
         if label != a {
             return false;
@@ -828,6 +874,7 @@ pub fn router(st: ApiState) -> Router {
         )
         .route("/proxies/{id}/test", post(proxies_test))
         .route("/rules", get(rules_list).post(rules_add))
+        .route("/rules/import", post(rules_import))
         .route("/rules/{id}", put(rules_put).delete(rules_delete))
         .route("/rules/{id}/move", post(rules_move))
         .route("/rules/{id}/enabled", post(rules_enabled))
@@ -841,6 +888,7 @@ pub fn router(st: ApiState) -> Router {
             axum::routing::patch(profiles_patch).delete(profiles_delete),
         )
         .route("/profiles/{id}/activate", post(profiles_activate))
+        .route("/profiles/{id}/point", post(profiles_point))
         .route("/connections", get(connections).delete(connections_clear))
         .route("/connections/{id}", get(connection_get))
         .route("/dns/settings", get(dns_settings))

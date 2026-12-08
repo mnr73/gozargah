@@ -7,7 +7,7 @@ use clap::{Parser, Subcommand};
 use gozargah_core::control::{
     self, action_label, matcher_label, parse_action, parse_matcher, Reply, Request,
 };
-use gozargah_core::model::{Action, Auth, Profile, Proxy, ProxyKind, Rule, UdpMode};
+use gozargah_core::model::{Action, Auth, Profile, ProfileKind, Proxy, ProxyKind, Rule, UdpMode};
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
@@ -189,6 +189,23 @@ enum RuleCmd {
     Rm {
         id: String,
     },
+    /// Add a whole list at once, one rule per line (see docs): gzg rule import direct --file iran.txt
+    Import {
+        /// Destination for lines that do not name one: direct | block | proxy:<id> | profile:<id>. Omit it when
+        /// every line carries its own.
+        action: Option<String>,
+        /// Read the list from this file ("-" or no file: stdin).
+        #[arg(long)]
+        file: Option<String>,
+        /// Tag the new rules so they can be found and removed together.
+        #[arg(long)]
+        group: Option<String>,
+        #[arg(long)]
+        profile: Option<String>,
+        /// Check the list and say what would be added, change nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Change a rule's priority (lower number = checked first).
     Move {
         id: String,
@@ -216,6 +233,18 @@ enum ProfileCmd {
     },
     Rm {
         id: String,
+    },
+    /// A virtual profile: a named destination many rules can share. gzg profile virtual Abroad --to proxy:p1
+    Virtual {
+        name: String,
+        /// Where it points now: direct | block | proxy:<id>
+        #[arg(long)]
+        to: String,
+    },
+    /// Repoint a virtual profile; every rule that uses it follows: gzg profile point <id> proxy:p2
+    Point {
+        id: String,
+        to: String,
     },
 }
 
@@ -767,129 +796,185 @@ async fn main() -> Result<()> {
                 }
             }
         }
-        Cmd::Rule { cmd } => match cmd {
-            RuleCmd::List { profile } => {
-                let d = ask(
-                    &cli,
-                    Request::RuleList {
-                        profile: profile.clone(),
-                    },
-                )
-                .await?;
-                if !out(&cli, &d) {
-                    println!(
-                        "profile {}   default: {}",
-                        s(&d, "profile"),
-                        act(&d["default_action"])
-                    );
-                    for r in d["rules"].as_array().cloned().unwrap_or_default() {
-                        let rule: Rule = serde_json::from_value(r.clone())?;
+        Cmd::Rule { cmd } => {
+            match cmd {
+                RuleCmd::List { profile } => {
+                    let d = ask(
+                        &cli,
+                        Request::RuleList {
+                            profile: profile.clone(),
+                        },
+                    )
+                    .await?;
+                    if !out(&cli, &d) {
                         println!(
-                            "{:>4} {:<12} {} {:<14} {}{}",
-                            rule.priority,
-                            rule.id,
-                            if rule.enabled { "on " } else { "off" },
-                            action_label(&rule.action),
-                            rule.matchers
-                                .iter()
-                                .map(matcher_label)
-                                .collect::<Vec<_>>()
-                                .join(" "),
-                            rule.expires_at
-                                .map(|e| format!(
-                                    "  (expires in {} min)",
-                                    e.saturating_sub(now_s) / 60
-                                ))
-                                .unwrap_or_default()
+                            "profile {}   default: {}",
+                            s(&d, "profile"),
+                            act(&d["default_action"])
                         );
+                        for r in d["rules"].as_array().cloned().unwrap_or_default() {
+                            let rule: Rule = serde_json::from_value(r.clone())?;
+                            println!(
+                                "{:>4} {:<12} {} {:<14} {}{}",
+                                rule.priority,
+                                rule.id,
+                                if rule.enabled { "on " } else { "off" },
+                                action_label(&rule.action),
+                                rule.matchers
+                                    .iter()
+                                    .map(matcher_label)
+                                    .collect::<Vec<_>>()
+                                    .join(" "),
+                                rule.expires_at
+                                    .map(|e| format!(
+                                        "  (expires in {} min)",
+                                        e.saturating_sub(now_s) / 60
+                                    ))
+                                    .unwrap_or_default()
+                            );
+                        }
                     }
                 }
-            }
-            RuleCmd::Add {
-                action,
-                matchers,
-                profile,
-                priority,
-                note,
-                minutes,
-            } => {
-                let action = parse_action(action).map_err(|e| anyhow!(e))?;
-                let ms = matchers
-                    .iter()
-                    .map(|m| parse_matcher(m))
-                    .collect::<Result<Vec<_>, _>>()
-                    .map_err(|e| anyhow!(e))?;
-                let rule = Rule {
-                    id: String::new(),
-                    priority: 0,
-                    group: None,
-                    enabled: true,
-                    matchers: ms,
+                RuleCmd::Import {
                     action,
-                    expires_at: minutes.map(|m| now_s + m * 60),
-                    note: note.clone(),
-                };
-                let id = ask(
-                    &cli,
-                    Request::RuleAdd {
-                        profile: profile.clone(),
-                        rule,
-                        priority: *priority,
-                    },
-                )
-                .await?;
-                println!("added rule {}", id.as_str().unwrap_or("?"));
-            }
-            RuleCmd::Rm { id } => {
-                ask(&cli, Request::RuleRm { id: id.clone() }).await?;
-                println!("removed {id}");
-            }
-            RuleCmd::Move { id, priority } => {
-                ask(
-                    &cli,
-                    Request::RuleMove {
-                        id: id.clone(),
-                        priority: *priority,
-                    },
-                )
-                .await?;
-                println!("{id} priority = {priority}");
-            }
-            RuleCmd::Enable { id } => {
-                ask(
-                    &cli,
-                    Request::RuleEnable {
-                        id: id.clone(),
+                    file,
+                    group,
+                    profile,
+                    dry_run,
+                } => {
+                    use std::io::Read;
+                    let default = action
+                        .as_deref()
+                        .map(parse_action)
+                        .transpose()
+                        .map_err(|e| anyhow!(e))?;
+                    let mut text = String::new();
+                    match file.as_deref() {
+                        Some(f) if f != "-" => {
+                            text = std::fs::read_to_string(f).map_err(|e| anyhow!("{f}: {e}"))?
+                        }
+                        _ => {
+                            std::io::stdin().read_to_string(&mut text)?;
+                        }
+                    }
+                    let d = ask(
+                        &cli,
+                        Request::RulesImport {
+                            profile: profile.clone(),
+                            text,
+                            default,
+                            group: group.clone(),
+                            dry_run: *dry_run,
+                        },
+                    )
+                    .await?;
+                    if !out(&cli, &d) {
+                        let n = d["added"].as_u64().unwrap_or(0);
+                        if *dry_run {
+                            println!("the list is valid: {n} rule(s) would be added (nothing was changed)");
+                        } else {
+                            println!("added {n} rule(s)");
+                        }
+                    }
+                }
+                RuleCmd::Add {
+                    action,
+                    matchers,
+                    profile,
+                    priority,
+                    note,
+                    minutes,
+                } => {
+                    let action = parse_action(action).map_err(|e| anyhow!(e))?;
+                    let ms = matchers
+                        .iter()
+                        .map(|m| parse_matcher(m))
+                        .collect::<Result<Vec<_>, _>>()
+                        .map_err(|e| anyhow!(e))?;
+                    let rule = Rule {
+                        id: String::new(),
+                        priority: 0,
+                        group: None,
                         enabled: true,
-                    },
-                )
-                .await?;
-                println!("{id} enabled");
+                        matchers: ms,
+                        action,
+                        expires_at: minutes.map(|m| now_s + m * 60),
+                        note: note.clone(),
+                    };
+                    let id = ask(
+                        &cli,
+                        Request::RuleAdd {
+                            profile: profile.clone(),
+                            rule,
+                            priority: *priority,
+                        },
+                    )
+                    .await?;
+                    println!("added rule {}", id.as_str().unwrap_or("?"));
+                }
+                RuleCmd::Rm { id } => {
+                    ask(&cli, Request::RuleRm { id: id.clone() }).await?;
+                    println!("removed {id}");
+                }
+                RuleCmd::Move { id, priority } => {
+                    ask(
+                        &cli,
+                        Request::RuleMove {
+                            id: id.clone(),
+                            priority: *priority,
+                        },
+                    )
+                    .await?;
+                    println!("{id} priority = {priority}");
+                }
+                RuleCmd::Enable { id } => {
+                    ask(
+                        &cli,
+                        Request::RuleEnable {
+                            id: id.clone(),
+                            enabled: true,
+                        },
+                    )
+                    .await?;
+                    println!("{id} enabled");
+                }
+                RuleCmd::Disable { id } => {
+                    ask(
+                        &cli,
+                        Request::RuleEnable {
+                            id: id.clone(),
+                            enabled: false,
+                        },
+                    )
+                    .await?;
+                    println!("{id} disabled");
+                }
             }
-            RuleCmd::Disable { id } => {
-                ask(
-                    &cli,
-                    Request::RuleEnable {
-                        id: id.clone(),
-                        enabled: false,
-                    },
-                )
-                .await?;
-                println!("{id} disabled");
-            }
-        },
+        }
         Cmd::Profile { cmd } => match cmd {
             ProfileCmd::List => {
                 let d = ask(&cli, Request::ProfileList).await?;
                 if !out(&cli, &d) {
                     for p in d["profiles"].as_array().cloned().unwrap_or_default() {
+                        let virt = p["kind"] == "virtual";
                         println!(
-                            "{} {:<12} {:<20} {} rules, default {}",
+                            "{} {:<12} {:<20} {}",
                             if p["id"] == d["active"] { "*" } else { " " },
                             s(&p, "id"),
                             s(&p, "name"),
-                            s(&p, "rules"),
-                            act(&p["default_action"])
+                            if virt {
+                                format!(
+                                    "virtual -> {}   ({} rule(s) use it)",
+                                    act(&p["default_action"]),
+                                    s(&p, "used_by")
+                                )
+                            } else {
+                                format!(
+                                    "{} rules, default {}",
+                                    s(&p, "rules"),
+                                    act(&p["default_action"])
+                                )
+                            }
                         );
                     }
                 }
@@ -897,6 +982,7 @@ async fn main() -> Result<()> {
             ProfileCmd::Add { name, default } => {
                 let profile = Profile {
                     id: String::new(),
+                    kind: ProfileKind::Normal,
                     name: name.clone(),
                     color: None,
                     rules: vec![],
@@ -909,6 +995,34 @@ async fn main() -> Result<()> {
                         .as_str()
                         .unwrap_or("?")
                 );
+            }
+            ProfileCmd::Virtual { name, to } => {
+                let profile = Profile {
+                    id: String::new(),
+                    kind: ProfileKind::Virtual,
+                    name: name.clone(),
+                    color: None,
+                    rules: vec![],
+                    default_action: parse_action(to).map_err(|e| anyhow!(e))?,
+                };
+                println!(
+                    "added virtual profile {}   use it in rules as: profile:{0}",
+                    ask(&cli, Request::ProfileAdd { profile })
+                        .await?
+                        .as_str()
+                        .unwrap_or("?")
+                );
+            }
+            ProfileCmd::Point { id, to } => {
+                ask(
+                    &cli,
+                    Request::ProfilePoint {
+                        id: id.clone(),
+                        to: parse_action(to).map_err(|e| anyhow!(e))?,
+                    },
+                )
+                .await?;
+                println!("{id} now points at {to}; every rule that uses it follows");
             }
             ProfileCmd::Use { id } => {
                 ask(&cli, Request::ProfileUse { id: id.clone() }).await?;

@@ -218,6 +218,12 @@ async fn handle_tcp(app: Arc<App>, client: TcpStream, peer: SocketAddr) {
             return; // dropping `client` resets the connection
         }
         Action::Direct => connect_marked(dst, CONNECT_TIMEOUT).await,
+        // the engine resolves profile links before the relay sees an action; if one ever gets here it is a bug, and
+        // the safe reading is "closed", never "direct"
+        Action::Profile { .. } => {
+            finish(&app, rec.id, Some("unresolved profile link".into()));
+            return;
+        }
         Action::Proxy { proxy_id } => {
             let cfg = app.cfg();
             let Some(p) = cfg.proxy(proxy_id) else {
@@ -400,6 +406,10 @@ async fn udp_flow(
     let out = match &action {
         Action::Block => {
             finish(&app, rec.id, Some("blocked".into()));
+            return;
+        }
+        Action::Profile { .. } => {
+            finish(&app, rec.id, Some("unresolved profile link".into()));
             return;
         }
         Action::Direct => match udp_marked(false).await {

@@ -44,6 +44,11 @@ pub enum TraceStep {
         why: String,
     },
     DefaultAction,
+    /// A rule (or a default) sent the decision to another profile.
+    EnterProfile {
+        profile_id: String,
+        name: String,
+    },
     /// The chosen proxy is down, so the connection is blocked instead of going direct.
     ProxyDown {
         proxy_id: String,
@@ -81,10 +86,14 @@ pub struct Context<'a> {
     pub down: &'a HashSet<String>,
 }
 
+/// How many profile-to-profile hops are followed. `Config::validate` rejects loops, so this only protects against a
+/// config that bypassed validation.
+const MAX_PROFILE_HOPS: usize = 16;
+
 pub fn decide(ctx: &Context, c: &ConnFacts) -> Decision {
-    let profile = ctx.cfg.active();
     let mut trace = Vec::new();
 
+    // the bypass list and the LAN rule come before ANY profile, once
     if let Some(exe) = c.exe.as_deref() {
         if let Some(g) = ctx
             .cfg
@@ -101,7 +110,6 @@ pub fn decide(ctx: &Context, c: &ConnFacts) -> Decision {
             };
         }
     }
-
     if ctx.cfg.settings.lan_bypass {
         if let Some(cidr) = lan_cidr(c.dst_ip) {
             trace.push(TraceStep::LanBypass { cidr: cidr.into() });
@@ -113,10 +121,48 @@ pub fn decide(ctx: &Context, c: &ConnFacts) -> Decision {
         }
     }
 
+    let mut profile = ctx.cfg.active();
+    let mut re_cache: HashMap<&str, Option<Regex>> = HashMap::new();
+    // the LAST rule that actually matched along the chain: a rule that hands off to a virtual destination (which has
+    // no rules, only an action) is still the rule the user will look for in "why"
+    let mut decided_by: Option<String> = None;
+    for _ in 0..MAX_PROFILE_HOPS {
+        let (action, rule_id) = pick_in(ctx, c, profile, &mut trace, &mut re_cache);
+        if rule_id.is_some() {
+            decided_by = rule_id;
+        }
+        match action {
+            Action::Profile { profile_id } => match ctx.cfg.profile(&profile_id) {
+                Some(next) => {
+                    trace.push(TraceStep::EnterProfile {
+                        profile_id: next.id.clone(),
+                        name: next.name.clone(),
+                    });
+                    profile = next;
+                }
+                None => break,
+            },
+            other => return finish(ctx, other, decided_by, trace),
+        }
+    }
+    // a broken link or too many hops: never guess, never send direct
+    Decision {
+        action: Action::Block,
+        rule_id: None,
+        trace,
+    }
+}
+
+/// The first matching rule of ONE profile (by priority), or its default action.
+fn pick_in<'a>(
+    ctx: &Context,
+    c: &ConnFacts,
+    profile: &'a Profile,
+    trace: &mut Vec<TraceStep>,
+    re_cache: &mut HashMap<&'a str, Option<Regex>>,
+) -> (Action, Option<String>) {
     let mut ordered: Vec<&Rule> = profile.rules.iter().collect();
     ordered.sort_by_key(|r| r.priority); // stable: equal priorities keep file order
-
-    let mut re_cache: HashMap<&str, Option<Regex>> = HashMap::new();
     for r in ordered {
         if !r.enabled {
             continue;
@@ -128,16 +174,16 @@ pub fn decide(ctx: &Context, c: &ConnFacts) -> Decision {
             });
             continue;
         }
-        if r.matchers.iter().all(|m| matches(m, c, &mut re_cache)) {
+        if r.matchers.iter().all(|m| matches(m, c, re_cache)) {
             trace.push(TraceStep::RuleMatched {
                 rule_id: r.id.clone(),
                 priority: r.priority,
             });
-            return finish(ctx, r.action.clone(), Some(r.id.clone()), trace);
+            return (r.action.clone(), Some(r.id.clone()));
         }
     }
     trace.push(TraceStep::DefaultAction);
-    finish(ctx, profile.default_action.clone(), None, trace)
+    (profile.default_action.clone(), None)
 }
 
 fn finish(
@@ -372,7 +418,7 @@ pub fn profile_summary(p: &Profile) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Proxy, ProxyKind, UdpMode};
+    use crate::model::{ProfileKind, Proxy, ProxyKind, UdpMode};
 
     fn conn(exe: Option<&str>, ip: &str, port: u16, domain: Option<&str>) -> ConnFacts {
         ConnFacts {
@@ -399,6 +445,12 @@ mod tests {
     }
 
     fn cfg(rules: Vec<Rule>, default: Action) -> Config {
+        let c = cfg_unchecked(rules, default);
+        c.validate().unwrap();
+        c
+    }
+    /// Same, but not validated: a link to a profile that does not exist yet is legal to build, not to validate.
+    fn cfg_unchecked(rules: Vec<Rule>, default: Action) -> Config {
         let mut c = Config::default();
         c.proxies.push(Proxy {
             id: "v2".into(),
@@ -412,7 +464,6 @@ mod tests {
         });
         c.profiles[0].rules = rules;
         c.profiles[0].default_action = default;
-        c.validate().unwrap();
         c
     }
     fn via() -> Action {
@@ -932,5 +983,424 @@ mod tests {
             path(&c, Some("/usr/lib/systemd/systemd-resolved"), "a.com"),
             DnsPath::Encrypt
         );
+    }
+
+    // ---- profile -> profile links (SwitchyOmega's "result: a switch profile")
+
+    fn two_profiles(
+        link_rules: Vec<Rule>,
+        link_default: Action,
+        inner_rules: Vec<Rule>,
+        inner_default: Action,
+    ) -> Config {
+        let mut c = cfg_unchecked(link_rules, link_default);
+        c.profiles[0].id = "outer".into();
+        c.profiles[0].name = "Outer".into();
+        c.active_profile = "outer".into();
+        c.profiles.push(Profile {
+            id: "inner".into(),
+            kind: ProfileKind::Normal,
+            name: "Direct sw".into(),
+            color: None,
+            rules: inner_rules,
+            default_action: inner_default,
+        });
+        c
+    }
+    fn goto_inner() -> Action {
+        Action::Profile {
+            profile_id: "inner".into(),
+        }
+    }
+    fn suffix(s: &str) -> Matcher {
+        Matcher::DomainSuffix { suffix: s.into() }
+    }
+
+    #[test]
+    fn a_rule_can_hand_the_decision_to_another_profile() {
+        let c = two_profiles(
+            vec![rule("go", 0, vec![suffix("delino.com")], goto_inner())],
+            via(),
+            vec![rule("in", 0, vec![suffix("delino.com")], Action::Direct)],
+            Action::Block,
+        );
+        c.validate().unwrap();
+        let d = decide_simple(
+            &c,
+            &conn(
+                Some("/usr/bin/curl"),
+                "8.8.8.8",
+                443,
+                Some("www.delino.com"),
+            ),
+            0,
+        );
+        assert_eq!(d.action, Action::Direct, "the inner profile's rule decided");
+        assert_eq!(
+            d.rule_id.as_deref(),
+            Some("in"),
+            "the rule that really decided is the one reported"
+        );
+        assert!(d
+            .trace
+            .iter()
+            .any(|t| matches!(t, TraceStep::EnterProfile { name, .. } if name == "Direct sw")));
+        // not matching the link rule: the outer default
+        let d = decide_simple(
+            &c,
+            &conn(Some("/usr/bin/curl"), "8.8.8.8", 443, Some("other.com")),
+            0,
+        );
+        assert_eq!(d.action, via());
+    }
+
+    #[test]
+    fn the_inner_profiles_default_applies_when_none_of_its_rules_match() {
+        let c = two_profiles(
+            vec![rule("go", 0, vec![suffix("a.com")], goto_inner())],
+            Action::Direct,
+            vec![],
+            Action::Block,
+        );
+        let d = decide_simple(
+            &c,
+            &conn(Some("/usr/bin/curl"), "8.8.8.8", 443, Some("a.com")),
+            0,
+        );
+        assert_eq!(d.action, Action::Block);
+        // the inner profile fell to ITS default, but the rule that sent the connection there is the one the user
+        // wrote and will look for in "why"
+        assert_eq!(d.rule_id.as_deref(), Some("go"));
+        assert!(d
+            .trace
+            .iter()
+            .any(|t| matches!(t, TraceStep::DefaultAction)));
+    }
+
+    #[test]
+    fn a_default_action_can_be_a_link_too() {
+        let c = two_profiles(vec![], goto_inner(), vec![], Action::Direct);
+        let d = decide_simple(
+            &c,
+            &conn(Some("/usr/bin/curl"), "8.8.8.8", 443, Some("a.com")),
+            0,
+        );
+        assert_eq!(d.action, Action::Direct);
+    }
+
+    #[test]
+    fn links_chain_and_the_down_proxy_overlay_still_blocks() {
+        let mut c = two_profiles(
+            vec![],
+            goto_inner(),
+            vec![],
+            Action::Profile {
+                profile_id: "third".into(),
+            },
+        );
+        c.profiles.push(Profile {
+            id: "third".into(),
+            kind: ProfileKind::Normal,
+            name: "Third".into(),
+            color: None,
+            rules: vec![],
+            default_action: via(),
+        });
+        c.validate().unwrap();
+        let down: HashSet<String> = ["v2".to_string()].into();
+        let d = decide(
+            &Context {
+                cfg: &c,
+                now_unix: 0,
+                down: &down,
+            },
+            &conn(Some("/usr/bin/curl"), "8.8.8.8", 443, None),
+        );
+        assert_eq!(
+            d.action,
+            Action::Block,
+            "the proxy at the end of the chain is down: blocked, never direct"
+        );
+        assert!(d
+            .trace
+            .iter()
+            .any(|t| matches!(t, TraceStep::ProxyDown { .. })));
+    }
+
+    #[test]
+    fn the_bypass_list_and_the_lan_rule_are_checked_once_before_any_profile() {
+        let mut c = two_profiles(vec![], goto_inner(), vec![], Action::Block);
+        c.settings.bypass_exes = vec!["*/sing-box".into()];
+        let d = decide_simple(&c, &conn(Some("/opt/sing-box"), "8.8.8.8", 443, None), 0);
+        assert_eq!(d.action, Action::Direct);
+        assert_eq!(
+            d.trace.len(),
+            1,
+            "no EnterProfile: the bypass answered first"
+        );
+        let d = decide_simple(&c, &conn(Some("/usr/bin/curl"), "192.168.1.5", 80, None), 0);
+        assert_eq!(d.action, Action::Direct);
+        assert!(matches!(d.trace[0], TraceStep::LanBypass { .. }));
+    }
+
+    #[test]
+    fn a_loop_is_rejected_when_the_config_is_validated() {
+        let mut c = two_profiles(
+            vec![rule("go", 0, vec![], goto_inner())],
+            Action::Direct,
+            vec![rule(
+                "back",
+                0,
+                vec![],
+                Action::Profile {
+                    profile_id: "outer".into(),
+                },
+            )],
+            Action::Direct,
+        );
+        let err = c.validate().unwrap_err().to_string();
+        assert!(
+            err.contains("lead back to themselves")
+                && err.contains("Outer")
+                && err.contains("Direct sw"),
+            "{err}"
+        );
+        // a profile that links to itself
+        c.profiles[1].rules.clear();
+        c.profiles[1].default_action = Action::Profile {
+            profile_id: "inner".into(),
+        };
+        c.profiles[0].rules.clear();
+        assert!(c.validate().unwrap_err().to_string().contains("lead back"));
+        // a diamond (two paths to the same profile) is NOT a loop
+        let d = two_profiles(
+            vec![
+                rule("a", 0, vec![suffix("a.com")], goto_inner()),
+                rule("b", 1, vec![suffix("b.com")], goto_inner()),
+            ],
+            Action::Direct,
+            vec![],
+            Action::Direct,
+        );
+        d.validate().unwrap();
+    }
+
+    /// If a loop got past validation (a hand-edited file), the engine must not spin: it ends in Block.
+    #[test]
+    fn a_loop_that_bypassed_validation_ends_in_block_not_in_a_hang() {
+        let c = two_profiles(
+            vec![],
+            goto_inner(),
+            vec![],
+            Action::Profile {
+                profile_id: "outer".into(),
+            },
+        );
+        let d = decide_simple(&c, &conn(Some("/usr/bin/curl"), "8.8.8.8", 443, None), 0);
+        assert_eq!(d.action, Action::Block);
+    }
+
+    #[test]
+    fn a_link_to_a_deleted_profile_is_invalid_and_blocks_if_it_ever_runs() {
+        let mut c = two_profiles(
+            vec![rule("go", 0, vec![], goto_inner())],
+            Action::Direct,
+            vec![],
+            Action::Direct,
+        );
+        c.profiles.pop(); // "inner" is gone
+        assert!(c
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("unknown profile"));
+        let d = decide_simple(&c, &conn(Some("/usr/bin/curl"), "8.8.8.8", 443, None), 0);
+        assert_eq!(
+            d.action,
+            Action::Block,
+            "an unresolvable link never means 'direct'"
+        );
+    }
+
+    // ---- virtual profiles: a named destination that many rules share
+
+    fn with_virtual(proxy: &str) -> Config {
+        let mut c = cfg_unchecked(
+            vec![
+                rule(
+                    "r1",
+                    0,
+                    vec![suffix("a.com")],
+                    Action::Profile {
+                        profile_id: "dest".into(),
+                    },
+                ),
+                rule(
+                    "r2",
+                    1,
+                    vec![suffix("b.com")],
+                    Action::Profile {
+                        profile_id: "dest".into(),
+                    },
+                ),
+                rule("r3", 2, vec![suffix("c.com")], Action::Direct),
+            ],
+            Action::Direct,
+        );
+        c.proxies.push(Proxy {
+            id: "p2".into(),
+            name: "second".into(),
+            kind: ProxyKind::Socks5,
+            host: "127.0.0.1".into(),
+            port: 10809,
+            auth: None,
+            udp: UdpMode::Auto,
+            color: None,
+        });
+        c.profiles.push(Profile {
+            id: "dest".into(),
+            name: "Abroad".into(),
+            kind: ProfileKind::Virtual,
+            color: None,
+            rules: vec![],
+            default_action: Action::Proxy {
+                proxy_id: proxy.into(),
+            },
+        });
+        c
+    }
+
+    #[test]
+    fn many_rules_follow_one_virtual_destination_and_repointing_it_moves_all_of_them() {
+        let mut c = with_virtual("v2");
+        c.validate().unwrap();
+        let go = |c: &Config, d: &str| {
+            decide_simple(c, &conn(Some("/usr/bin/curl"), "8.8.8.8", 443, Some(d)), 0)
+        };
+        assert_eq!(
+            go(&c, "a.com").action,
+            Action::Proxy {
+                proxy_id: "v2".into()
+            }
+        );
+        assert_eq!(
+            go(&c, "www.b.com").action,
+            Action::Proxy {
+                proxy_id: "v2".into()
+            }
+        );
+        assert_eq!(
+            go(&c, "c.com").action,
+            Action::Direct,
+            "a rule that does not use it is untouched"
+        );
+        // ONE change: the destination now means the second proxy
+        c.profiles[1].default_action = Action::Proxy {
+            proxy_id: "p2".into(),
+        };
+        c.validate().unwrap();
+        assert_eq!(
+            go(&c, "a.com").action,
+            Action::Proxy {
+                proxy_id: "p2".into()
+            }
+        );
+        assert_eq!(
+            go(&c, "www.b.com").action,
+            Action::Proxy {
+                proxy_id: "p2".into()
+            }
+        );
+        assert_eq!(go(&c, "c.com").action, Action::Direct);
+        // the rule that decided is still the user's own rule, so "why" names it
+        assert_eq!(go(&c, "a.com").rule_id.as_deref(), Some("r1"));
+    }
+
+    #[test]
+    fn the_virtual_destination_can_also_be_direct_or_block() {
+        let mut c = with_virtual("v2");
+        let go = |c: &Config| {
+            decide_simple(
+                c,
+                &conn(Some("/usr/bin/curl"), "8.8.8.8", 443, Some("a.com")),
+                0,
+            )
+            .action
+        };
+        c.profiles[1].default_action = Action::Direct;
+        assert_eq!(go(&c), Action::Direct);
+        c.profiles[1].default_action = Action::Block;
+        assert_eq!(go(&c), Action::Block);
+    }
+
+    #[test]
+    fn a_down_proxy_behind_a_virtual_destination_blocks_it_never_goes_direct() {
+        let c = with_virtual("v2");
+        let down: HashSet<String> = ["v2".to_string()].into();
+        let d = decide(
+            &Context {
+                cfg: &c,
+                now_unix: 0,
+                down: &down,
+            },
+            &conn(Some("/usr/bin/curl"), "8.8.8.8", 443, Some("a.com")),
+        );
+        assert_eq!(d.action, Action::Block);
+        assert!(d
+            .trace
+            .iter()
+            .any(|t| matches!(t, TraceStep::ProxyDown { proxy_id } if proxy_id == "v2")));
+        // ... and switching the destination to the healthy second proxy is exactly the fix
+        let mut c2 = c.clone();
+        c2.profiles[1].default_action = Action::Proxy {
+            proxy_id: "p2".into(),
+        };
+        let d = decide(
+            &Context {
+                cfg: &c2,
+                now_unix: 0,
+                down: &down,
+            },
+            &conn(Some("/usr/bin/curl"), "8.8.8.8", 443, Some("a.com")),
+        );
+        assert_eq!(
+            d.action,
+            Action::Proxy {
+                proxy_id: "p2".into()
+            }
+        );
+    }
+
+    #[test]
+    fn a_virtual_profile_with_rules_or_a_link_is_rejected() {
+        let mut c = with_virtual("v2");
+        c.profiles[1]
+            .rules
+            .push(rule("x", 0, vec![], Action::Direct));
+        assert!(c.validate().unwrap_err().to_string().contains("no rules"));
+        c.profiles[1].rules.clear();
+        c.profiles.push(Profile {
+            id: "other".into(),
+            name: "Other".into(),
+            kind: ProfileKind::Normal,
+            color: None,
+            rules: vec![],
+            default_action: Action::Direct,
+        });
+        c.profiles[1].default_action = Action::Profile {
+            profile_id: "other".into(),
+        };
+        assert!(c
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("not at another profile"));
+    }
+
+    #[test]
+    fn references_are_counted_for_the_delete_guard() {
+        let c = with_virtual("v2");
+        assert_eq!(c.profile_references("dest"), 2);
+        assert_eq!(c.profile_references("default"), 0);
     }
 }

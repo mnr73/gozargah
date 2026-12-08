@@ -116,12 +116,18 @@ export function describeMatchers(ms: Matcher[]): string {
     return ms.length ? ms.map(describeMatcher).join(" and ") : "Everything";
 }
 
-export function describeAction(a: Action, proxyName: (id: string) => string): string {
+export function describeAction(
+    a: Action,
+    proxyName: (id: string) => string,
+    profileName: (id: string) => string = (id) => id,
+): string {
     return a.type === "proxy"
         ? `Via ${proxyName(a.proxy_id)}`
-        : a.type === "direct"
-          ? "Direct"
-          : "Block";
+        : a.type === "profile"
+          ? `To ${profileName(a.profile_id)}`
+          : a.type === "direct"
+            ? "Direct"
+            : "Block";
 }
 
 /** Parse `443` or `8000-8100`. */

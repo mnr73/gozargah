@@ -54,6 +54,18 @@ pub enum Request {
     ProfileAdd {
         profile: Profile,
     },
+    /// Repoint a virtual profile.
+    ProfilePoint {
+        id: String,
+        to: Action,
+    },
+    RulesImport {
+        profile: Option<String>,
+        text: String,
+        default: Option<Action>,
+        group: Option<String>,
+        dry_run: bool,
+    },
     ProfileUse {
         id: String,
     },
@@ -149,6 +161,9 @@ pub fn describe_trace(t: &[TraceStep]) -> Vec<String> {
             }
             TraceStep::RuleSkipped { rule_id, why } => format!("rule {rule_id} skipped: {why}"),
             TraceStep::DefaultAction => "no rule matched: profile default action".into(),
+            TraceStep::EnterProfile { name, .. } => {
+                format!("continuing with the rules of profile {name:?}")
+            }
             TraceStep::ProxyDown { proxy_id } => {
                 format!("proxy {proxy_id} is down: BLOCKED instead of going direct")
             }
@@ -192,11 +207,21 @@ pub async fn handle(app: &Arc<App>, req: Request) -> Reply {
         Request::ProfileList => {
             let cfg = app.cfg();
             ok(
-                json!({"active": cfg.active_profile, "profiles": cfg.profiles.iter().map(|p| json!({"id": p.id, "name": p.name, "rules": p.rules.len(), "default_action": p.default_action})).collect::<Vec<_>>()}),
+                json!({"active": cfg.active_profile, "profiles": cfg.profiles.iter().map(|p| json!({"id": p.id, "name": p.name, "kind": p.kind, "used_by": cfg.profile_references(&p.id), "rules": p.rules.len(), "default_action": p.default_action})).collect::<Vec<_>>()}),
             )
         }
         Request::ProfileAdd { profile } => res(app.profile_add(profile)),
         Request::ProfileUse { id } => res(app.profile_use(&id)),
+        Request::ProfilePoint { id, to } => res(app.virtual_set(&id, to)),
+        Request::RulesImport {
+            profile,
+            text,
+            default,
+            group,
+            dry_run,
+        } => res(app
+            .rules_import(profile.as_deref(), &text, default, group, dry_run)
+            .map(|added| json!({"added": added, "dry_run": dry_run}))),
         Request::ProfileRm { id } => res(app.profile_rm(&id)),
         Request::BypassSet { exes } => match app.set_bypass_exes(exes) {
             Ok(()) => res(app.reapply().await),
@@ -386,6 +411,7 @@ pub fn action_label(a: &Action) -> String {
         Action::Proxy { proxy_id } => format!("proxy:{proxy_id}"),
         Action::Direct => "direct".into(),
         Action::Block => "block".into(),
+        Action::Profile { profile_id } => format!("profile:{profile_id}"),
     }
 }
 
@@ -458,13 +484,9 @@ pub fn parse_action(s: &str) -> Result<Action, String> {
     match s {
         "direct" => Ok(Action::Direct),
         "block" => Ok(Action::Block),
-        o => o
-            .strip_prefix("proxy:")
-            .filter(|id| !id.is_empty())
-            .map(|id| Action::Proxy {
-                proxy_id: id.to_string(),
-            })
-            .ok_or_else(|| format!("action must be direct, block or proxy:<id>, not {s:?}")),
+        o => crate::rulelist::parse_destination(o).map_err(|_| {
+            format!("action must be direct, block, proxy:<id> or profile:<id>, not {s:?}")
+        }),
     }
 }
 

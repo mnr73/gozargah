@@ -15,7 +15,7 @@ use crate::guard::{Features, Guard, Verified};
 use crate::health::{self, Health, ProxyHealth};
 use crate::ids::new_id;
 use crate::leak::{self, TestResult};
-use crate::model::{Action, Config, Profile, Proxy, Rule};
+use crate::model::{Action, Config, Profile, ProfileKind, Proxy, Rule};
 use crate::net::now_ms;
 use crate::procmon::ProcMon;
 use crate::resolver::{DnsStats, Resolver};
@@ -319,6 +319,93 @@ impl App {
         })
     }
 
+    /// Add every entry of a pasted list to a profile as its own rule, all or nothing. `group` tags them so they can be
+    /// listed, switched off or removed together. Returns how many rules were added. With `dry_run` nothing changes:
+    /// the same checks run, so the preview cannot disagree with the real thing.
+    pub fn rules_import(
+        &self,
+        profile: Option<&str>,
+        text: &str,
+        default: Option<Action>,
+        group: Option<String>,
+        dry_run: bool,
+    ) -> Result<usize, AppError> {
+        let entries = crate::rulelist::parse(text, default.as_ref()).map_err(|errs| {
+            let shown: Vec<String> = errs.iter().take(8).map(|e| e.to_string()).collect();
+            let more = errs.len().saturating_sub(shown.len());
+            AppError::Invalid(format!(
+                "{} problem(s), nothing was added: {}{}",
+                errs.len(),
+                shown.join("; "),
+                if more > 0 {
+                    format!("; and {more} more")
+                } else {
+                    String::new()
+                }
+            ))
+        })?;
+        if entries.is_empty() {
+            return Err(AppError::Invalid("the list has no entries".into()));
+        }
+        let n = entries.len();
+        let apply = |c: &mut Config| -> Result<(), AppError> {
+            let pid = profile.unwrap_or(&c.active_profile).to_string();
+            let mut taken: HashSet<String> = c
+                .profiles
+                .iter()
+                .flat_map(|p| p.rules.iter().map(|r| r.id.clone()))
+                .collect();
+            let p = c
+                .profiles
+                .iter_mut()
+                .find(|p| p.id == pid)
+                .ok_or_else(|| AppError::NotFound(format!("profile {pid}")))?;
+            if p.kind == ProfileKind::Virtual {
+                return Err(AppError::Invalid("a virtual profile has no rules".into()));
+            }
+            let first = p
+                .rules
+                .iter()
+                .map(|x| x.priority)
+                .max()
+                .map_or(0, |m| m + 1);
+            // one base for the whole paste and a counter, instead of probing for a free id 50 000 times
+            let base = new_id("r", now_ms(), |i| taken.contains(i));
+            for (k, e) in entries.into_iter().enumerate() {
+                let mut id = format!("{base}-{}", k + 1);
+                while taken.contains(&id) {
+                    id.push('x');
+                }
+                taken.insert(id.clone());
+                p.rules.push(Rule {
+                    id,
+                    priority: first + k as i32,
+                    group: group.clone(),
+                    enabled: true,
+                    matchers: vec![e.matcher],
+                    action: e
+                        .action
+                        .or_else(|| default.clone())
+                        .unwrap_or(Action::Block),
+                    expires_at: None,
+                    note: None,
+                });
+            }
+            Ok(())
+        };
+        if dry_run {
+            // validate the result exactly as `mutate` would, without keeping it
+            let mut probe = (*self.cfg()).clone();
+            apply(&mut probe)?;
+            probe
+                .validate()
+                .map_err(|e| AppError::Invalid(e.to_string()))?;
+        } else {
+            self.mutate(apply)?;
+        }
+        Ok(n)
+    }
+
     pub fn rule_rm(&self, id: &str) -> Result<(), AppError> {
         self.mutate(|c| {
             for p in &mut c.profiles {
@@ -433,10 +520,40 @@ impl App {
         })
     }
 
+    /// Point a VIRTUAL profile at another destination (proxy, direct or block). Everything that refers to it follows.
+    pub fn virtual_set(&self, id: &str, to: Action) -> Result<(), AppError> {
+        self.mutate(|c| {
+            let p = c
+                .profiles
+                .iter_mut()
+                .find(|p| p.id == id)
+                .ok_or_else(|| AppError::NotFound(format!("profile {id}")))?;
+            if p.kind != ProfileKind::Virtual {
+                return Err(AppError::Invalid(format!(
+                    "{:?} is not a virtual profile",
+                    p.name
+                )));
+            }
+            if matches!(to, Action::Profile { .. }) {
+                return Err(AppError::Invalid(
+                    "a virtual profile points at a proxy, direct or block".into(),
+                ));
+            }
+            p.default_action = to;
+            Ok(())
+        })
+    }
+
     pub fn profile_use(&self, id: &str) -> Result<(), AppError> {
         self.mutate(|c| {
-            if c.profile(id).is_none() {
+            let Some(p) = c.profile(id) else {
                 return Err(AppError::NotFound(format!("profile {id}")));
+            };
+            if p.kind == ProfileKind::Virtual {
+                return Err(AppError::Invalid(
+                    "a virtual profile is a destination for rules, not something to switch to"
+                        .into(),
+                ));
             }
             c.active_profile = id.to_string();
             Ok(())
@@ -447,6 +564,13 @@ impl App {
         self.mutate(|c| {
             if c.active_profile == id {
                 return Err(AppError::Invalid("cannot remove the active profile".into()));
+            }
+            // a link to a profile that no longer exists would block that traffic: say so instead of doing it
+            let n = c.profile_references(id);
+            if n > 0 {
+                return Err(AppError::Invalid(format!(
+                    "{n} rule(s) or defaults still point at this profile; change them first"
+                )));
             }
             let n = c.profiles.len();
             c.profiles.retain(|p| p.id != id);
@@ -920,7 +1044,7 @@ mod tests {
             "it heals by itself"
         );
     }
-    use crate::model::{Matcher, ProxyKind, UdpMode};
+    use crate::model::{Matcher, ProfileKind, ProxyKind, UdpMode};
 
     fn app(name: &str) -> Arc<App> {
         let d = std::env::temp_dir().join(format!("gozargah-app-{name}-{}", std::process::id()));
@@ -954,6 +1078,205 @@ mod tests {
 
     /// `status()` takes the `features` lock once; taking it a second time while the first guard is alive hangs the
     /// whole daemon (found in the lab: `gzg enable` never returned). Run it on a thread with a deadline.
+    #[test]
+    fn a_pasted_list_becomes_rules_all_or_nothing() {
+        let a = app("import");
+        let direct = Some(Action::Direct);
+        // a preview changes nothing
+        assert_eq!(
+            a.rules_import(
+                None,
+                "a.com\n*.b.com\n10.0.0.0/8\n",
+                direct.clone(),
+                Some("iran".into()),
+                true
+            )
+            .unwrap(),
+            3
+        );
+        assert!(a.cfg().active().rules.is_empty());
+        // the real import adds one rule each, tagged with the group, in order
+        assert_eq!(
+            a.rules_import(
+                None,
+                "a.com\n*.b.com\n10.0.0.0/8\n",
+                direct.clone(),
+                Some("iran".into()),
+                false
+            )
+            .unwrap(),
+            3
+        );
+        let rules = a.cfg().active().rules.clone();
+        assert_eq!(rules.len(), 3);
+        assert!(rules.iter().all(|r| r.group.as_deref() == Some("iran")
+            && r.action == Action::Direct
+            && r.enabled));
+        let prios: Vec<i32> = rules.iter().map(|r| r.priority).collect();
+        assert_eq!(
+            prios,
+            vec![0, 1, 2],
+            "list order is kept: the first line is checked first"
+        );
+        let ids: HashSet<&String> = rules.iter().map(|r| &r.id).collect();
+        assert_eq!(ids.len(), 3, "ids are unique");
+        // a second paste goes AFTER the existing rules
+        a.rules_import(None, "c.com block\n", None, None, false)
+            .unwrap();
+        assert_eq!(a.cfg().active().rules.last().unwrap().priority, 3);
+        assert_eq!(a.cfg().active().rules.last().unwrap().action, Action::Block);
+        // one bad line: NOTHING is added, and the message names the line
+        let before = a.cfg().active().rules.len();
+        let e = a
+            .rules_import(None, "ok.com\nbad name.com\n", direct.clone(), None, false)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            e.contains("line 2") && e.contains("nothing was added"),
+            "{e}"
+        );
+        assert_eq!(a.cfg().active().rules.len(), before);
+        // a destination that does not exist is refused by the same validation as any rule
+        let e = a
+            .rules_import(None, "x.com proxy:ghost\n", None, None, false)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("unknown proxy"), "{e}");
+        assert_eq!(a.cfg().active().rules.len(), before);
+        assert!(
+            a.rules_import(None, "x.com proxy:ghost\n", None, None, true)
+                .is_err(),
+            "the preview refuses it too"
+        );
+        assert!(a
+            .rules_import(None, "# only a comment\n", direct, None, false)
+            .is_err());
+    }
+
+    #[test]
+    fn importing_fifteen_hundred_lines_is_fast() {
+        let a = app("import-big");
+        let t: String = (0..1500).map(|i| format!("*.site{i}.ir\n")).collect();
+        let t0 = std::time::Instant::now();
+        assert_eq!(
+            a.rules_import(None, &t, Some(Action::Direct), Some("big".into()), false)
+                .unwrap(),
+            1500
+        );
+        assert!(t0.elapsed().as_secs() < 5, "took {:?}", t0.elapsed());
+        assert_eq!(a.cfg().active().rules.len(), 1500);
+    }
+
+    #[test]
+    fn repointing_a_virtual_profile_is_one_change_and_refuses_anything_else() {
+        let a = app("virtual");
+        a.proxy_add(Proxy {
+            id: "p1".into(),
+            name: "one".into(),
+            kind: ProxyKind::Socks5,
+            host: "127.0.0.1".into(),
+            port: 1,
+            auth: None,
+            udp: UdpMode::Auto,
+            color: None,
+        })
+        .unwrap();
+        a.proxy_add(Proxy {
+            id: "p2".into(),
+            name: "two".into(),
+            kind: ProxyKind::Socks5,
+            host: "127.0.0.1".into(),
+            port: 2,
+            auth: None,
+            udp: UdpMode::Auto,
+            color: None,
+        })
+        .unwrap();
+        let dest = a
+            .profile_add(Profile {
+                id: "dest".into(),
+                name: "Abroad".into(),
+                kind: ProfileKind::Virtual,
+                color: None,
+                rules: vec![],
+                default_action: Action::Proxy {
+                    proxy_id: "p1".into(),
+                },
+            })
+            .unwrap();
+        for d in ["a.com", "b.com", "c.com"] {
+            a.rule_add(
+                None,
+                Rule {
+                    id: String::new(),
+                    priority: 0,
+                    group: None,
+                    enabled: true,
+                    matchers: vec![Matcher::DomainSuffix { suffix: d.into() }],
+                    action: Action::Profile {
+                        profile_id: dest.clone(),
+                    },
+                    expires_at: None,
+                    note: None,
+                },
+                None,
+            )
+            .unwrap();
+        }
+        let normal = a.cfg().active_profile.clone();
+        let before = a.cfg();
+        a.virtual_set(
+            &dest,
+            Action::Proxy {
+                proxy_id: "p2".into(),
+            },
+        )
+        .unwrap();
+        let after = a.cfg();
+        assert_eq!(
+            after.profile(&dest).unwrap().default_action,
+            Action::Proxy {
+                proxy_id: "p2".into()
+            }
+        );
+        // the three rules were not touched: they still say "dest"
+        assert_eq!(before.profiles[0].rules, after.profiles[0].rules);
+        assert_eq!(after.profile_references(&dest), 3);
+        // only a virtual profile can be repointed, and only at a final action
+        assert!(a
+            .virtual_set(&normal, Action::Direct)
+            .unwrap_err()
+            .to_string()
+            .contains("not a virtual"));
+        assert!(a
+            .virtual_set(
+                &dest,
+                Action::Profile {
+                    profile_id: "default".into()
+                }
+            )
+            .is_err());
+        assert!(
+            a.virtual_set(
+                &dest,
+                Action::Proxy {
+                    proxy_id: "nope".into()
+                }
+            )
+            .is_err(),
+            "validated like any change"
+        );
+        // it is a destination, not a mode: it cannot become the active profile
+        assert!(a
+            .profile_use(&dest)
+            .unwrap_err()
+            .to_string()
+            .contains("destination"));
+        // the destination cannot be deleted while rules point at it
+        let e = a.profile_rm(&dest).unwrap_err().to_string();
+        assert!(e.contains("3 rule(s)"), "{e}");
+    }
+
     #[test]
     fn status_returns_and_reports_dns_as_not_active_until_the_firewall_says_so() {
         let a = app("status-lock");
@@ -1045,6 +1368,7 @@ mod tests {
         let pid = a.proxy_add(proxy("v2")).unwrap();
         a.profile_add(Profile {
             id: "strict".into(),
+            kind: ProfileKind::Normal,
             name: "Strict".into(),
             color: None,
             rules: vec![],

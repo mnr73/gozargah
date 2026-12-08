@@ -21,15 +21,22 @@ import {
 import { ApiError, api } from "@/modules/transport";
 import type { Action, Matcher, ProxyStatus, Rule } from "@/modules/types";
 
-const props = defineProps<{ proxies: ProxyStatus[]; rule?: Rule | null; seed?: Matcher[] }>();
+const props = defineProps<{
+    proxies: ProxyStatus[];
+    /** Virtual profiles: named destinations shared by many rules. */
+    destinations?: { id: string; name: string }[];
+    rule?: Rule | null;
+    seed?: Matcher[];
+}>();
 const open = defineModel<boolean>({ required: true });
 const emit = defineEmits<{ saved: [id: string] }>();
 
-type ActionKind = "proxy" | "direct" | "block";
+type ActionKind = "proxy" | "direct" | "block" | "profile";
 const step = ref(1);
 const drafts = ref<DraftMatcher[]>([]);
 const actionKind = ref<ActionKind>("proxy");
 const proxyId = ref("");
+const profileId = ref("");
 const note = ref("");
 const enabled = ref(true);
 const saving = ref(false);
@@ -52,6 +59,8 @@ watch(open, (v) => {
         actionKind.value = r.action.type;
         proxyId.value =
             r.action.type === "proxy" ? r.action.proxy_id : (props.proxies[0]?.proxy.id ?? "");
+        profileId.value =
+            r.action.type === "profile" ? r.action.profile_id : (props.destinations?.[0]?.id ?? "");
         note.value = r.note ?? "";
         enabled.value = r.enabled;
     } else {
@@ -60,6 +69,7 @@ watch(open, (v) => {
         if (!drafts.value.length) drafts.value = [{ kind: "app_name", value: "" }];
         actionKind.value = props.proxies.length ? "proxy" : "direct";
         proxyId.value = props.proxies[0]?.proxy.id ?? "";
+        profileId.value = props.destinations?.[0]?.id ?? "";
         note.value = "";
         enabled.value = true;
     }
@@ -72,17 +82,25 @@ const matchOk = computed(() => rawOnly.value || errors.value.every((e) => e === 
 const action = computed<Action>(() =>
     actionKind.value === "proxy"
         ? { type: "proxy", proxy_id: proxyId.value }
-        : { type: actionKind.value },
+        : actionKind.value === "profile"
+          ? { type: "profile", profile_id: profileId.value }
+          : { type: actionKind.value },
 );
 const matchers = computed<Matcher[]>(() => {
     if (rawOnly.value && props.rule) return props.rule.matchers;
     return drafts.value.filter((d, i) => errors.value[i] === "").map(buildMatcher);
 });
 const proxyName = (id: string) => props.proxies.find((p) => p.proxy.id === id)?.proxy.name ?? id;
+const profileName = (id: string) => props.destinations?.find((d) => d.id === id)?.name ?? id;
 const summary = computed(
-    () => `${describeMatchers(matchers.value)} → ${describeAction(action.value, proxyName)}`,
+    () =>
+        `${describeMatchers(matchers.value)} → ${describeAction(action.value, proxyName, profileName)}`,
 );
-const actionOk = computed(() => actionKind.value !== "proxy" || !!proxyId.value);
+const actionOk = computed(
+    () =>
+        (actionKind.value !== "proxy" || !!proxyId.value) &&
+        (actionKind.value !== "profile" || !!profileId.value),
+);
 
 const actions = computed(() => [
     {
@@ -91,6 +109,16 @@ const actions = computed(() => [
         text: "Use one of your proxies for this traffic",
         disabled: !props.proxies.length,
     },
+    ...(props.destinations?.length
+        ? [
+              {
+                  id: "profile" as const,
+                  title: "Send to a virtual profile",
+                  text: "A named destination you can switch to another proxy in one click",
+                  disabled: false,
+              },
+          ]
+        : []),
     {
         id: "direct" as const,
         title: "Connect directly",
@@ -240,8 +268,19 @@ async function save() {
                     "
                 />
             </Field>
+            <Field v-if="actionKind === 'profile'" label="Virtual profile" for="wiz-profile">
+                <SelectInput
+                    id="wiz-profile"
+                    v-model="profileId"
+                    :options="(destinations ?? []).map((d) => ({ value: d.id, label: d.name }))"
+                />
+            </Field>
             <p v-if="actionKind === 'proxy'" class="m-0 text-xs text-muted">
                 If this proxy is down the traffic is blocked. It is never sent directly.
+            </p>
+            <p v-else-if="actionKind === 'profile'" class="m-0 text-xs text-muted">
+                This rule follows the virtual profile: change where the profile points and every
+                rule that uses it moves too.
             </p>
             <p v-else class="m-0 text-xs text-muted">
                 No proxy needed for this action. Continue to options.

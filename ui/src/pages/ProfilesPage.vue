@@ -11,9 +11,17 @@ import RouteBadge from "@/components/RouteBadge.vue";
 import SelectInput from "@/components/SelectInput.vue";
 import TextInput from "@/components/TextInput.vue";
 
-import { IconAdd, IconDelete, IconEdit, IconProfiles } from "@/icons";
+import { IconAdd, IconDelete, IconEdit, IconProfiles, IconSwap } from "@/icons";
 import { plural } from "@/modules/format";
-import { type ActionKind, KIND_TEXT, actionOf, kindOf, nameError } from "@/modules/profiles";
+import {
+    type ActionKind,
+    KIND_TEXT,
+    actionOf,
+    isVirtual,
+    kindOf,
+    nameError,
+    usedByText,
+} from "@/modules/profiles";
 import { ApiError, api } from "@/modules/transport";
 import type { Action, ProfileList } from "@/modules/types";
 import { useLiveStore } from "@/stores/live";
@@ -29,6 +37,7 @@ const form = ref(false);
 const editing = ref<Profile | null>(null);
 const name = ref("");
 const kind = ref<ActionKind>("direct");
+const asVirtual = ref(false);
 const proxyId = ref("");
 const touched = ref(false);
 const saving = ref(false);
@@ -59,6 +68,7 @@ onMounted(load);
 function openForm(p: Profile | null) {
     editing.value = p;
     name.value = p?.name ?? "";
+    asVirtual.value = p ? isVirtual(p) : false;
     const a = p?.default_action as Action | undefined;
     kind.value = a ? kindOf(a) : "direct";
     proxyId.value = a?.type === "proxy" ? a.proxy_id : (proxies.value[0]?.proxy.id ?? "");
@@ -76,6 +86,7 @@ async function save() {
         const body = {
             name: name.value.trim(),
             default_action: actionOf(kind.value, proxyId.value),
+            ...(editing.value ? {} : { kind: asVirtual.value ? "virtual" : "normal" }),
         };
         if (editing.value) await api("PATCH", `/profiles/${editing.value.id}`, body);
         else await api("POST", "/profiles", body);
@@ -87,6 +98,32 @@ async function save() {
         saving.value = false;
     }
 }
+
+/** The one-click switch of a virtual profile: everything that points at it follows. */
+async function point(p: Profile, to: Action) {
+    busy.value = p.id;
+    error.value = "";
+    try {
+        await api("POST", `/profiles/${p.id}/point`, to);
+        await Promise.all([load(), live.loadStatus()]);
+    } catch (e) {
+        error.value = e instanceof ApiError ? e.message : "Could not switch the destination";
+    } finally {
+        busy.value = "";
+    }
+}
+const isPointed = (p: Profile, to: Action) => {
+    const a = p.default_action as Action;
+    return a.type === to.type && (a.type !== "proxy" || a.proxy_id === (to as typeof a).proxy_id);
+};
+const choices = computed<{ label: string; to: Action }[]>(() => [
+    ...proxies.value.map((p) => ({
+        label: p.proxy.name,
+        to: { type: "proxy", proxy_id: p.proxy.id } as Action,
+    })),
+    { label: "Direct", to: { type: "direct" } as Action },
+    { label: "Block", to: { type: "block" } as Action },
+]);
 
 async function activate() {
     const p = confirmSwitch.value;
@@ -154,11 +191,43 @@ async function remove() {
                     />
                     <div class="min-w-0 flex-1">
                         <div class="truncate font-semibold">{{ p.name }}</div>
-                        <div class="text-xs text-muted">{{ plural(p.rules, "rule") }}</div>
+                        <div class="text-xs text-muted">
+                            {{
+                                isVirtual(p) ? usedByText(p.used_by ?? 0) : plural(p.rules, "rule")
+                            }}
+                        </div>
                     </div>
+                    <Badge v-if="isVirtual(p)" tone="proxy">Virtual</Badge>
                     <Badge v-if="p.id === data?.active" tone="accent">Active</Badge>
                 </div>
-                <div class="flex items-center gap-2 text-xs text-soft">
+                <div v-if="isVirtual(p)" class="flex flex-col gap-2">
+                    <div class="flex items-center gap-1.5 text-xs text-soft">
+                        <IconSwap class="size-3.5" /> Everything that uses it goes to:
+                    </div>
+                    <div
+                        class="flex flex-wrap gap-1.5"
+                        role="group"
+                        :aria-label="`Where ${p.name} points`"
+                    >
+                        <button
+                            v-for="c in choices"
+                            :key="c.label"
+                            type="button"
+                            :disabled="busy === p.id"
+                            :aria-pressed="isPointed(p, c.to)"
+                            class="rounded-md border px-2.5 py-1 text-xs font-semibold disabled:opacity-50"
+                            :class="
+                                isPointed(p, c.to)
+                                    ? 'border-accent bg-accent-soft text-accent'
+                                    : 'border-line-strong bg-raised hover:brightness-110'
+                            "
+                            @click="!isPointed(p, c.to) && point(p, c.to)"
+                        >
+                            {{ c.label }}
+                        </button>
+                    </div>
+                </div>
+                <div v-else class="flex items-center gap-2 text-xs text-soft">
                     <span>When no rule matches:</span>
                     <RouteBadge
                         :action="p.default_action as Action"
@@ -171,7 +240,7 @@ async function remove() {
                 </div>
                 <div class="mt-auto flex flex-wrap gap-2">
                     <Btn
-                        v-if="p.id !== data?.active"
+                        v-if="p.id !== data?.active && !isVirtual(p)"
                         size="sm"
                         tone="primary"
                         :loading="busy === p.id"
@@ -198,8 +267,37 @@ async function remove() {
             <Field label="Name" for="pf-name" :error="touched ? nameErr : undefined">
                 <TextInput id="pf-name" v-model="name" placeholder="Work" autocomplete="off" />
             </Field>
+            <div v-if="!editing" class="flex gap-2" role="group" aria-label="Kind of profile">
+                <button
+                    v-for="o in [
+                        { v: false, t: 'Normal', d: 'Its own rules and a default' },
+                        { v: true, t: 'Virtual', d: 'A named destination rules can share' },
+                    ]"
+                    :key="o.t"
+                    type="button"
+                    :aria-pressed="asVirtual === o.v"
+                    class="flex flex-1 flex-col gap-0.5 rounded-lg border p-3 text-start"
+                    :class="
+                        asVirtual === o.v
+                            ? 'border-accent bg-accent-soft'
+                            : 'border-line-strong bg-raised hover:brightness-110'
+                    "
+                    @click="asVirtual = o.v"
+                >
+                    <span class="font-semibold">{{ o.t }}</span>
+                    <span class="text-xs text-soft">{{ o.d }}</span>
+                </button>
+            </div>
+            <p v-if="asVirtual" class="m-0 text-xs text-muted">
+                Rules send traffic to a virtual profile instead of to one proxy. Later, one click on
+                the profile moves all of those rules to another proxy, to Direct, or to Block.
+            </p>
             <div class="text-xs font-semibold text-soft">
-                Network access mode: what happens to a connection no rule matches
+                {{
+                    asVirtual
+                        ? "Where it points now"
+                        : "Network access mode: what happens to a connection no rule matches"
+                }}
             </div>
             <button
                 v-for="(k, id) in KIND_TEXT"

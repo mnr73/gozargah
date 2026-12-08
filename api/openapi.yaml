@@ -206,6 +206,22 @@ paths:
       responses:
         "201": {description: created, content: {application/json: {schema: {$ref: "#/components/schemas/Id"}}}}
         "422": {$ref: "#/components/responses/Error"}
+  /rules/import:
+    post:
+      tags: [rules]
+      operationId: importRules
+      summary: Add a pasted list as rules, one per line, all or nothing
+      description: |
+        Each line is `<pattern> [<destination>]`. Patterns: `*.example.com` (the domain and every sub-domain),
+        `example.com` (exactly that name), an IP address, or a CIDR range. A destination is `direct`, `block`,
+        `proxy:<id>` or `profile:<id>`; lines without one use `default`. `#` starts a comment. Any problem rejects
+        the whole list and names every bad line; with `dry_run` the same checks run and nothing is stored.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [text], properties: {text: {type: string}, default: {$ref: "#/components/schemas/Action"}, group: {type: string}, profile: {type: string}, dry_run: {type: boolean}}}}}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: object, required: [added, dry_run], properties: {added: {type: integer}, dry_run: {type: boolean}}}}}}
+        "422": {$ref: "#/components/responses/Error"}
   /rules/{id}:
     parameters: [{$ref: "#/components/parameters/Id"}]
     put:
@@ -408,6 +424,19 @@ paths:
       responses:
         "200": {description: the new settings}
         "422": {$ref: "#/components/responses/Error"}
+  /profiles/{id}/point:
+    parameters: [{$ref: "#/components/parameters/Id"}]
+    post:
+      tags: [profiles]
+      operationId: pointVirtualProfile
+      summary: Repoint a virtual profile at a proxy, direct or block. Everything that refers to it follows at once.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/Action"}}}
+      responses:
+        "200": {description: ok}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
   /bypass:
     put:
       tags: [settings]
@@ -491,6 +520,7 @@ components:
         - {type: object, required: [type, proxy_id], properties: {type: {type: string, enum: [proxy]}, proxy_id: {type: string}}}
         - {type: object, required: [type], properties: {type: {type: string, enum: [direct]}}}
         - {type: object, required: [type], properties: {type: {type: string, enum: [block]}}}
+        - {type: object, required: [type, profile_id], description: "decide with another profile's rules and default (chains are followed; loops are rejected)", properties: {type: {type: string, enum: [profile]}, profile_id: {type: string}}}
     Matcher:
       type: object
       required: [type]
@@ -586,6 +616,7 @@ components:
       required: [name, default_action]
       properties:
         id: {type: string}
+        kind: {type: string, enum: [normal, virtual], description: "virtual = a switchable destination with no rules; rules and profiles point at it with an action of type profile"}
         name: {type: string}
         color: {type: string, nullable: true}
         default_action: {$ref: "#/components/schemas/Action"}
@@ -607,6 +638,8 @@ components:
             required: [id, name, rules, default_action]
             properties:
               id: {type: string}
+              kind: {type: string, enum: [normal, virtual]}
+              used_by: {type: integer, description: "how many rules and defaults point at this profile"}
               name: {type: string}
               color: {type: string, nullable: true}
               rules: {type: integer}

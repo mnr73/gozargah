@@ -71,9 +71,16 @@ pub struct Proxy {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Action {
-    Proxy { proxy_id: String },
+    Proxy {
+        proxy_id: String,
+    },
     Direct,
     Block,
+    /// Decide with ANOTHER profile's rules and default (SwitchyOmega's "result: a switch profile"). The chain is
+    /// followed until a profile gives a final answer; a loop is a validation error, never a hang.
+    Profile {
+        profile_id: String,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -154,10 +161,25 @@ fn yes() -> bool {
 
 // ------------------------------------------------------------------ profiles + settings
 
+/// What a profile is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProfileKind {
+    /// Rules + a default action.
+    #[default]
+    Normal,
+    /// A named, switchable DESTINATION: no rules, only `default_action` (a proxy, direct or block). Rules and other
+    /// profiles point at it with `Action::Profile`, so changing this one action re-routes everything that points
+    /// at it, in one step (e.g. "everything that used proxy A now uses proxy B").
+    Virtual,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Profile {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub kind: ProfileKind,
     #[serde(default)]
     pub color: Option<String>,
     #[serde(default)]
@@ -380,6 +402,7 @@ impl Default for Config {
             proxies: vec![],
             profiles: vec![Profile {
                 id: "direct".into(),
+                kind: ProfileKind::Normal,
                 name: "Direct".into(),
                 color: Some("#4cc38a".into()),
                 rules: vec![],
@@ -464,6 +487,20 @@ impl Config {
             }
             check_name(&pr.name, &format!("{at}.name"))?;
             self.check_action(&pr.default_action, &format!("{at}.default_action"))?;
+            if pr.kind == ProfileKind::Virtual {
+                if !pr.rules.is_empty() {
+                    return Err(bad(
+                        format!("{at}.rules"),
+                        "a virtual profile has no rules: it is only a switchable destination",
+                    ));
+                }
+                if matches!(pr.default_action, Action::Profile { .. }) {
+                    return Err(bad(
+                        format!("{at}.default_action"),
+                        "a virtual profile points at a proxy, direct or block, not at another profile",
+                    ));
+                }
+            }
             let mut rids = HashSet::new();
             for (j, r) in pr.rules.iter().enumerate() {
                 let rat = format!("{at}.rules[{j}]");
@@ -479,6 +516,19 @@ impl Config {
                     check_matcher(m, &format!("{rat}.matchers[{k}]"))?;
                 }
             }
+        }
+        if let Some(path) = self.profile_cycle() {
+            let names: Vec<String> = path
+                .iter()
+                .map(|id| {
+                    self.profile(id)
+                        .map_or(id.clone(), |p| format!("{:?}", p.name))
+                })
+                .collect();
+            return Err(bad(
+                "profiles",
+                format!("profiles lead back to themselves: {}", names.join(" -> ")),
+            ));
         }
         if !pids.contains(&self.active_profile) {
             return Err(bad(
@@ -533,12 +583,70 @@ impl Config {
     }
 
     fn check_action(&self, a: &Action, at: &str) -> Result<(), ValidationError> {
-        if let Action::Proxy { proxy_id } = a {
-            if self.proxy(proxy_id).is_none() {
-                return Err(bad(at, format!("unknown proxy {proxy_id:?}")));
+        match a {
+            Action::Proxy { proxy_id } if self.proxy(proxy_id).is_none() => {
+                Err(bad(at, format!("unknown proxy {proxy_id:?}")))
             }
+            Action::Profile { profile_id } if self.profile(profile_id).is_none() => {
+                Err(bad(at, format!("unknown profile {profile_id:?}")))
+            }
+            _ => Ok(()),
         }
-        Ok(())
+    }
+
+    /// How many rules and default actions point at profile `id` through `Action::Profile`.
+    pub fn profile_references(&self, id: &str) -> usize {
+        let hit = |a: &Action| matches!(a, Action::Profile { profile_id } if profile_id == id);
+        self.profiles
+            .iter()
+            .map(|p| {
+                p.rules.iter().filter(|r| hit(&r.action)).count()
+                    + usize::from(hit(&p.default_action))
+            })
+            .sum()
+    }
+
+    /// A profile that leads back to itself through `Action::Profile` links, or `None`. The path is returned so the
+    /// message can name it ("a -> b -> a").
+    pub fn profile_cycle(&self) -> Option<Vec<String>> {
+        fn visit<'a>(
+            c: &'a Config,
+            id: &'a str,
+            stack: &mut Vec<&'a str>,
+            done: &mut HashSet<&'a str>,
+        ) -> Option<Vec<String>> {
+            if let Some(i) = stack.iter().position(|s| *s == id) {
+                let mut path: Vec<String> = stack[i..].iter().map(|s| s.to_string()).collect();
+                path.push(id.to_string());
+                return Some(path);
+            }
+            if done.contains(id) {
+                return None;
+            }
+            let p = c.profile(id)?;
+            stack.push(id);
+            let targets = p
+                .rules
+                .iter()
+                .map(|r| &r.action)
+                .chain(std::iter::once(&p.default_action))
+                .filter_map(|a| match a {
+                    Action::Profile { profile_id } => Some(profile_id.as_str()),
+                    _ => None,
+                });
+            for t in targets {
+                if let Some(found) = visit(c, t, stack, done) {
+                    return Some(found);
+                }
+            }
+            stack.pop();
+            done.insert(id);
+            None
+        }
+        let mut done = HashSet::new();
+        self.profiles
+            .iter()
+            .find_map(|p| visit(self, &p.id, &mut Vec::new(), &mut done))
     }
 }
 
