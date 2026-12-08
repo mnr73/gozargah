@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from "vue";
 import Badge from "@/components/Badge.vue";
 import Btn from "@/components/Btn.vue";
 import Empty from "@/components/Empty.vue";
+import ImportRules from "@/components/ImportRules.vue";
 import Modal from "@/components/Modal.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import RouteBadge from "@/components/RouteBadge.vue";
@@ -11,10 +12,20 @@ import RuleWizard from "@/components/RuleWizard.vue";
 import Switch from "@/components/Switch.vue";
 import TextInput from "@/components/TextInput.vue";
 
-import { IconAdd, IconDelete, IconDrag, IconEdit, IconRules, IconSearch } from "@/icons";
+import {
+    IconAdd,
+    IconDelete,
+    IconDrag,
+    IconEdit,
+    IconImport,
+    IconRules,
+    IconSearch,
+} from "@/icons";
+import { useDragReorder } from "@/modules/dragReorder";
+import { destinations } from "@/modules/profiles";
 import { describeMatchers, movePlan, sortedRules } from "@/modules/rules";
 import { ApiError, api } from "@/modules/transport";
-import type { Rule, RuleList } from "@/modules/types";
+import type { ProfileList, Rule, RuleList } from "@/modules/types";
 import { useLiveStore } from "@/stores/live";
 
 const live = useLiveStore();
@@ -22,11 +33,14 @@ const data = ref<RuleList | null>(null);
 const search = ref("");
 const error = ref("");
 const wizard = ref(false);
+const importing = ref(false);
+const profileList = ref<ProfileList | null>(null);
+const targets = computed(() => destinations(profileList.value?.profiles ?? []));
+const profileName = (id: string) =>
+    profileList.value?.profiles.find((p) => p.id === id)?.name ?? id;
 const editRule = ref<Rule | null>(null);
 const confirmDelete = ref<Rule | null>(null);
 const busy = ref("");
-const dragId = ref<string | null>(null);
-const overIndex = ref<number | null>(null);
 
 const proxies = computed(() => live.status?.proxies ?? []);
 const rules = computed(() => sortedRules(data.value?.rules ?? []));
@@ -65,7 +79,17 @@ async function load() {
         error.value = e instanceof ApiError ? e.message : "Could not load the rules";
     }
 }
-onMounted(load);
+async function loadProfiles() {
+    try {
+        profileList.value = await api<ProfileList>("GET", "/profiles");
+    } catch {
+        // only used to name the virtual profiles a rule points at; the rules stay usable without it
+    }
+}
+onMounted(() => {
+    void load();
+    void loadProfiles();
+});
 
 function create() {
     editRule.value = null;
@@ -103,30 +127,22 @@ async function remove() {
     }
 }
 
-async function moveTo(id: string, index: number) {
-    const plan = movePlan(rules.value, id, index);
-    busy.value = id;
+/** Save a drag: the rows already show the new order, this makes it the real one. */
+async function saveOrder(moved: Rule, index: number) {
+    const plan = movePlan(rules.value, moved.id, index);
+    busy.value = moved.id;
+    error.value = "";
     try {
         for (const c of plan) await api("POST", `/rules/${c.id}/move`, { priority: c.priority });
-        await load();
     } catch (e) {
         error.value = e instanceof ApiError ? e.message : "Could not reorder the rules";
-        await load();
     } finally {
         busy.value = "";
+        await load();
     }
 }
-
-function onDrop(index: number) {
-    const id = dragId.value;
-    dragId.value = null;
-    overIndex.value = null;
-    if (!id) return;
-    // `index` is a slot in the CURRENT list; after taking the rule out, slots below it shift up by one
-    const from = rules.value.findIndex((r) => r.id === id);
-    const to = index > from ? index - 1 : index;
-    if (to !== from) void moveTo(id, to);
-}
+const reorder = useDragReorder(shown, saveOrder);
+const rows = computed(() => (search.value ? shown.value : reorder.list()));
 
 const gridCols = "grid-cols-[28px_52px_minmax(160px,1.6fr)_minmax(140px,1fr)_130px_92px_88px]";
 </script>
@@ -145,6 +161,7 @@ const gridCols = "grid-cols-[28px_52px_minmax(160px,1.6fr)_minmax(140px,1fr)_130
             class="w-[220px] max-w-full"
             aria-label="Search rules"
         />
+        <Btn :icon="IconImport" @click="importing = true">Add a list</Btn>
         <Btn tone="primary" :icon="IconAdd" @click="create">New rule</Btn>
     </PageHeader>
 
@@ -184,20 +201,19 @@ const gridCols = "grid-cols-[28px_52px_minmax(160px,1.6fr)_minmax(140px,1fr)_130
                 </Empty>
                 <div v-else-if="!data" class="p-6 text-muted">Loading…</div>
 
-                <template v-for="(r, i) in shown" :key="r.id">
-                    <div v-if="dragId && overIndex === i" class="h-0.5 bg-accent" />
+                <template v-for="(r, i) in rows" :key="r.id">
                     <div
                         class="group grid items-center gap-3 border-b border-line-soft px-3 py-2.5"
                         :class="[
                             gridCols,
                             !r.enabled && 'opacity-55',
-                            dragId === r.id && 'opacity-40',
+                            reorder.dragging.value?.id === r.id && 'bg-accent-soft opacity-70',
                         ]"
-                        :draggable="!search"
-                        @dragstart="dragId = r.id"
-                        @dragend="((dragId = null), (overIndex = null))"
-                        @dragover.prevent="overIndex = i"
-                        @drop.prevent="onDrop(i)"
+                        :draggable="!search && !busy"
+                        @dragstart="reorder.onDragStart(i, $event)"
+                        @dragover="reorder.onDragOver(i, $event)"
+                        @drop="reorder.onDrop($event)"
+                        @dragend="reorder.onDragEnd()"
                     >
                         <span
                             class="text-muted"
@@ -220,7 +236,9 @@ const gridCols = "grid-cols-[28px_52px_minmax(160px,1.6fr)_minmax(140px,1fr)_130
                             :label="
                                 r.action.type === 'proxy'
                                     ? `Via ${proxyName(r.action.proxy_id)}`
-                                    : undefined
+                                    : r.action.type === 'profile'
+                                      ? `To ${profileName(r.action.profile_id)}`
+                                      : undefined
                             "
                             class="self-start"
                         />
@@ -251,14 +269,6 @@ const gridCols = "grid-cols-[28px_52px_minmax(160px,1.6fr)_minmax(140px,1fr)_130
                         </span>
                     </div>
                 </template>
-                <div
-                    v-if="dragId"
-                    class="h-6"
-                    @dragover.prevent="overIndex = shown.length"
-                    @drop.prevent="onDrop(shown.length)"
-                >
-                    <div v-if="overIndex === shown.length" class="h-0.5 bg-accent" />
-                </div>
 
                 <div
                     v-if="data"
@@ -289,7 +299,14 @@ const gridCols = "grid-cols-[28px_52px_minmax(160px,1.6fr)_minmax(140px,1fr)_130
         </div>
     </div>
 
-    <RuleWizard v-model="wizard" :proxies="proxies" :rule="editRule" @saved="load" />
+    <RuleWizard
+        v-model="wizard"
+        :proxies="proxies"
+        :destinations="targets"
+        :rule="editRule"
+        @saved="load"
+    />
+    <ImportRules v-model="importing" :proxies="proxies" :destinations="targets" @imported="load" />
 
     <Modal
         :model-value="!!confirmDelete"

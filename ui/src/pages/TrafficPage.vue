@@ -8,6 +8,7 @@ import Btn from "@/components/Btn.vue";
 import Dot from "@/components/Dot.vue";
 import Drawer from "@/components/Drawer.vue";
 import Empty from "@/components/Empty.vue";
+import Modal from "@/components/Modal.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import RouteBadge from "@/components/RouteBadge.vue";
 import TextInput from "@/components/TextInput.vue";
@@ -18,12 +19,23 @@ import {
     IconChevronRight,
     IconCopy,
     IconDelete,
+    IconEye,
+    IconEyeOff,
     IconPause,
     IconPlay,
     IconSearch,
     IconTraffic,
 } from "@/icons";
 import { bytes, duration, exeName, plural } from "@/modules/format";
+import {
+    type HideRule,
+    addHide,
+    cleanRules,
+    describeHide,
+    hideOptions,
+    isHidden,
+    removeHide,
+} from "@/modules/hidden";
 import { counts, routeOf } from "@/modules/summary";
 import {
     type MatchPart,
@@ -62,12 +74,45 @@ const error = ref("");
 const { copy } = useClipboard();
 let searchInput: HTMLInputElement | null = null;
 
+// "Hide" is a view preference (the connections are still captured and ruled), so it is remembered between visits
+const hiddenStored = useLocalStorage<HideRule[]>("gzg.traffic.hidden", []);
+const hiddenRules = computed(() => cleanRules(hiddenStored.value));
+const hiddenDialog = ref(false);
+// every connection that is not hidden: the counts, the filters and the list all work on this
+const visible = computed(() =>
+    hiddenRules.value.length
+        ? live.conns.filter((x) => !isHidden(x, hiddenRules.value))
+        : live.conns,
+);
+const hiddenCount = computed(() => live.conns.length - visible.value.length);
+
+function hide(r: HideRule) {
+    hiddenStored.value = addHide(hiddenRules.value, r);
+    if (selected.value && isHidden(selected.value, [r])) drawer.value = false;
+}
+function unhide(r: HideRule) {
+    hiddenStored.value = removeHide(hiddenRules.value, r);
+    if (!hiddenStored.value.length) hiddenDialog.value = false;
+}
+function unhideAll() {
+    hiddenStored.value = [];
+    hiddenDialog.value = false;
+}
+/** How many of the connections now in the table each rule hides (a rule can hide 0 right now). */
+const hiddenRows = computed(() =>
+    hiddenRules.value.map((r) => ({
+        rule: r,
+        ...describeHide(r),
+        count: live.conns.filter((x) => isHidden(x, [r])).length,
+    })),
+);
+
 const c = computed(() => counts(live.conns));
 // every connection that passes the filter and the search; the 300-row cap is applied only to what is DRAWN, so group
 // totals count all of them
-const matching = computed(() => filterConnections(live.conns, filter.value, search.value));
+const matching = computed(() => filterConnections(visible.value, filter.value, search.value));
 const rows = computed(() => matching.value.slice(0, MAX_ROWS));
-const total = computed(() => live.conns.length);
+const total = computed(() => visible.value.length);
 
 // "Group by application" is a view preference, so it is remembered between visits
 const grouped = useLocalStorage("gzg.traffic.grouped", false);
@@ -100,19 +145,19 @@ const filters = computed<{ id: RouteFilter; label: string; count: number; dot: s
     {
         id: "proxy",
         label: "Via proxy",
-        count: live.conns.filter((x) => routeOf(x) === "proxy").length,
+        count: visible.value.filter((x) => routeOf(x) === "proxy").length,
         dot: "bg-proxy",
     },
     {
         id: "direct",
         label: "Direct",
-        count: live.conns.filter((x) => routeOf(x) === "direct").length,
+        count: visible.value.filter((x) => routeOf(x) === "direct").length,
         dot: "bg-direct",
     },
     {
         id: "block",
         label: "Blocked",
-        count: live.conns.filter((x) => routeOf(x) === "block").length,
+        count: visible.value.filter((x) => routeOf(x) === "block").length,
         dot: "bg-block-solid",
     },
 ]);
@@ -308,6 +353,16 @@ const whyChain = computed(() => {
             <span class="size-[7px] rounded-full" :class="f.dot" />{{ f.label }}
             <span class="opacity-75">{{ f.count }}</span>
         </button>
+        <button
+            v-if="hiddenRules.length"
+            type="button"
+            class="inline-flex h-7 items-center gap-1.5 rounded-md border border-dashed border-line-strong bg-card px-2.5 text-xs font-medium text-soft hover:bg-raised"
+            :title="`${plural(hiddenRules.length, 'hide rule')} · click to see them or show them again`"
+            @click="hiddenDialog = true"
+        >
+            <IconEyeOff class="size-3.5" />Hidden
+            <span class="opacity-75">{{ hiddenCount }}</span>
+        </button>
         <div class="ms-auto flex items-center gap-2">
             <button
                 type="button"
@@ -355,12 +410,20 @@ const whyChain = computed(() => {
             <Empty
                 v-if="!matching.length"
                 :icon="IconTraffic"
-                :title="total ? 'Nothing matches this filter' : 'No connections yet'"
+                :title="
+                    total
+                        ? 'Nothing matches this filter'
+                        : hiddenCount
+                          ? 'Every connection is hidden'
+                          : 'No connections yet'
+                "
             >
                 {{
                     total
                         ? "Clear the search or pick another filter."
-                        : "Connections appear here as programs use the network while capture is on."
+                        : hiddenCount
+                          ? "Open the Hidden badge above to show some of them again."
+                          : "Connections appear here as programs use the network while capture is on."
                 }}
             </Empty>
             <template v-for="sec in sections" :key="sec.group?.key ?? 'all'">
@@ -467,8 +530,9 @@ const whyChain = computed(() => {
             </template>
             <div v-if="matching.length" class="px-4 md:px-6 py-3 text-xs text-muted">
                 Showing {{ shown }} of {{ matching.length
-                }}{{ matching.length < total ? ` matching (${total} in all)` : "" }} · click a
-                connection to inspect it or create a rule
+                }}{{ matching.length < total ? ` matching (${total} in all)` : ""
+                }}{{ hiddenCount ? ` · ${hiddenCount} hidden` : "" }} · click a connection to
+                inspect it or create a rule
             </div>
         </div>
     </section>
@@ -645,6 +709,26 @@ const whyChain = computed(() => {
                             >Block</Btn
                         >
                     </div>
+                    <div class="flex flex-col gap-2 border-t border-line pt-3">
+                        <div class="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                            Hide from this list
+                        </div>
+                        <p class="m-0 text-xs text-soft">
+                            Only the list is tidied: these connections are still captured and still
+                            follow your rules. Bring them back from the Hidden badge.
+                        </p>
+                        <div class="flex flex-wrap gap-2">
+                            <Btn
+                                v-for="o in hideOptions(selected)"
+                                :key="o.kind + o.value"
+                                size="sm"
+                                :icon="IconEyeOff"
+                                @click="hide({ kind: o.kind, value: o.value })"
+                            >
+                                {{ o.label }}
+                            </Btn>
+                        </div>
+                    </div>
                     <div v-if="selected.exe" class="flex flex-col gap-2 border-t border-line pt-3">
                         <div class="text-[11px] font-semibold tracking-wide text-muted uppercase">
                             Never capture this program
@@ -715,4 +799,31 @@ const whyChain = computed(() => {
         </template>
         <div v-else-if="!error" class="text-muted">Loading…</div>
     </Drawer>
+
+    <Modal v-model="hiddenDialog" title="Hidden from the list">
+        <p class="m-0 mb-3 text-xs text-soft">
+            These connections are not drawn here, but they are still captured and follow your rules.
+        </p>
+        <ul class="m-0 flex list-none flex-col gap-2 p-0">
+            <li
+                v-for="h in hiddenRows"
+                :key="h.rule.kind + h.rule.value"
+                class="flex items-center gap-3 rounded-lg border border-line bg-raised px-3 py-2"
+            >
+                <span class="flex min-w-0 flex-1 flex-col">
+                    <span class="truncate font-mono text-sm" :title="h.rule.value">{{
+                        h.text
+                    }}</span>
+                    <span class="text-[11px] text-muted"
+                        >{{ h.kind }} · hides {{ plural(h.count, "connection") }} now</span
+                    >
+                </span>
+                <Btn size="sm" :icon="IconEye" @click="unhide(h.rule)">Show</Btn>
+            </li>
+        </ul>
+        <template #footer>
+            <Btn size="sm" @click="unhideAll">Show all</Btn>
+            <Btn size="sm" @click="hiddenDialog = false">Close</Btn>
+        </template>
+    </Modal>
 </template>
