@@ -74,7 +74,9 @@ pub fn render_ruleset(s: &Settings) -> String {
     }
     if s.kill_switch == KillSwitch::On {
         // protocols that cannot go through a TCP/UDP proxy would leave the machine unprotected
-        f.push_str(&format!("    meta nfproto ipv4 meta l4proto != {{ tcp, udp }} ip daddr != {{ {LAN4} }} counter drop comment \"{C_KS}\"\n"));
+        // `ct direction reply`: the answer to something that came IN (a ping, an SSH login) is not a leak, and a
+        // server must keep answering its admin; only packets that START a conversation are dropped
+        f.push_str(&format!("    meta nfproto ipv4 meta l4proto != {{ tcp, udp }} ct direction original ip daddr != {{ {LAN4} }} counter drop comment \"{C_KS}\"\n"));
     }
     if !f.is_empty() {
         out.push_str(&format!("  chain guard {{\n    type filter hook output priority filter; policy accept;\n    meta mark {byp} return\n    ip daddr 127.0.0.0/8 return\n{f}  }}\n"));
@@ -82,7 +84,7 @@ pub fn render_ruleset(s: &Settings) -> String {
 
     if s.ipv6 == Ipv6Mode::Block {
         out.push_str(&format!(
-            "  chain out6 {{\n    type filter hook output priority filter; policy accept;\n    meta mark {byp} return\n    oifname \"lo\" return\n    meta nfproto ipv6 ip6 daddr {{ fe80::/10, fc00::/7, ff02::/16 }} return\n    meta nfproto ipv6 counter reject with icmpx type admin-prohibited comment \"{C_V6}\"\n  }}\n"
+            "  chain out6 {{\n    type filter hook output priority filter; policy accept;\n    meta mark {byp} return\n    oifname \"lo\" return\n    meta nfproto ipv6 ip6 daddr {{ fe80::/10, fc00::/7, ff02::/16 }} return\n    meta nfproto ipv6 ct direction reply return\n    meta nfproto ipv6 counter reject with icmpx type admin-prohibited comment \"{C_V6}\"\n  }}\n"
         ));
     }
     out.push_str("}\n");
@@ -388,6 +390,31 @@ mod tests {
 
     fn s() -> Settings {
         Settings::default()
+    }
+
+    #[test]
+    fn the_kill_switch_and_ipv6_block_only_stop_packets_that_start_a_conversation() {
+        // a server must keep answering its admin: the reply to an inbound ping / ssh login is a "reply" packet
+        let out = render_ruleset(&Settings {
+            kill_switch: KillSwitch::On,
+            ipv6: Ipv6Mode::Block,
+            ..s()
+        });
+        let ks = out
+            .lines()
+            .find(|l| l.contains(C_KS))
+            .expect("kill switch rule");
+        assert!(ks.contains("ct direction original"), "{ks}");
+        let v6: Vec<&str> = out.lines().filter(|l| l.contains("nfproto ipv6")).collect();
+        let reply = v6
+            .iter()
+            .position(|l| l.contains("ct direction reply return"))
+            .expect("reply exemption");
+        let reject = v6
+            .iter()
+            .position(|l| l.contains("reject"))
+            .expect("reject");
+        assert!(reply < reject, "the exemption must come BEFORE the reject");
     }
 
     #[test]
