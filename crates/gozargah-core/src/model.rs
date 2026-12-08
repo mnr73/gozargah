@@ -329,6 +329,10 @@ pub struct Settings {
     /// Send private/LAN ranges direct without asking the rules.
     #[serde(default = "yes")]
     pub lan_bypass: bool,
+    /// EXPERIMENTAL. Also capture the traffic of containers (Docker, Podman: anything that reaches this machine over
+    /// a bridge). Off by default: it changes how packets of other network namespaces are routed.
+    #[serde(default)]
+    pub capture_containers: bool,
     /// Processes whose traffic is never captured (e.g. the v2rayN/sing-box core): exe globs.
     /// Needed to avoid routing loops; matched by executable, NOT by uid.
     #[serde(default)]
@@ -374,6 +378,7 @@ impl Default for Settings {
             leak_v6_target: default_v6_target(),
             listen_port: default_listen_port(),
             lan_bypass: true,
+            capture_containers: false,
             bypass_exes: vec![],
             conn_log_size: default_conn_log(),
             health_interval_secs: default_health_secs(),

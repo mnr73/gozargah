@@ -10,6 +10,7 @@ the daemon. These are the settings and their defaults.
 | `enabled` | `false` | capture is applied only while true; a fresh install starts off |
 | `listen_port` | `7890` | the transparent listener (TCP and UDP) |
 | `lan_bypass` | `true` | private and LAN ranges go direct without asking the rules |
+| `capture_containers` | `false` | experimental: the traffic of Docker and Podman containers also goes through the rules (see "Containers" on the limits page) |
 | `bypass_exes` | `[]` | programs that are never captured (globs of the executable path) |
 | `conn_log_size` | `5000` | connections kept in memory |
 | `health_interval_secs` | `30` | how often proxies are probed |

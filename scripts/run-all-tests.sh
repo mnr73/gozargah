@@ -21,6 +21,7 @@ echo "## e2e: 1500 simultaneous flows under a 1024 descriptor limit (the daemon 
 echo "## e2e: block profile, rules made from blocked connections (domain / sub-domain / address)"; mkdir -p "$T/r6"; GZG_LOG_DIR="$T/r6" run blockprofile scripts/netns-lab.sh crates/gozargahd/tests/e2e-blockprofile.sh
 echo "## e2e: DNS scope, DNS follows capture, bypass list, no lookup storm"; mkdir -p "$T/r7"; GZG_LOG_DIR="$T/r7" run dnsscope scripts/netns-lab.sh crates/gozargahd/tests/e2e-dnsscope.sh
 echo "## e2e: virtual profiles (one-click proxy switch) and bulk rule import"; mkdir -p "$T/r8"; GZG_LOG_DIR="$T/r8" run virtual scripts/netns-lab.sh crates/gozargahd/tests/e2e-virtual.sh
+echo "## e2e: container capture (experimental)"; mkdir -p "$T/r9"; GZG_LOG_DIR="$T/r9" run containers scripts/netns-lab.sh crates/gozargahd/tests/e2e-containers.sh
 echo "## e2e: a SERVER keeps answering its admin (inbound, ping, IPv6, crash, dead proxy)"; mkdir -p "$T/r9"; GZG_LOG_DIR="$T/r9" run server scripts/netns-lab.sh crates/gozargahd/tests/e2e-server.sh
 echo "## e2e: the agent skill (skills/gozargah) matches the real CLI"; mkdir -p "$T/r10"; GZG_LOG_DIR="$T/r10" run skill scripts/netns-lab.sh crates/gozargahd/tests/e2e-skill.sh
 echo "## phase-0 spike tests (regression, output is checked)"
