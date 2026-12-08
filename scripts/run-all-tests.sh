@@ -22,6 +22,7 @@ echo "## e2e: block profile, rules made from blocked connections (domain / sub-d
 echo "## e2e: DNS scope, DNS follows capture, bypass list, no lookup storm"; mkdir -p "$T/r7"; GZG_LOG_DIR="$T/r7" run dnsscope scripts/netns-lab.sh crates/gozargahd/tests/e2e-dnsscope.sh
 echo "## e2e: virtual profiles (one-click proxy switch) and bulk rule import"; mkdir -p "$T/r8"; GZG_LOG_DIR="$T/r8" run virtual scripts/netns-lab.sh crates/gozargahd/tests/e2e-virtual.sh
 echo "## e2e: a SERVER keeps answering its admin (inbound, ping, IPv6, crash, dead proxy)"; mkdir -p "$T/r9"; GZG_LOG_DIR="$T/r9" run server scripts/netns-lab.sh crates/gozargahd/tests/e2e-server.sh
+echo "## e2e: the agent skill (skills/gozargah) matches the real CLI"; mkdir -p "$T/r10"; GZG_LOG_DIR="$T/r10" run skill scripts/netns-lab.sh crates/gozargahd/tests/e2e-skill.sh
 echo "## phase-0 spike tests (regression, output is checked)"
 spike() { n=$1; shift; mkdir -p "$T/$n"; GZG_LOG_DIR="$T/$n" timeout 60 scripts/netns-lab.sh spike/tests/$n.sh </dev/null >"$T/$n.out" 2>&1
   for want in "$@"; do grep -qF -- "$want" "$T/$n.out" || { echo "FAIL  $n: missing [$want]"; bad=$((bad+1)); return; }; done; echo "PASS  $n"; }

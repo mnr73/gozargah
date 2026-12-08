@@ -14,7 +14,8 @@ const pages: Array<[string, string, string]> = [
     ["cli", "Command line", "خط فرمان"],
     ["config", "Settings reference", "مرجع تنظیمات"],
     ["troubleshooting", "Troubleshooting", "عیب‌یابی"],
-    ["limits", "Limits and safety", "محدودیت‌ها و ایمنی"]
+    ["limits", "Limits and safety", "محدودیت‌ها و ایمنی"],
+    ["ai-skill", "AI agent skill", "اسکیل ایجنت هوش مصنوعی"]
 ];
 
 const sidebar = (p: string, fa: boolean) => ({

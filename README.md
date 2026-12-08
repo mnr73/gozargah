@@ -164,6 +164,13 @@ gzg why <connection-id>                      # explain a decision
 containers is not captured (the `dockerd` process itself is). Linux with systemd and nftables only. The Fedora and
 Arch packages are built in containers and were not installed on a real Fedora / Arch system.
 
+## For AI agents
+
+`skills/gozargah/SKILL.md` teaches a coding agent (Claude Code, Codex, Cursor, Hermes, …) to drive Gozargah through `gzg`:
+what is safe, what can cut the network (never `gzg enable` unprompted), how to read `--json`, how to add rules, import a
+list, move rules between proxies and find out why a connection was routed. It is plain Markdown. Copy or link it into your
+agent's skills folder. A test (`e2e-skill.sh`) runs every command and claim in it against the real CLI.
+
 ## Documentation
 
 Full documentation in English and Persian: <https://mnr73.github.io/gozargah/> (sources in `site/`).
