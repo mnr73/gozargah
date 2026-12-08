@@ -3,7 +3,7 @@
 You are continuing a project planned in a previous session. Everything you need is in this repo; do not assume context beyond it.
 
 ## Read first (in order)
-1. `README.md`
+1. `docs/AGENT-MAP.md` (the doc map; the public README.md is for users)
 2. `docs/01-scope-and-decisions.md` — hard decisions. Do NOT re-open them without asking the owner.
 3. `docs/02-architecture.md`, `docs/04-security-model.md`
 4. `docs/ROADMAP.md` — find the current phase, then read that phase file in `docs/phases/`.

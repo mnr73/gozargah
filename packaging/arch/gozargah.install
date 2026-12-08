@@ -1,0 +1,16 @@
+post_install() {
+    getent group gozargah >/dev/null || groupadd -r gozargah
+    cat <<'MSG'
+Gozargah is installed. Nothing was started and no network setting was changed.
+  Allow your user to control it:   sudo usermod -aG gozargah "$USER"   (then log out and in)
+  Start the service:               sudo systemctl enable --now gozargahd
+  If anything ever goes wrong:     sudo /usr/lib/gozargah/panic-reset.sh
+MSG
+}
+
+pre_remove() {
+    # the firewall rules must never outlive the program
+    systemctl stop gozargahd.service >/dev/null 2>&1 || true
+    systemctl disable gozargahd.service >/dev/null 2>&1 || true
+    [ -x /usr/lib/gozargah/panic-reset.sh ] && /usr/lib/gozargah/panic-reset.sh || true
+}

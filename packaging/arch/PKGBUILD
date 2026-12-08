@@ -1,0 +1,51 @@
+# Maintainer: Shiva Dev <dev@shivadev.ir>
+# Builds Gozargah from source (the way the AUR and `makepkg -si` expect). The prebuilt .pkg.tar.zst files that the
+# project publishes are made by packaging/build-arch.sh from the release binaries.
+pkgbase=gozargah
+pkgname=(gozargah gozargah-desktop)
+pkgver=0.1.10
+pkgrel=1
+arch=(x86_64)
+url="https://github.com/mnr73/gozargah"
+license=(MIT)
+makedepends=(cargo nodejs npm webkit2gtk-4.1 gtk3 libayatana-appindicator)
+source=("$pkgbase-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=(SKIP)
+
+build() {
+    cd "$pkgbase-$pkgver"
+    (cd ui && npm ci && npm run build)
+    cargo build --release --locked -p gozargahd -p gozargah-cli
+    (cd desktop && cargo build --release --locked --features tauri/custom-protocol)
+}
+
+package_gozargah() {
+    pkgdesc="Per-application traffic routing through your local proxy (daemon, gzg CLI, web UI)"
+    depends=(nftables iproute2 systemd polkit)
+    optdepends=('gozargah-desktop: tray icon and window')
+    install=gozargah.install
+    cd "$pkgbase-$pkgver"
+    install -Dm755 target/release/gozargahd target/release/gzg -t "$pkgdir/usr/bin"
+    install -Dm755 scripts/panic-reset.sh "$pkgdir/usr/lib/gozargah/panic-reset.sh"
+    install -Dm755 packaging/gozargah-service "$pkgdir/usr/lib/gozargah/gozargah-service"
+    install -Dm644 packaging/gozargahd.service "$pkgdir/usr/lib/systemd/system/gozargahd.service"
+    install -Dm644 packaging/ir.shivadev.gozargah.policy -t "$pkgdir/usr/share/polkit-1/actions"
+    install -d "$pkgdir/usr/share/gozargah"
+    cp -r ui/dist "$pkgdir/usr/share/gozargah/ui"
+    install -Dm644 README.md -t "$pkgdir/usr/share/doc/gozargah"
+    install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/gozargah"
+}
+
+package_gozargah-desktop() {
+    pkgdesc="Gozargah desktop app (tray, notifications, window)"
+    depends=("gozargah=$pkgver" webkit2gtk-4.1 gtk3 libayatana-appindicator polkit)
+    cd "$pkgbase-$pkgver"
+    install -Dm755 desktop/target/release/gozargah-desktop -t "$pkgdir/usr/bin"
+    install -Dm644 packaging/gozargah-desktop.desktop -t "$pkgdir/usr/share/applications"
+    for pair in 16:16x16 24:24x24 32:32x32 128:128x128 256:128x128@2x 512:icon; do
+        px=${pair%%:*}; src=${pair#*:}
+        install -Dm644 "desktop/icons/$src.png" "$pkgdir/usr/share/icons/hicolor/${px}x${px}/apps/gozargah.png"
+    done
+    install -Dm644 design/icon/gozargah-app-icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/gozargah.svg"
+    install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/gozargah-desktop"
+}
