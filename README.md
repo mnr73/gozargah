@@ -41,6 +41,19 @@ Prebuilt packages are on the [Releases](https://github.com/mnr73/gozargah/releas
 computers). Servers only need the first one. Installing never starts anything and never changes your network
 settings.
 
+### One command (install and update)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh                 # server / CLI
+curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh -s -- --desktop # + tray and window
+```
+
+It picks the package for your distribution (apt, dnf or pacman), checks the SHA-256 sums of the release, installs, and
+restarts the service if it was running. **Run the same command again any time to update**: it installs only when a
+newer release exists (`--check` just says whether one does; `--version 0.1.10` picks a version). Once the desktop
+package is installed it is kept up to date too. It never starts the service and never turns capture on. If you prefer
+not to pipe a script into `sh`, download it, read it, and run it.
+
 ### Personal computer
 
 | Distribution | Install |

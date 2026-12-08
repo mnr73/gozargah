@@ -6,6 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 VERSION=$(sed -n '/^\[workspace.package\]/,/^$/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+VERSION=${GZ_VERSION_OVERRIDE:-$VERSION}   # only for tests of the updater
 if [ "${1:-}" != --skip-build ]; then
     (cd ui && node node_modules/vite/bin/vite.js build)
     cargo build --release -p gozargahd -p gozargah-cli
@@ -13,9 +14,9 @@ if [ "${1:-}" != --skip-build ]; then
 fi
 STAGE=${TMPDIR:-/tmp}/gozargah-arch-stage
 sh packaging/stage.sh "$STAGE"
-mkdir -p dist
+mkdir -p "${GZ_OUT:-dist}"
 docker run --rm ${DOCKER_NET:+--network "$DOCKER_NET"} \
-    -v "$ROOT/packaging/arch:/pk:ro" -v "$STAGE:/stage:ro" -v "$ROOT/dist:/out" \
+    -v "$ROOT/packaging/arch:/pk:ro" -v "$STAGE:/stage:ro" -v "$ROOT/${GZ_OUT:-dist}:/out" \
     -e "PACMAN_PROXY=${PACMAN_PROXY:-}" -e "GZ_VERSION=$VERSION" archlinux:latest sh -c '
         set -eu
         if [ -n "$PACMAN_PROXY" ]; then
@@ -52,4 +53,4 @@ EOF
             cp $W/$p/*.pkg.tar.zst /out/
         done
     '
-ls -la dist/*.pkg.tar.zst
+ls -la "${GZ_OUT:-dist}"/*.pkg.tar.zst
