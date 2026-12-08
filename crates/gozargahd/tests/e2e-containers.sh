@@ -18,7 +18,7 @@ nft "add rule ip fake_docker post ip saddr 172.19.0.0/16 oifname != \"br-a1b2c3\
 nft "add chain ip fake_docker dn { type nat hook prerouting priority dstnat; }"
 nft "add rule ip fake_docker dn iifname != \"docker0\" tcp dport 9300 dnat to 172.17.0.5:9300"
 mk() { # name ip bridge
-    unshare -n sleep 100000 & P=$!; sleep 0.3
+    unshare -n sleep 100000 >/dev/null 2>&1 </dev/null & P=$!; sleep 0.3
     ip link add v$1 type veth peer name v$1-c; ip link set v$1 master $3; ip link set v$1 up; ip link set v$1-c netns $P
     nsenter -t $P -n sh -c "ip link set lo up; ip addr add $2/16 dev v$1-c; ip link set v$1-c up; ip route add default via ${2%.*}.1"
     eval "P_$1=$P"
@@ -30,7 +30,8 @@ srv() { # <runner> <port> <text>
 import socket
 s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('0.0.0.0',$2)); s.listen(5)
 while True:
-    c,_=s.accept(); c.sendall(b'$3'); c.close()" >/dev/null 2>&1 &
+    c,_=s.accept(); c.sendall(b'$3'); c.close()" >/dev/null 2>&1 </dev/null &
+    SRV_PIDS="$SRV_PIDS $!"
 }
 srv "$CB" 9100 hello-from-b; srv "" 9200 hello-from-host; srv "$CA" 9300 hello-published; sleep 0.6
 rd() { $1 python3 -c "import socket; s=socket.create_connection(('$2',$3),3); print(s.recv(30).decode())" 2>&1 | tail -n1; }
@@ -40,7 +41,8 @@ import socket
 s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(3); s.sendto(b'ping',('198.51.100.5',9999))
 try: print(s.recvfrom(100)[0].decode().split()[0].split(':')[0])
 except Exception as e: print(type(e).__name__)" 2>&1 | tail -n1; }
-$B python3 "$LAB_DIR/spike/lab/udp_target.py" 198.51.100.5 9999 5353 >/dev/null 2>&1 &
+$B python3 "$LAB_DIR/spike/lab/udp_target.py" 198.51.100.5 9999 5353 >/dev/null 2>&1 </dev/null &
+SRV_PIDS="$SRV_PIDS $!"
 
 "$BIN/gozargahd" 2>"$T/d.log" & DP=$!; sleep 0.8
 "$G" dns provider custom --url https://doh.lab.test/dns-query --bootstrap 198.51.100.5 >/dev/null
@@ -123,5 +125,5 @@ check "our table is gone" "$(nft list tables | grep -c gozargah)" 0
 check "foreign (docker-like) tables are byte-identical" "$(nft list table ip fake_docker | md5sum)" "$fake_before"
 check "container a reaches the internet normally again (direct NAT)" "$(src "$CA")" 10.0.0.1
 
-kill $DP 2>/dev/null
+kill $DP $SRV_PIDS $P_a $P_b $P_c 2>/dev/null
 echo "== result: $fails failure(s)"; exit $fails

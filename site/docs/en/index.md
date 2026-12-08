@@ -16,6 +16,8 @@ features:
     details: Proxy, Direct or Block. First match wins. Drag to reorder, expire rules, import a whole list at once.
   - title: Virtual profiles
     details: With two proxies, one click moves everything that was set up on proxy A over to proxy B.
+  - title: Containers (experimental)
+    details: One switch sends Docker and Podman container traffic through the rules too. They show up as docker-container in the monitor.
   - title: Fail-closed
     details: A dead proxy blocks that traffic. Nothing silently goes direct.
   - title: Leak protection

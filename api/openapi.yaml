@@ -768,7 +768,7 @@ components:
         dns_port: {type: integer}
     Status:
       type: object
-      required: [enabled, active_profile, profile_name, listen_port, security, features, dns, kill_switch, leak_tests, ipv6, proxies, connections, version]
+      required: [enabled, active_profile, profile_name, listen_port, security, features, dns, kill_switch, capture_containers, leak_tests, ipv6, proxies, connections, version]
       description: Everything the dashboard needs. `security.state` is read back from the running firewall, never assumed.
       properties:
         enabled: {type: boolean}
@@ -779,6 +779,7 @@ components:
         features: {type: object}
         dns: {type: object}
         kill_switch: {type: string}
+        capture_containers: {type: boolean}
         leak_tests: {type: array, items: {type: object}}
         ipv6: {type: string}
         proxies: {type: array, items: {$ref: "#/components/schemas/ProxyStatus"}}

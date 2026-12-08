@@ -13,23 +13,16 @@
 ## Limits
 
 - Capture is **IPv4 only**. IPv6 can be blocked or passed, not proxied.
-- The traffic **inside Docker containers** is not captured (it crosses the host as forwarded traffic). The `dockerd`
-  process itself is.
+- The traffic **inside Docker containers** is not captured by default (there is an experimental option; see below). The
+  `dockerd` process itself always is, so `docker pull` and `docker push` go through the rules.
 - Linux with **systemd and nftables** only. Windows and macOS are not supported.
 - The Fedora and Arch packages are built in containers and have not been installed on real systems yet.
 - Capture changes the routing for the whole machine, so test on a computer you can reach before using a remote
   server, and keep console access there.
 
-## Containers (experimental)
+## Containers
 
-`gzg set containers on` sends the traffic of Docker and Podman containers through the rules too (TCP and UDP). Off by default.
-
-- Traffic between containers, to the machine itself and to the local network is left alone. Published ports (`docker -p`) keep working.
-- If Gozargah stops, a container's traffic is **cut off**, not sent out directly.
-- Container traffic is shown as the application **`docker-container`** (not "unknown"); a `name=docker-container` rule selects all containers at once. Telling one container from another is only possible with domain, IP and port rules for now.
-- A container's DNS is **not encrypted**; it follows the rules like other traffic.
-- IPv6 of containers is not covered.
-- Not yet verified against a real Docker daemon; if something is wrong, `gzg set containers off` or `sudo /usr/lib/gozargah/panic-reset.sh`.
+Traffic **inside** containers is not captured by default. There is a separate experimental option for it: [Containers (Docker)](/en/guide/containers).
 
 ## Not part of Gozargah
 

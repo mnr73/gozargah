@@ -61,3 +61,5 @@ export { default as IconSwap } from "~icons/hugeicons/arrow-data-transfer-horizo
 export { default as IconFilter } from "~icons/hugeicons/filter";
 export { default as IconUser } from "~icons/hugeicons/user";
 export { default as IconCpu } from "~icons/hugeicons/cpu";
+export { default as IconContainer } from "~icons/hugeicons/container";
+export { default as IconPower } from "~icons/hugeicons/power-service";

@@ -1,18 +1,23 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
 import Badge from "@/components/Badge.vue";
+import CaptureSwitch from "@/components/CaptureSwitch.vue";
 import Card from "@/components/Card.vue";
 import Dot from "@/components/Dot.vue";
 import PageHeader from "@/components/PageHeader.vue";
 
-import { IconShieldOk, IconWarning } from "@/icons";
+import { IconContainer, IconPower, IconShieldOk, IconWarning } from "@/icons";
+import { captureView, containersView } from "@/modules/capture";
 import { dnsBadge } from "@/modules/dns";
 import { ago, bytes, clock, plural } from "@/modules/format";
 import { bars, counts, failedLeakTests, protection } from "@/modules/summary";
+import { ApiError, api } from "@/modules/transport";
 import { useLiveStore } from "@/stores/live";
 
 const live = useLiveStore();
+const busy = ref("");
+const error = ref("");
 const s = computed(() => live.status);
 const prot = computed(() => (s.value ? protection(s.value) : null));
 const c = computed(() => counts(live.conns));
@@ -28,6 +33,34 @@ const mainProxy = computed(() => {
     const list = s.value?.proxies ?? [];
     return list.find((p) => p.health.state === "up") ?? list[0] ?? null;
 });
+
+const cap = computed(() => (s.value ? captureView(s.value) : null));
+const ctr = computed(() => (s.value ? containersView(s.value) : null));
+
+async function run(key: string, call: () => Promise<unknown>, fail: string) {
+    busy.value = key;
+    error.value = "";
+    try {
+        await call();
+        await live.loadStatus();
+    } catch (e) {
+        error.value = e instanceof ApiError ? e.message : fail;
+    } finally {
+        busy.value = "";
+    }
+}
+const setCapture = (on: boolean) =>
+    run(
+        "capture",
+        () => api("POST", on ? "/capture/enable" : "/capture/disable"),
+        "Could not change capture",
+    );
+const setContainers = (on: boolean) =>
+    run(
+        "containers",
+        () => api("PATCH", "/settings", { capture_containers: on }),
+        "Could not change container capture",
+    );
 
 const dateLine = computed(
     () =>
@@ -58,6 +91,44 @@ const stateTone = { up: "ok", degraded: "warn", down: "bad", unknown: "off" } as
 
     <div v-if="!s" class="p-6 text-muted">Loading…</div>
     <div v-else class="flex flex-col gap-4 px-4 md:px-6 py-5">
+        <p
+            v-if="error"
+            role="alert"
+            class="m-0 rounded-lg border border-line-strong bg-raised p-3 text-xs text-block"
+        >
+            {{ error }}
+        </p>
+        <div
+            class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]"
+        >
+            <CaptureSwitch
+                v-if="cap"
+                :model-value="cap.on"
+                title="Capture"
+                :icon="IconPower"
+                :tone="cap.tone"
+                :line="cap.line"
+                :busy="busy === 'capture'"
+                @update:model-value="setCapture"
+            />
+            <CaptureSwitch
+                v-if="ctr"
+                :model-value="ctr.on"
+                title="Containers"
+                :icon="IconContainer"
+                :tone="ctr.tone"
+                :line="ctr.line"
+                :busy="busy === 'containers'"
+                @update:model-value="setContainers"
+            >
+                <template #badge><Badge tone="warn">Experimental</Badge></template>
+                <p class="m-0 mt-2 text-xs text-soft">
+                    Docker and Podman. Shown as <span class="font-mono">docker-container</span> in
+                    Traffic. IPv6 and DNS encryption are not covered.
+                </p>
+            </CaptureSwitch>
+        </div>
+
         <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(230px,1fr))]">
             <Card class="!gap-2" aria-label="Active profile">
                 <div class="text-[11px] font-semibold tracking-wide text-muted uppercase">

@@ -9,6 +9,7 @@ const pages: Array<[string, string, string]> = [
     ["quickstart", "Quick start", "شروع سریع"],
     ["rules", "Rules and profiles", "قانون‌ها و پروفایل‌ها"],
     ["traffic", "Traffic Monitor", "مانیتور ترافیک"],
+    ["containers", "Containers (Docker)", "کانتینرها (Docker)"],
     ["dns", "DNS and leak protection", "DNS و محافظت از نشت"],
     ["server", "Running on a server", "اجرا روی سرور"],
     ["cli", "Command line", "خط فرمان"],
@@ -62,6 +63,6 @@ export default defineConfig({
         logo: "/favicon.svg",
         search: { provider: "local" },
         socialLinks: [{ icon: "github", link: "https://github.com/mnr73/gozargah" }],
-        footer: { message: "MIT License", copyright: "Shiva Dev" }
+        footer: { message: "MIT License", copyright: "mnrtech" }
     }
 });

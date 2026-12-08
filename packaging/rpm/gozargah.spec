@@ -65,7 +65,7 @@ if [ "$1" -eq 0 ] && [ -x /usr/lib/gozargah/panic-reset.sh ]; then /usr/lib/goza
 %systemd_postun gozargahd.service
 
 %changelog
-* Tue Dec 08 2026 Shiva Dev <dev@shivadev.ir> - %{version}-1
+* Tue Dec 08 2026 mnrtech <mnrmilad@gmail.com> - %{version}-1
 - Packaged from the release binaries (see the project release notes)
 
 %files

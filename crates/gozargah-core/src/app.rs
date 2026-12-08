@@ -106,6 +106,8 @@ pub struct Status {
     pub features: Features,
     pub dns: DnsStatus,
     pub kill_switch: crate::model::KillSwitch,
+    /// The setting. Whether it is really in the firewall is `features.container_capture`.
+    pub capture_containers: bool,
     pub leak_tests: Vec<TestResult>,
     pub ipv6: crate::model::Ipv6Mode,
     pub proxies: Vec<ProxyStatus>,
@@ -216,6 +218,7 @@ impl App {
                 stats: self.resolver.stats(),
             },
             kill_switch: cfg.settings.kill_switch,
+            capture_containers: cfg.settings.capture_containers,
             leak_tests: self.leak_results(),
             ipv6: cfg.settings.ipv6,
             proxies: cfg

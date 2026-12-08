@@ -1,4 +1,4 @@
-# Maintainer: Shiva Dev <dev@shivadev.ir>
+# Maintainer: mnrtech <mnrmilad@gmail.com>
 # Builds Gozargah from source (the way the AUR and `makepkg -si` expect). The prebuilt .pkg.tar.zst files that the
 # project publishes are made by packaging/build-arch.sh from the release binaries.
 pkgbase=gozargah

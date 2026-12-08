@@ -966,6 +966,7 @@ export interface components {
             features: Record<string, never>;
             dns: Record<string, never>;
             kill_switch: string;
+            capture_containers: boolean;
             leak_tests: Record<string, never>[];
             ipv6: string;
             proxies: components["schemas"]["ProxyStatus"][];

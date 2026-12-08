@@ -30,13 +30,13 @@ install -m 0644 packaging/gozargahd.service "$D/lib/systemd/system/gozargahd.ser
 install -m 0644 packaging/ir.shivadev.gozargah.policy "$D/usr/share/polkit-1/actions/"
 cp -r ui/dist "$D/usr/share/gozargah/ui"
 install -m 0644 README.md "$D/usr/share/doc/gozargah/README.md" 2>/dev/null || echo "Gozargah" > "$D/usr/share/doc/gozargah/README.md"
-printf 'Files: *\nCopyright: Shiva Dev\nLicense: MIT\n' > "$D/usr/share/doc/gozargah/copyright"
+printf 'Files: *\nCopyright: mnrtech\nLicense: MIT\n' > "$D/usr/share/doc/gozargah/copyright"
 for s in postinst prerm postrm; do install -m 0755 packaging/deb/$s "$D/DEBIAN/$s"; done
 cat > "$D/DEBIAN/control" <<EOF
 Package: gozargah
 Version: $VERSION
 Architecture: $ARCH
-Maintainer: Shiva Dev <dev@shivadev.ir>
+Maintainer: mnrtech <mnrmilad@gmail.com>
 Depends: nftables, iproute2, adduser, systemd, polkitd | policykit-1
 Recommends: gozargah-desktop
 Section: net
@@ -70,7 +70,7 @@ cat > "$K/DEBIAN/control" <<EOF
 Package: gozargah-desktop
 Version: $VERSION
 Architecture: $ARCH
-Maintainer: Shiva Dev <dev@shivadev.ir>
+Maintainer: mnrtech <mnrmilad@gmail.com>
 Depends: gozargah (= $VERSION), pkexec | policykit-1, libayatana-appindicator3-1, $LIBS
 Section: net
 Priority: optional

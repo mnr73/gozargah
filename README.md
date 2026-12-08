@@ -19,6 +19,8 @@ you want blocked. A dead proxy means that traffic is **blocked**, never silently
   checked first and added all-or-nothing, with the offending line named on error.
 - **Traffic Monitor.** Every connection with its program, destination, route and the rule that decided it. Make a
   rule from a connection, hide noisy programs or domains from the list, or add a program to the bypass list.
+- **Containers (experimental).** One switch also sends the traffic of Docker and Podman containers through the rules,
+  cut off (not leaked) if Gozargah stops. They show up as `docker-container` in the Traffic Monitor.
 - **Leak protection.** Encrypted DNS (DoH) with a verified redirect, a kill switch, IPv6 control, DoT / known-DoH
   blocking and built-in DNS / IP / IPv6 / UDP leak tests. A protection is shown as *on* only after Gozargah has read
   it back from the real firewall.
@@ -161,7 +163,8 @@ gzg why <connection-id>                      # explain a decision
   daemon crash, a dead proxy).
 
 **Known limits.** Capture is IPv4 only (IPv6 can be blocked or passed, not proxied). Traffic *inside* Docker
-containers is not captured (the `dockerd` process itself is). Linux with systemd and nftables only. The Fedora and
+containers is not captured unless you turn on the experimental *Containers* switch (the `dockerd` process itself
+always is, so `docker pull` works). Linux with systemd and nftables only. The Fedora and
 Arch packages are built in containers and were not installed on a real Fedora / Arch system.
 
 ## For AI agents

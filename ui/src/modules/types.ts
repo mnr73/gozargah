@@ -82,6 +82,8 @@ export interface Status {
         stats: DnsStats;
     };
     kill_switch: "on" | "off";
+    /** The setting; `features.container_capture` says whether the firewall really holds it. */
+    capture_containers: boolean;
     leak_tests: LeakTest[];
     ipv6: "block" | "pass";
     proxies: ProxyStatus[];

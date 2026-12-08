@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
-  <vendor>Shiva Dev</vendor>
+  <vendor>mnrtech</vendor>
   <action id="ir.shivadev.gozargah.start-service">
     <description>Start the Gozargah service</description>
     <message>Authentication is required to start the Gozargah service (it routes and protects your network traffic)</message>
