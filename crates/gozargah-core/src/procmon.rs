@@ -196,18 +196,21 @@ impl ProcMon {
     }
 
     fn pid_for_inode(&self, inode: u64, uid: u32) -> Option<u32> {
-        if let Some(pid) = self.cache.lock().unwrap().map.get(&inode).copied() {
+        // the guard must be gone before the body runs: in `if let Some(x) = lock().get()` it lives to the end of the
+        // `if`, and locking again inside waited for itself for ever
+        let cached = self.cache.lock().unwrap().map.get(&inode).copied();
+        if let Some(pid) = cached {
             if fd_has_inode(pid, inode) {
                 return Some(pid);
             }
             self.cache.lock().unwrap().map.remove(&inode);
         }
         let _g = self.scan.lock().unwrap();
-        if let Some(pid) = self.cache.lock().unwrap().map.get(&inode).copied() {
+        let again = self.cache.lock().unwrap().map.get(&inode).copied();
+        if let Some(pid) = again {
             return Some(pid); // another thread's scan found it while we waited
         }
-        let found = scan_uid(uid, &mut self.cache.lock().unwrap().map);
-        let _ = found;
+        scan_uid(uid, &mut self.cache.lock().unwrap().map);
         let mut c = self.cache.lock().unwrap();
         if c.map.len() > 100_000 {
             c.map.clear();
@@ -413,5 +416,35 @@ mod tests {
             std::net::SocketAddr::V4(v) => SocketAddrV4Wrap(v),
             _ => panic!("v4 only"),
         }
+    }
+
+    /// A cache entry whose process no longer holds the socket (it closed it, or the number was reused) is the
+    /// everyday case on a long-running daemon. Looking it up used to take the cache lock twice in one statement and
+    /// wait for itself for ever, which froze every later lookup and, with them, every captured connection.
+    #[test]
+    fn a_stale_cache_entry_does_not_freeze_the_lookup() {
+        let pm = std::sync::Arc::new(ProcMon::new());
+        // a pid that certainly does not hold this inode
+        pm.cache
+            .lock()
+            .unwrap()
+            .map
+            .insert(4_000_000_001, std::process::id());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let p2 = pm.clone();
+        std::thread::spawn(move || {
+            let r = p2.pid_for_inode(4_000_000_001, 0);
+            let _ = tx.send(r);
+        });
+        let r = rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("pid_for_inode never returned: it is waiting for its own lock");
+        assert_eq!(
+            r, None,
+            "the stale entry is dropped and the inode is simply unknown"
+        );
+        // and the lock is free for the next caller
+        assert!(pm.cache.try_lock().is_ok());
+        assert!(!pm.cache.lock().unwrap().map.contains_key(&4_000_000_001));
     }
 }
