@@ -9,10 +9,25 @@
 
 ## یک دستور (نصب و به‌روزرسانی)
 
+### روی کامپیوتر شخصی (با دسکتاپ)
+
+اگر پشت یک میز با صفحه‌نمایش کار می‌کنی، با برنامهٔ دسکتاپ نصب کن. آیکون tray، اعلان و پنجره را می‌دهد.
+
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh                  # سرور / خط فرمان
-curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh -s -- --desktop  # + tray و پنجره
+curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh -s -- --desktop
 ```
+
+### روی سرور (بدون دسکتاپ)
+
+اگر روی سرور یا VPS هستی (بدون صفحه‌نمایش)، بدون دسکتاپ نصب کن. فقط daemon، دستور `gzg` و رابط وب نصب می‌شود. برای
+مدیریت از راه دور، [اجرا روی سرور](/guide/server) را ببین.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh
+```
+
+**همین دستورها برای به‌روزرسانی هم هستند.** هر وقت دوباره بزنی، فقط در صورت وجود نسخهٔ جدیدتر نصب می‌کند. بستهٔ دسکتاپ،
+اگر نصب شده باشد، همراه daemon به‌روز می‌شود.
 
 آخرین انتشار را پیدا می‌کند، بستهٔ مناسب توزیع تو را انتخاب می‌کند (**apt**، **dnf** یا **pacman**)، SHA-256 منتشرشده با
 انتشار را بررسی می‌کند، نصب می‌کند و اگر سرویس در حال اجرا بوده دوباره راهش می‌اندازد.

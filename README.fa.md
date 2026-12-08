@@ -44,9 +44,16 @@
 
 ### یک دستور (نصب و به‌روزرسانی)
 
+**روی کامپیوتر شخصی** (با برنامهٔ دسکتاپ: آیکون tray، اعلان و پنجره):
+
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh                 # سرور / خط فرمان
-curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh -s -- --desktop # + tray و پنجره
+curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh -s -- --desktop
+```
+
+**روی سرور** (بدون دسکتاپ: فقط daemon، دستور `gzg` و رابط وب):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh
 ```
 
 بستهٔ مناسب توزیع تو را انتخاب می‌کند (apt، dnf یا pacman)، SHA-256 انتشار را بررسی می‌کند، نصب می‌کند و اگر سرویس در

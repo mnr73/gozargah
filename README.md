@@ -45,9 +45,16 @@ settings.
 
 ### One command (install and update)
 
+**On your own computer** (with the desktop app: tray icon, notifications, window):
+
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh                 # server / CLI
-curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh -s -- --desktop # + tray and window
+curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh -s -- --desktop
+```
+
+**On a server** (without the desktop app: daemon, `gzg` and the web UI only):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh
 ```
 
 It picks the package for your distribution (apt, dnf or pacman), checks the SHA-256 sums of the release, installs, and

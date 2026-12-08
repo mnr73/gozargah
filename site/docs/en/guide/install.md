@@ -9,10 +9,25 @@ Installing **never starts the service and never changes network settings**.
 
 ## One command (install and update)
 
+### On your own computer (with the desktop app)
+
+If you work at a screen, install with the desktop app. It gives you the tray icon, notifications and a window.
+
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh                  # server / CLI
-curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh -s -- --desktop  # + tray and window
+curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh -s -- --desktop
 ```
+
+### On a server (without the desktop app)
+
+If you are on a server or VPS (no screen), install without the desktop app. You get the daemon, the `gzg` command and
+the web UI only. To manage it remotely, see [Running on a server](/en/guide/server).
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mnr73/gozargah/main/scripts/install.sh | sh
+```
+
+**The same commands update too.** Run one again at any time and it installs only when a newer release exists. The
+desktop package, if it is installed, is updated together with the daemon.
 
 It finds the latest release, picks the package for your distribution (**apt**, **dnf** or **pacman**), verifies the
 SHA-256 sums published with the release, installs, and restarts the service if it was running.
