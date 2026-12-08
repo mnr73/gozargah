@@ -26,7 +26,7 @@ import {
     IconSearch,
     IconTraffic,
 } from "@/icons";
-import { bytes, duration, exeName, plural } from "@/modules/format";
+import { ago, bytes, duration, exeName, plural } from "@/modules/format";
 import {
     type HideRule,
     addHide,
@@ -43,6 +43,7 @@ import {
     broadWarning,
     bypassWarning,
     connectionJson,
+    decisionReason,
     defaultParts,
     destination,
     filterConnections,
@@ -51,6 +52,7 @@ import {
     partOptions,
     ruleSentence,
     shareRows,
+    toggleScopePart,
     usableParts,
     withBypass,
     withoutBypass,
@@ -294,9 +296,7 @@ const sentence = computed(() => (selected.value ? ruleSentence(selected.value, p
 const warning = computed(() => (selected.value ? broadWarning(selected.value, parts.value) : ""));
 
 function togglePart(id: MatchPart) {
-    parts.value = parts.value.includes(id)
-        ? parts.value.filter((x) => x !== id)
-        : [...parts.value, id];
+    parts.value = toggleScopePart(parts.value, id);
 }
 
 const matchedRule = computed(() => selected.value?.rule_id ?? null);
@@ -540,19 +540,8 @@ const whyChain = computed(() => {
     <Drawer
         v-model="drawer"
         :title="selected ? exeName(selected.exe) : 'Connection'"
-        :subtitle="selected?.pid ? `PID ${selected.pid}` : undefined"
+        :subtitle="selected ? `${destination(selected)} · port ${selected.dst_port}` : undefined"
     >
-        <template #header-end>
-            <RouteBadge v-if="selected" :action="selected.action" />
-        </template>
-        <div
-            v-if="toast"
-            role="status"
-            class="mb-4 flex items-center gap-2.5 rounded-lg border border-[#2d6b48] bg-[#183324] px-3 py-2.5 text-xs text-[#bff0d4]"
-        >
-            <span class="flex-1">{{ toast.text }}</span>
-            <button type="button" class="text-proxy hover:underline" @click="undo">Undo</button>
-        </div>
         <div
             v-if="error"
             role="alert"
@@ -561,7 +550,8 @@ const whyChain = computed(() => {
             {{ error }}
         </div>
         <template v-if="selected">
-            <div class="flex flex-col gap-4">
+            <div class="flex flex-col gap-5">
+                <!-- 1. what happened, said once -->
                 <div
                     class="flex flex-col gap-1 rounded-lg border p-3"
                     :class="{
@@ -571,233 +561,326 @@ const whyChain = computed(() => {
                             routeOf(selected) === 'block',
                     }"
                 >
-                    <div class="font-[650]">
+                    <div class="flex flex-wrap items-center gap-x-2 font-[650]">
                         {{
                             routeOf(selected) === "proxy"
-                                ? `Sent through ${selected.proxy_id}`
+                                ? `Sent through the proxy “${selected.proxy_id}”`
                                 : routeOf(selected) === "direct"
-                                  ? "Sent directly"
+                                  ? "Sent directly, without a proxy"
                                   : "Blocked"
                         }}
+                        <span class="text-xs font-normal text-soft">
+                            ·
+                            {{
+                                selected.ended_ms
+                                    ? `ended ${ago(selected.ended_ms, live.now)}`
+                                    : "still open"
+                            }}
+                        </span>
                     </div>
                     <div class="text-xs text-soft">
-                        {{
-                            selected.error ??
-                            (selected.ended_ms
-                                ? "This connection has ended."
-                                : "This connection is open.")
-                        }}
+                        {{ selected.error ?? decisionReason(selected) }}
                     </div>
                 </div>
 
-                <div class="flex flex-col gap-2">
-                    <div class="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                        Why this decision
+                <!-- 2. the thing a newcomer came here to do -->
+                <section class="flex flex-col gap-3" aria-labelledby="gzg-rule-title">
+                    <div>
+                        <h3 id="gzg-rule-title" class="m-0 text-sm font-[650]">
+                            Change what happens to this traffic
+                        </h3>
+                        <p class="m-0 mt-0.5 text-xs text-soft">
+                            Make a rule so the same thing is decided for you next time. It applies
+                            to new connections, not to this one.
+                        </p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                        <template v-for="(p, i) in whyChain" :key="i">
-                            <span v-if="i" class="text-muted">→</span>
-                            <RouteBadge v-if="p.route" :action="p.route" />
-                            <span
-                                v-else
-                                class="rounded-[5px] border border-line-strong bg-raised px-2 py-0.5"
-                                :class="p.mono && 'font-mono'"
-                                >{{ p.text }}</span
-                            >
-                        </template>
-                    </div>
-                    <ol class="m-0 list-decimal ps-5 text-xs text-soft">
-                        <li v-for="(t, i) in steps" :key="i">{{ t }}</li>
-                    </ol>
-                    <div v-if="live.verified" class="text-xs text-direct">
-                        Verified: the firewall rules for this are in place.
-                    </div>
-                </div>
 
-                <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
-                    <dt class="text-muted">Executable</dt>
-                    <dd class="m-0 font-mono break-all">{{ selected.exe ?? "unknown" }}</dd>
-                    <dt class="text-muted">Local address</dt>
-                    <dd class="m-0 font-mono">{{ selected.src }}</dd>
-                    <dt class="text-muted">Destination</dt>
-                    <dd class="m-0 font-mono">
-                        {{ selected.dst_ip }}:{{ selected.dst_port }}
-                        {{ selected.proto.toUpperCase() }}
-                    </dd>
-                    <dt class="text-muted">Sent / received</dt>
-                    <dd class="m-0 font-mono">
-                        {{ bytes(selected.bytes_up) }} / {{ bytes(selected.bytes_down) }}
-                    </dd>
-                </dl>
-
-                <div class="flex flex-col gap-2">
-                    <div class="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                        Create a rule
-                    </div>
-                    <div class="text-xs text-soft">Match on (all chosen things must be true):</div>
                     <p
                         v-if="selected.exe && onBypass.includes(selected.exe)"
                         role="status"
-                        class="m-0 text-xs text-warn"
+                        class="m-0 rounded-lg border border-warn-line bg-warn-bg p-2.5 text-xs text-warn"
                     >
-                        {{ exeName(selected.exe) }} is on the bypass list: a rule made here will
+                        {{ exeName(selected.exe) }} is on the bypass list, so a rule made here will
                         have no effect.
                     </p>
-                    <p v-if="selected && nameNote(selected)" class="m-0 text-xs text-warn">
+                    <p
+                        v-if="nameNote(selected)"
+                        class="m-0 rounded-lg border border-warn-line bg-warn-bg p-2.5 text-xs text-warn"
+                    >
                         {{ nameNote(selected) }}
                     </p>
-                    <div class="flex flex-wrap gap-2" role="group" aria-label="Match on">
-                        <button
-                            v-for="o in options"
-                            :key="o.id"
-                            type="button"
-                            :disabled="!!o.unavailable"
-                            :aria-pressed="chosenParts.includes(o.id)"
-                            :title="o.unavailable"
-                            class="flex min-h-9 max-w-full cursor-pointer flex-col items-start rounded-lg border px-3 py-1 text-start text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-45"
-                            :class="
-                                chosenParts.includes(o.id)
-                                    ? 'border-accent bg-accent-soft text-ink'
-                                    : 'border-line-strong bg-raised text-soft hover:border-accent'
-                            "
-                            @click="togglePart(o.id)"
+
+                    <div class="flex flex-col gap-2">
+                        <p id="gzg-match-label" class="m-0 text-xs text-soft">
+                            The rule applies to connections that match everything you tick:
+                        </p>
+                        <div
+                            class="flex flex-wrap gap-2"
+                            role="group"
+                            aria-labelledby="gzg-match-label"
                         >
-                            <span class="flex items-center gap-1 font-semibold">
-                                <IconCheck
-                                    v-if="chosenParts.includes(o.id)"
-                                    class="size-3.5 text-accent"
-                                />
-                                {{ o.label }}
-                            </span>
-                            <span class="max-w-[150px] truncate font-mono text-[11px] text-muted">
-                                {{ o.unavailable ? "not available" : o.value }}
-                            </span>
-                        </button>
+                            <button
+                                v-for="o in options"
+                                :key="o.id"
+                                type="button"
+                                role="checkbox"
+                                :aria-checked="chosenParts.includes(o.id)"
+                                :disabled="!!o.unavailable"
+                                :title="o.unavailable"
+                                class="flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-start text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-45"
+                                :class="
+                                    chosenParts.includes(o.id)
+                                        ? 'border-accent bg-accent-soft text-ink'
+                                        : 'border-line-strong bg-raised text-soft hover:border-accent'
+                                "
+                                @click="togglePart(o.id)"
+                            >
+                                <span
+                                    class="grid size-4 shrink-0 place-items-center rounded border"
+                                    :class="
+                                        chosenParts.includes(o.id)
+                                            ? 'border-accent bg-accent text-accent-ink'
+                                            : 'border-muted bg-page'
+                                    "
+                                    aria-hidden="true"
+                                >
+                                    <IconCheck v-if="chosenParts.includes(o.id)" class="size-3" />
+                                </span>
+                                <span class="flex min-w-0 flex-col">
+                                    <span class="font-semibold">{{ o.label }}</span>
+                                    <span class="truncate font-mono text-[11px] text-soft">
+                                        {{ o.unavailable ? "not available" : o.value }}
+                                    </span>
+                                </span>
+                            </button>
+                        </div>
+
+                        <p
+                            class="m-0 rounded-lg bg-raised px-3 py-2 text-xs text-ink"
+                            aria-live="polite"
+                        >
+                            <span class="text-soft">The rule covers:</span> {{ sentence }}
+                        </p>
+                        <p v-if="warning" role="alert" class="m-0 text-xs text-warn">
+                            {{ warning }}
+                        </p>
                     </div>
-                    <p class="m-0 rounded-lg bg-raised px-3 py-2 text-xs text-soft">
-                        {{ sentence }}
+
+                    <p class="m-0 text-xs text-soft">
+                        Next, use the buttons at the bottom: <b class="text-ink">Send via</b> uses
+                        one of your proxies, <b class="text-ink">Allow direct</b> skips the proxy,
+                        <b class="text-ink">Block</b> cuts it off. The rule is saved at once and
+                        Undo appears right after.
                     </p>
-                    <p v-if="warning" role="alert" class="m-0 text-xs text-warn">{{ warning }}</p>
-                    <div class="flex flex-wrap gap-2">
-                        <Btn
-                            v-for="p in live.status?.proxies ?? []"
-                            :key="p.proxy.id"
-                            tone="proxy"
-                            :loading="saving === `via ${p.proxy.name}`"
-                            :disabled="!chosenParts.length"
-                            @click="
-                                makeRule(
-                                    { type: 'proxy', proxy_id: p.proxy.id },
-                                    `via ${p.proxy.name}`,
-                                )
-                            "
-                        >
-                            Via {{ p.proxy.name }}
-                        </Btn>
-                        <Btn
-                            tone="direct"
-                            :loading="saving === 'direct'"
-                            :disabled="!chosenParts.length"
-                            @click="makeRule({ type: 'direct' }, 'direct')"
-                            >Allow direct</Btn
-                        >
-                        <Btn
-                            tone="danger"
-                            :loading="saving === 'block'"
-                            :disabled="!chosenParts.length"
-                            @click="makeRule({ type: 'block' }, 'block')"
-                            >Block</Btn
-                        >
-                    </div>
-                    <div class="flex flex-col gap-2 border-t border-line pt-3">
-                        <div class="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                            Hide from this list
-                        </div>
-                        <p class="m-0 text-xs text-soft">
-                            Only the list is tidied: these connections are still captured and still
-                            follow your rules. Bring them back from the Hidden badge.
-                        </p>
-                        <div class="flex flex-wrap gap-2">
-                            <Btn
-                                v-for="o in hideOptions(selected)"
-                                :key="o.kind + o.value"
-                                size="sm"
-                                :icon="IconEyeOff"
-                                @click="hide({ kind: o.kind, value: o.value })"
-                            >
-                                {{ o.label }}
-                            </Btn>
-                        </div>
-                    </div>
-                    <div v-if="selected.exe" class="flex flex-col gap-2 border-t border-line pt-3">
-                        <div class="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                            Never capture this program
-                        </div>
-                        <p v-if="onBypass.includes(selected.exe)" class="m-0 text-xs text-soft">
-                            {{ exeName(selected.exe) }} is on the bypass list, so it is never
-                            captured and the rules above do not apply to it.
-                            <RouterLink
-                                :to="{ name: 'settings' }"
-                                class="text-accent hover:underline"
-                            >
-                                Remove it in Settings
-                            </RouterLink>
-                        </p>
-                        <template v-else>
-                            <p class="m-0 text-xs text-soft">
-                                For the proxy program itself (sing-box, xray). It then skips every
-                                rule.
-                            </p>
-                            <Btn
-                                v-if="!bypassConfirm"
-                                size="sm"
-                                class="self-start"
-                                @click="bypassConfirm = true"
-                            >
-                                Add {{ exeName(selected.exe) }} to bypass…
-                            </Btn>
-                            <div
-                                v-else
-                                role="alert"
-                                class="flex flex-col gap-2 rounded-lg border border-line-strong bg-raised p-3"
-                            >
-                                <p class="m-0 text-xs text-warn">
-                                    {{ bypassWarning(selected.exe) }}
-                                </p>
-                                <p class="m-0 font-mono text-[11px] break-all text-muted">
-                                    {{ selected.exe }}
-                                </p>
-                                <div class="flex gap-2">
-                                    <Btn
-                                        size="sm"
-                                        tone="danger"
-                                        :loading="bypassSaving"
-                                        @click="addBypass"
+                </section>
+
+                <!-- 3. everything technical, folded -->
+                <details class="group rounded-lg border border-line">
+                    <summary
+                        class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[13px] font-semibold [&::-webkit-details-marker]:hidden"
+                    >
+                        <IconChevronRight
+                            class="size-4 text-soft transition-transform group-open:rotate-90"
+                        />
+                        Details and why it was decided this way
+                    </summary>
+                    <div class="flex flex-col gap-4 border-t border-line p-3">
+                        <div class="flex flex-col gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                <template v-for="(p, i) in whyChain" :key="i">
+                                    <span v-if="i" class="text-muted" aria-hidden="true">→</span>
+                                    <RouteBadge v-if="p.route" :action="p.route" />
+                                    <span
+                                        v-else
+                                        class="rounded-[5px] border border-line-strong bg-raised px-2 py-0.5"
+                                        :class="p.mono && 'font-mono'"
+                                        >{{ p.text }}</span
                                     >
-                                        Add to bypass
-                                    </Btn>
-                                    <Btn size="sm" @click="bypassConfirm = false">Cancel</Btn>
-                                </div>
+                                </template>
                             </div>
-                        </template>
+                            <ol class="m-0 list-decimal ps-5 text-xs text-soft">
+                                <li v-for="(t, i) in steps" :key="i">{{ t }}</li>
+                            </ol>
+                            <div v-if="live.verified" class="text-xs text-direct">
+                                The firewall rules for this are in place.
+                            </div>
+                        </div>
+                        <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
+                            <dt class="text-muted">Program</dt>
+                            <dd class="m-0 font-mono break-all">
+                                {{ selected.exe ?? "not known" }}
+                                <template v-if="selected.pid"> (PID {{ selected.pid }})</template>
+                            </dd>
+                            <dt class="text-muted">From</dt>
+                            <dd class="m-0 font-mono">{{ selected.src }}</dd>
+                            <dt class="text-muted">To</dt>
+                            <dd class="m-0 font-mono">
+                                {{ selected.dst_ip }}:{{ selected.dst_port }}
+                                {{ selected.proto.toUpperCase() }}
+                            </dd>
+                            <dt class="text-muted">Sent / received</dt>
+                            <dd class="m-0 font-mono">
+                                {{ bytes(selected.bytes_up) }} / {{ bytes(selected.bytes_down) }}
+                            </dd>
+                        </dl>
+                        <div class="flex flex-wrap gap-2">
+                            <Btn size="sm" :icon="IconCopy" @click="copy(selected.dst_ip)"
+                                >Copy IP</Btn
+                            >
+                            <Btn
+                                v-if="selected.dst_domain"
+                                size="sm"
+                                :icon="IconCopy"
+                                @click="copy(selected.dst_domain)"
+                                >Copy domain</Btn
+                            >
+                            <Btn size="sm" :icon="IconCopy" @click="copy(connectionJson(selected))"
+                                >Copy as JSON</Btn
+                            >
+                        </div>
                     </div>
-                    <div class="flex flex-wrap gap-2">
-                        <Btn size="sm" :icon="IconCopy" @click="copy(selected.dst_ip)">Copy IP</Btn>
-                        <Btn
-                            v-if="selected.dst_domain"
-                            size="sm"
-                            :icon="IconCopy"
-                            @click="copy(selected.dst_domain)"
-                            >Copy domain</Btn
+                </details>
+
+                <!-- 4. rarely needed -->
+                <details class="group rounded-lg border border-line">
+                    <summary
+                        class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[13px] font-semibold [&::-webkit-details-marker]:hidden"
+                    >
+                        <IconChevronRight
+                            class="size-4 text-soft transition-transform group-open:rotate-90"
+                        />
+                        More options
+                    </summary>
+                    <div class="flex flex-col gap-4 border-t border-line p-3">
+                        <div class="flex flex-col gap-2">
+                            <div class="text-xs font-semibold text-ink">Hide from this list</div>
+                            <p class="m-0 text-xs text-soft">
+                                Only tidies the list. These connections are still captured and still
+                                follow your rules. Bring them back from the Hidden badge.
+                            </p>
+                            <div class="flex flex-wrap gap-2">
+                                <Btn
+                                    v-for="o in hideOptions(selected)"
+                                    :key="o.kind + o.value"
+                                    size="sm"
+                                    :icon="IconEyeOff"
+                                    @click="hide({ kind: o.kind, value: o.value })"
+                                >
+                                    {{ o.label }}
+                                </Btn>
+                            </div>
+                        </div>
+                        <div
+                            v-if="selected.exe"
+                            class="flex flex-col gap-2 border-t border-line pt-3"
                         >
-                        <Btn size="sm" :icon="IconCopy" @click="copy(connectionJson(selected))"
-                            >Copy as JSON</Btn
-                        >
+                            <div class="text-xs font-semibold text-ink">
+                                Never capture this program
+                            </div>
+                            <p v-if="onBypass.includes(selected.exe)" class="m-0 text-xs text-soft">
+                                {{ exeName(selected.exe) }} is on the bypass list, so it is never
+                                captured and rules do not apply to it.
+                                <RouterLink
+                                    :to="{ name: 'settings' }"
+                                    class="text-accent hover:underline"
+                                >
+                                    Remove it in Settings
+                                </RouterLink>
+                            </p>
+                            <template v-else>
+                                <p class="m-0 text-xs text-soft">
+                                    Only for the proxy program itself (sing-box, xray). It then
+                                    skips every rule.
+                                </p>
+                                <Btn
+                                    v-if="!bypassConfirm"
+                                    size="sm"
+                                    class="self-start"
+                                    @click="bypassConfirm = true"
+                                >
+                                    Add {{ exeName(selected.exe) }} to bypass…
+                                </Btn>
+                                <div
+                                    v-else
+                                    role="alert"
+                                    class="flex flex-col gap-2 rounded-lg border border-line-strong bg-raised p-3"
+                                >
+                                    <p class="m-0 text-xs text-warn">
+                                        {{ bypassWarning(selected.exe) }}
+                                    </p>
+                                    <p class="m-0 font-mono text-[11px] break-all text-muted">
+                                        {{ selected.exe }}
+                                    </p>
+                                    <div class="flex gap-2">
+                                        <Btn
+                                            size="sm"
+                                            tone="danger"
+                                            :loading="bypassSaving"
+                                            @click="addBypass"
+                                        >
+                                            Add to bypass
+                                        </Btn>
+                                        <Btn size="sm" @click="bypassConfirm = false">Cancel</Btn>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
                     </div>
-                </div>
+                </details>
             </div>
         </template>
         <div v-else-if="!error" class="text-muted">Loading…</div>
+
+        <!-- always in reach: the answer to step 2 -->
+        <template v-if="selected" #footer>
+            <div
+                v-if="toast"
+                role="status"
+                aria-live="polite"
+                class="mb-3 flex items-center gap-2.5 rounded-lg border border-[#2d6b48] bg-[#183324] px-3 py-2.5 text-xs text-[#bff0d4]"
+            >
+                <span class="flex-1">{{ toast.text }}</span>
+                <button type="button" class="text-proxy hover:underline" @click="undo">Undo</button>
+            </div>
+            <div class="mb-2 text-xs font-semibold text-ink">
+                {{
+                    chosenParts.length
+                        ? "What should happen to it? This creates the rule."
+                        : "Tick at least one thing above to cover."
+                }}
+            </div>
+            <div class="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(130px,1fr))]">
+                <Btn
+                    v-for="p in live.status?.proxies ?? []"
+                    :key="p.proxy.id"
+                    tone="proxy"
+                    class="!h-11"
+                    :loading="saving === `via ${p.proxy.name}`"
+                    :disabled="!chosenParts.length"
+                    @click="
+                        makeRule({ type: 'proxy', proxy_id: p.proxy.id }, `via ${p.proxy.name}`)
+                    "
+                >
+                    Send via {{ p.proxy.name }}
+                </Btn>
+                <Btn
+                    tone="direct"
+                    class="!h-11"
+                    :loading="saving === 'direct'"
+                    :disabled="!chosenParts.length"
+                    @click="makeRule({ type: 'direct' }, 'direct')"
+                    >Allow direct</Btn
+                >
+                <Btn
+                    tone="danger"
+                    class="!h-11 !border-[#6b2d2d] !bg-[rgba(255,107,107,0.1)] font-semibold"
+                    :loading="saving === 'block'"
+                    :disabled="!chosenParts.length"
+                    @click="makeRule({ type: 'block' }, 'block')"
+                    >Block</Btn
+                >
+            </div>
+        </template>
     </Drawer>
 
     <Modal v-model="hiddenDialog" title="Hidden from the list">

@@ -4,6 +4,7 @@ import {
     broadWarning,
     bypassWarning,
     connectionJson,
+    decisionReason,
     defaultParts,
     destination,
     filterConnections,
@@ -14,6 +15,7 @@ import {
     partOptions,
     ruleSentence,
     shareRows,
+    toggleScopePart,
     usableParts,
     withBypass,
     withoutBypass,
@@ -242,5 +244,25 @@ describe("bypass list edits", () => {
         const w = bypassWarning("/usr/bin/curl");
         expect(w).toMatch(/curl will always go direct/);
         expect(w).toMatch(/Allow direct/);
+    });
+});
+
+describe("ticking match parts", () => {
+    it("never keeps a name and its sub-domains at the same time", () => {
+        expect(toggleScopePart(["app", "domain"], "suffix")).toEqual(["app", "suffix"]);
+        expect(toggleScopePart(["suffix"], "domain")).toEqual(["domain"]);
+        expect(toggleScopePart(["app"], "port")).toEqual(["app", "port"]);
+        expect(toggleScopePart(["app", "port"], "port")).toEqual(["app"]);
+    });
+});
+
+describe("why it was decided", () => {
+    const trace = (...steps: string[]) => steps.map((step) => ({ step })) as never;
+    it("names the real reason in words", () => {
+        expect(decisionReason(c({ trace: trace("bypass") }))).toMatch(/bypass list/);
+        expect(decisionReason(c({ trace: trace("lan_bypass") }))).toMatch(/local network/);
+        expect(decisionReason(c({ trace: trace("proxy_down") }))).toMatch(/proxy is down/);
+        expect(decisionReason(c({ rule_id: "r7" }))).toMatch(/one of your rules/i);
+        expect(decisionReason(c({ rule_id: null }))).toMatch(/default action/);
     });
 });

@@ -133,6 +133,25 @@ export function ruleSentence(c: Connection, parts: MatchPart[]): string {
     return `${who}${dest}${tail}.`;
 }
 
+/** Turn one part on or off. A name and "name and sub-domains" say the same thing twice, so choosing one drops the other. */
+export function toggleScopePart(parts: MatchPart[], id: MatchPart): MatchPart[] {
+    if (parts.includes(id)) return parts.filter((x) => x !== id);
+    const rival = id === "domain" ? "suffix" : id === "suffix" ? "domain" : null;
+    return [...parts.filter((x) => x !== rival), id];
+}
+
+/** One sentence on why the daemon decided this way, for the top of the panel (the full trace stays under Details). */
+export function decisionReason(c: Connection): string {
+    const steps = (c.trace ?? []) as unknown as Array<Record<string, unknown>>;
+    const has = (name: string) => steps.some((t) => t.step === name);
+    if (has("bypass")) return "This program is on the bypass list, so no rule was checked.";
+    if (has("lan_bypass")) return "The address is on your local network, so it went out directly.";
+    if (has("proxy_down"))
+        return "The proxy is down, so it was blocked instead of going out unprotected.";
+    if (c.rule_id) return "One of your rules matched it. Open Details to see which.";
+    return "No rule matched, so the profile's default action applied.";
+}
+
 /** A rule on only the port or only the protocol catches a lot of unrelated traffic: warn before it is created. */
 export function broadWarning(c: Connection, parts: MatchPart[]): string {
     const chosen = new Set(usableParts(c, parts));
