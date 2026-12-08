@@ -19,7 +19,7 @@
 | `gzg conns [--limit N]` | اتصال‌های اخیر |
 | `gzg why <id>` | چرا یک اتصال این تصمیم را گرفت |
 | `gzg dns status \| log \| query \| provider \| route \| fallback \| scope \| block-dot \| block-known-doh \| intercept \| ca` | DNS |
-| `gzg set ipv6 block\|pass` / `kill-switch on\|off` / `lan-bypass on\|off` | کلیدهای امنیتی |
+| `gzg set ipv6 block\|pass` / `kill-switch on\|off` / `lan-bypass on\|off` / `containers on\|off` | کلیدهای امنیتی |
 | `gzg leak-test` | اجرای تست‌های نشت |
 | `gzg auth info \| set-password \| totp-enroll \| totp-confirm \| totp-disable` | ورود به وب / API |
 | `gzg config` | کل پیکربندی به‌صورت JSON |

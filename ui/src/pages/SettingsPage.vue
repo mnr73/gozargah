@@ -260,6 +260,24 @@ async function disableTotp() {
                     </div>
                 </div>
             </div>
+            <div class="flex items-start gap-3">
+                <Switch
+                    :model-value="settings?.capture_containers ?? false"
+                    label="Capture containers (experimental)"
+                    class="mt-0.5"
+                    @update:model-value="patch({ capture_containers: $event }, 'Saved.')"
+                />
+                <div>
+                    <div class="text-sm font-semibold">Capture containers (experimental)</div>
+                    <div class="text-xs text-muted">
+                        Also route the traffic of Docker and Podman containers through your rules.
+                        Traffic between containers, to this machine and to the local network is left
+                        alone. While capture is on, a container's traffic to the internet is cut off
+                        instead of going out directly if Gozargah stops. IPv6 of containers is not
+                        covered.
+                    </div>
+                </div>
+            </div>
             <Field
                 label="Local port"
                 for="st-port"

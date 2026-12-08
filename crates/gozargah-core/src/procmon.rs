@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::io;
-use std::net::SocketAddrV4;
+use std::net::{Ipv4Addr, SocketAddrV4};
 use std::os::unix::fs::MetadataExt;
 use std::sync::Mutex;
 
@@ -19,6 +19,35 @@ use crate::model::Proto;
 pub struct SockInfo {
     pub uid: u32,
     pub inode: u64,
+}
+
+/// The application name given to traffic that comes from a container. Match it with `name=docker-container`.
+pub const CONTAINER_APP: &str = "docker-container";
+
+/// True when `ip` is configured on one of this machine's interfaces.
+pub fn is_local_addr(ip: std::net::Ipv4Addr) -> bool {
+    let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
+    // SAFETY: getifaddrs fills `list` with a linked list that freeifaddrs releases; it is only read in between
+    if unsafe { libc::getifaddrs(&mut list) } != 0 {
+        return true; // cannot tell: keep the old "unknown" rather than call a host process a container
+    }
+    let mut found = false;
+    let mut cur = list;
+    while !cur.is_null() {
+        // SAFETY: `cur` is a node of the list above
+        let a = unsafe { &*cur };
+        if !a.ifa_addr.is_null() && i32::from(unsafe { (*a.ifa_addr).sa_family }) == libc::AF_INET {
+            let sin = a.ifa_addr as *const libc::sockaddr_in;
+            let v = Ipv4Addr::from(u32::from_be(unsafe { (*sin).sin_addr.s_addr }));
+            if v == ip {
+                found = true;
+                break;
+            }
+        }
+        cur = a.ifa_next;
+    }
+    unsafe { libc::freeifaddrs(list) };
+    found
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -177,6 +206,15 @@ impl ProcMon {
     /// Blocking. Call from `spawn_blocking`.
     pub fn identify(&self, proto: Proto, src: SocketAddrV4, dst: SocketAddrV4) -> ProcInfo {
         let Ok(Some(info)) = sock_diag(proto, src, dst) else {
+            // no socket on this machine owns the connection. When its source address is not ours either, it did not
+            // start here: it is a container (or another machine behind a bridge) and gets a name of its own, so rules
+            // can tell it from a host process that just could not be identified
+            if !is_local_addr(*src.ip()) {
+                return ProcInfo {
+                    exe: Some(CONTAINER_APP.into()),
+                    ..Default::default()
+                };
+            }
             return ProcInfo::default();
         };
         let mut p = ProcInfo {
@@ -287,6 +325,25 @@ pub fn read_cmdline(pid: u32) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_addresses_of_this_machine_are_local() {
+        assert!(is_local_addr(Ipv4Addr::LOCALHOST));
+        // a documentation address (RFC 5737) is never configured on a host
+        assert!(!is_local_addr(Ipv4Addr::new(192, 0, 2, 77)));
+    }
+
+    #[test]
+    fn a_connection_from_a_foreign_source_with_no_socket_is_a_container() {
+        let pm = ProcMon::default();
+        let p = pm.identify(
+            Proto::Tcp,
+            "192.0.2.77:40000".parse().unwrap(),
+            "192.0.2.9:443".parse().unwrap(),
+        );
+        assert_eq!(p.exe.as_deref(), Some(CONTAINER_APP));
+        assert_eq!(p.pid, None);
+    }
+
     use super::*;
     use std::net::{TcpListener, TcpStream, UdpSocket};
 

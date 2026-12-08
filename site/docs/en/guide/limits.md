@@ -20,6 +20,17 @@
 - Capture changes the routing for the whole machine, so test on a computer you can reach before using a remote
   server, and keep console access there.
 
+## Containers (experimental)
+
+`gzg set containers on` sends the traffic of Docker and Podman containers through the rules too (TCP and UDP). Off by default.
+
+- Traffic between containers, to the machine itself and to the local network is left alone. Published ports (`docker -p`) keep working.
+- If Gozargah stops, a container's traffic is **cut off**, not sent out directly.
+- Container traffic is shown as the application **`docker-container`** (not "unknown"); a `name=docker-container` rule selects all containers at once. Telling one container from another is only possible with domain, IP and port rules for now.
+- A container's DNS is **not encrypted**; it follows the rules like other traffic.
+- IPv6 of containers is not covered.
+- Not yet verified against a real Docker daemon; if something is wrong, `gzg set containers off` or `sudo /usr/lib/gozargah/panic-reset.sh`.
+
 ## Not part of Gozargah
 
 VLESS, VMess, Trojan, Shadowsocks, subscription management and VPN server features are outside the scope. Use your

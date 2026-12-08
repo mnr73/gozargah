@@ -134,6 +134,8 @@ enum SetCmd {
     KillSwitch { state: String },
     /// on | off
     LanBypass { state: String },
+    /// EXPERIMENTAL: also capture the traffic of Docker / Podman containers. on | off
+    Containers { state: String },
 }
 
 #[derive(Subcommand)]
@@ -544,6 +546,7 @@ async fn main() -> Result<()> {
                     })
                 }
                 SetCmd::LanBypass { state } => p.lan_bypass = Some(onoff(state)?),
+                SetCmd::Containers { state } => p.capture_containers = Some(onoff(state)?),
             }
             let d = ask(&cli, Request::Settings { patch: p }).await?;
             if !out(&cli, &d) {

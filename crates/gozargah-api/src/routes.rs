@@ -798,7 +798,7 @@ async fn security_get(State(st): State<ApiState>) -> Json<Value> {
     Json(json!({
         "verified": s["security"], "features": s["features"], "leak_tests": s["leak_tests"],
         "settings": {
-            "ipv6": cfg.settings.ipv6, "kill_switch": cfg.settings.kill_switch, "lan_bypass": cfg.settings.lan_bypass,
+            "ipv6": cfg.settings.ipv6, "kill_switch": cfg.settings.kill_switch, "lan_bypass": cfg.settings.lan_bypass, "capture_containers": cfg.settings.capture_containers,
             "bypass_exes": cfg.settings.bypass_exes,
             "dns": {"block_dot": cfg.settings.dns.block_dot, "block_known_doh": cfg.settings.dns.block_known_doh, "fallback_plain": cfg.settings.dns.fallback_plain},
         },

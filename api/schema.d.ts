@@ -903,6 +903,8 @@ export interface components {
         Settings: {
             enabled: boolean;
             lan_bypass: boolean;
+            /** @description EXPERIMENTAL. Also capture the traffic of Docker/Podman containers. */
+            capture_containers?: boolean;
             /** @enum {string} */
             ipv6: "block" | "pass";
             /** @enum {string} */
@@ -929,6 +931,8 @@ export interface components {
         };
         SettingsPatch: {
             lan_bypass?: boolean;
+            /** @description EXPERIMENTAL. Also capture the traffic of Docker/Podman containers. */
+            capture_containers?: boolean;
             /** @enum {string} */
             ipv6?: "block" | "pass";
             /** @enum {string} */

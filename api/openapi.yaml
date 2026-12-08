@@ -731,6 +731,7 @@ components:
       properties:
         enabled: {type: boolean}
         lan_bypass: {type: boolean}
+        capture_containers: {type: boolean, description: "EXPERIMENTAL. Also capture the traffic of Docker/Podman containers."}
         ipv6: {type: string, enum: [block, pass]}
         kill_switch: {type: string, enum: ["on", "off"]}
         listen_port: {type: integer}
@@ -750,6 +751,7 @@ components:
       type: object
       properties:
         lan_bypass: {type: boolean}
+        capture_containers: {type: boolean, description: "EXPERIMENTAL. Also capture the traffic of Docker/Podman containers."}
         ipv6: {type: string, enum: [block, pass]}
         kill_switch: {type: string, enum: ["on", "off"]}
         listen_port: {type: integer}

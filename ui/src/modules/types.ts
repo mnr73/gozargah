@@ -37,6 +37,7 @@ export interface Features {
     doh_block: boolean;
     kill_switch: boolean;
     ipv6_block: boolean;
+    container_capture: boolean;
     dns_leak_packets: number;
     ipv6_block_packets: number;
     ks_packets: number;

@@ -44,6 +44,7 @@ struct Serving {
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SettingsPatch {
     pub lan_bypass: Option<bool>,
+    pub capture_containers: Option<bool>,
     pub ipv6: Option<crate::model::Ipv6Mode>,
     pub kill_switch: Option<crate::model::KillSwitch>,
     pub listen_port: Option<u16>,
@@ -597,6 +598,9 @@ impl App {
             let s = &mut c.settings;
             if let Some(v) = p.lan_bypass {
                 s.lan_bypass = v;
+            }
+            if let Some(v) = p.capture_containers {
+                s.capture_containers = v;
             }
             if let Some(v) = p.ipv6 {
                 s.ipv6 = v;

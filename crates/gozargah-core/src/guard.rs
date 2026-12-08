@@ -32,6 +32,14 @@ pub const C_DOT: &str = "gzg-dot";
 pub const C_DOH: &str = "gzg-doh";
 pub const C_KS: &str = "gzg-ks";
 pub const C_V6: &str = "gzg-v6";
+pub const C_CT: &str = "gzg-ct";
+
+/// Interfaces that carry container traffic: the default Docker / Podman bridge and user-defined networks
+/// (`br-<hash>`, Compose). Matched by name, so a network created later is covered without re-applying.
+const CT_IFACES: &str = r#"{ "docker0", "br-*", "podman*", "cni-podman*" }"#;
+/// Destinations a container must be able to reach WITHOUT the proxy: other containers, the host, the LAN.
+const CT_LOCAL4: &str =
+    "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255";
 
 /// The complete nft script for the given settings. Pure: tested without root.
 pub fn render_ruleset(s: &Settings) -> String {
@@ -49,6 +57,10 @@ pub fn render_ruleset(s: &Settings) -> String {
         "table inet {TABLE}\ndelete table inet {TABLE}\ntable inet {TABLE} {{\n  chain ctinit {{\n    type filter hook output priority raw; policy accept;\n    ct state invalid return\n  }}\n  chain out {{\n    type route hook output priority mangle; policy accept;\n    meta mark {byp} return\n    ip daddr 127.0.0.0/8 return\n    fib daddr type local return\n{lan_return}{dns_skip}    ct mark {cap} meta mark set {cap} return\n    ct state != new return\n    meta l4proto tcp tcp flags & (syn | ack) != syn return\n    meta l4proto {{ tcp, udp }} meta mark set {cap} ct mark set {cap}\n  }}\n  chain pre {{\n    type filter hook prerouting priority mangle; policy accept;\n    meta mark {cap} meta l4proto {{ tcp, udp }} tproxy ip to :{port}\n  }}\n",
         port = s.listen_port,
     );
+
+    if s.capture_containers {
+        out.push_str(&container_chains(s));
+    }
 
     if dns {
         out.push_str(&format!(
@@ -89,6 +101,32 @@ pub fn render_ruleset(s: &Settings) -> String {
     }
     out.push_str("}\n");
     out
+}
+
+/// The extra chain of "capture containers". Packets of a container enter the host over a bridge, so they are caught in
+/// `prerouting` (our `out` chain only sees packets the host itself sends).
+///
+/// TCP and UDP from a container interface to a destination OUTSIDE the private ranges go to the same transparent
+/// listener as the host's own traffic. Container to container, container to the host and the LAN are left alone.
+/// Replies (`ct direction reply`) are never touched: the answer of a published port (`docker -p`) to a client on the
+/// internet leaves through the same bridge and must not be proxied.
+///
+/// Fail-closed: with the daemon gone there is no listener behind the TPROXY rule, so the packet dies instead of leaving
+/// directly (tested in the lab with the daemon killed; no separate drop rule is needed).
+///
+/// DNS of a container is ordinary port-53 traffic: it follows the rules like any other connection and is NOT encrypted
+/// by DoH. (Redirecting it to the internal resolver does not work: that listens on 127.0.0.1 only.)
+fn container_chains(s: &Settings) -> String {
+    let (cap, byp) = (format!("0x{CAPTURE_MARK:x}"), format!("0x{BYPASS_MARK:x}"));
+    let local = if s.lan_bypass {
+        CT_LOCAL4
+    } else {
+        "127.0.0.0/8"
+    };
+    format!(
+        "  chain ctpre {{\n    type filter hook prerouting priority mangle; policy accept;\n    iifname != {CT_IFACES} return\n    ct direction reply return\n    meta mark {byp} return\n    ip daddr {{ {local} }} return\n    fib daddr type local return\n    meta l4proto {{ tcp, udp }} meta mark set {cap} tproxy ip to :{port} counter comment \"{C_CT}\"\n  }}\n",
+        port = s.listen_port,
+    )
 }
 
 /// Replace `packets N bytes M` so two listings of the same rules compare equal while traffic flows.
@@ -133,6 +171,8 @@ pub struct Features {
     pub doh_block: bool,
     pub kill_switch: bool,
     pub ipv6_block: bool,
+    /// Container traffic is caught (`prerouting` chain present) and cut off when the daemon is gone.
+    pub container_capture: bool,
     pub dns_leak_packets: u64,
     pub ipv6_block_packets: u64,
     pub ks_packets: u64,
@@ -147,6 +187,7 @@ pub fn features_from(listing: &str) -> Features {
         doh_block: has(C_DOH),
         kill_switch: has(C_KS),
         ipv6_block: has(C_V6),
+        container_capture: has(C_CT),
         dns_leak_packets: counter_for(listing, C_DNS_LEAK),
         ipv6_block_packets: counter_for(listing, C_V6),
         ks_packets: counter_for(listing, C_KS),
@@ -390,6 +431,34 @@ mod tests {
 
     fn s() -> Settings {
         Settings::default()
+    }
+
+    #[test]
+    fn container_capture_is_off_by_default_and_only_catches_bridges_and_new_packets() {
+        assert!(!render_ruleset(&s()).contains("ctpre"));
+        let on = render_ruleset(&Settings {
+            capture_containers: true,
+            ..s()
+        });
+        let chain = on.split("chain ctpre").nth(1).expect("ctpre chain");
+        let chain = chain.split("\n  }").next().unwrap();
+        assert!(chain.contains("hook prerouting"));
+        assert!(chain.contains("iifname != { \"docker0\", \"br-*\"")); // only bridges
+        assert!(chain.contains("ct direction reply return")); // docker -p answers
+        assert!(chain.contains("fib daddr type local return")); // the host itself
+        assert!(chain.contains("tproxy ip to :7890"));
+        // the private ranges are left alone only while lan_bypass is on
+        assert!(chain.contains("172.16.0.0/12"));
+        let strict = render_ruleset(&Settings {
+            capture_containers: true,
+            lan_bypass: false,
+            ..s()
+        });
+        assert!(!strict
+            .split("chain ctpre")
+            .nth(1)
+            .unwrap()
+            .contains("172.16.0.0/12"));
     }
 
     #[test]
