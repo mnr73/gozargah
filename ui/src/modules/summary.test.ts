@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bars, counts, mergeConnections, protection, windowed } from "./summary";
+import { applyOpenBytes, bars, counts, mergeConnections, protection, windowed } from "./summary";
 import type { Connection, Status } from "./types";
 
 const conn = (id: number, type: "proxy" | "direct" | "block", ended = false) =>
@@ -87,5 +87,35 @@ describe("windowed history", () => {
         const recent = [conn(9, "direct", true), conn(8, "direct", true)];
         const open = [conn(8, "direct", true), conn(2, "proxy")];
         expect(mergeConnections(recent, open).map((c) => c.id)).toEqual([9, 8, 2]);
+    });
+});
+
+describe("fresh bytes of open connections", () => {
+    const row = (over: Partial<Connection>): Connection =>
+        ({
+            id: 1,
+            bytes_up: 0,
+            bytes_down: 0,
+            started_ms: 0,
+            ended_ms: null,
+            ...over,
+        }) as Connection;
+
+    it("copies the new counts into the rows that are still open", () => {
+        const list = [row({ id: 2 }), row({ id: 1 })];
+        const out = applyOpenBytes(list, [row({ id: 2, bytes_up: 9, bytes_down: 4 })]);
+        expect(out[0]).toMatchObject({ id: 2, bytes_up: 9, bytes_down: 4 });
+        expect(out[1]).toBe(list[1]);
+    });
+
+    it("leaves a row that has ended alone: its close event carries the final numbers", () => {
+        const list = [row({ id: 1, ended_ms: 5, bytes_up: 3, bytes_down: 3 })];
+        expect(applyOpenBytes(list, [row({ id: 1, bytes_up: 99 })])).toBe(list);
+    });
+
+    it("returns the very same array when nothing changed, so a quiet poll does not redraw", () => {
+        const list = [row({ id: 1, bytes_up: 5 })];
+        expect(applyOpenBytes(list, [row({ id: 1, bytes_up: 5 })])).toBe(list);
+        expect(applyOpenBytes(list, [])).toBe(list);
     });
 });

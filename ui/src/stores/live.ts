@@ -10,7 +10,7 @@ import { computed, ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
 
 import { type Lookup, proxyName } from "@/modules/names";
-import { mergeConnections, windowed } from "@/modules/summary";
+import { applyOpenBytes, mergeConnections, windowed } from "@/modules/summary";
 import { ApiError, api, openEvents } from "@/modules/transport";
 import type {
     Connection,
@@ -68,6 +68,16 @@ export const useLiveStore = defineStore("live", () => {
             api<ConnectionPage>("GET", `/connections?limit=${MAX_CONNS}&open=true`),
         ]);
         conns.value = mergeConnections(recent.items as Connection[], open.items as Connection[]);
+    }
+
+    /**
+     * The stream only carries a connection's bytes when it closes, so a connection that is still open would look
+     * silent. Asking for just the open ones is cheap (a few dozen rows) and keeps the byte counts honest.
+     */
+    async function refreshOpen() {
+        if (paused.value) return;
+        const open = await api<ConnectionPage>("GET", `/connections?limit=${MAX_CONNS}&open=true`);
+        conns.value = applyOpenBytes(conns.value, open.items as Connection[]);
     }
 
     async function loadDns() {
@@ -332,6 +342,7 @@ export const useLiveStore = defineStore("live", () => {
         stop,
         loadStatus,
         loadConns,
+        refreshOpen,
         loadDns,
         loadAll,
         loadNames,

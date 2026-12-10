@@ -92,3 +92,22 @@ export function mergeConnections(a: Connection[], b: Connection[]): Connection[]
     const seen = new Set(a.map((c) => c.id));
     return [...a, ...b.filter((c) => !seen.has(c.id))].sort((x, y) => y.id - x.id);
 }
+
+/**
+ * The bytes of a connection that is still open only reach the page when it closes. This takes the byte counts of the
+ * open connections as the daemon has them now and puts them into the rows the page holds. A row that already ended
+ * here, or that the daemon no longer lists as open, is left alone: the close event brings its final numbers.
+ * Returns the SAME array when nothing changed, so a quiet poll does not redraw the list.
+ */
+export function applyOpenBytes(list: Connection[], open: Connection[]): Connection[] {
+    const fresh = new Map(open.map((c) => [c.id, c]));
+    let changed = false;
+    const next = list.map((c) => {
+        if (c.ended_ms != null) return c;
+        const f = fresh.get(c.id);
+        if (!f || (f.bytes_up === c.bytes_up && f.bytes_down === c.bytes_down)) return c;
+        changed = true;
+        return { ...c, bytes_up: f.bytes_up, bytes_down: f.bytes_down };
+    });
+    return changed ? next : list;
+}

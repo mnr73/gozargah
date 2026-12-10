@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    NO_REPLY_MS,
     broadWarning,
     bypassWarning,
     connectionJson,
+    countTrouble,
     decisionReason,
     defaultParts,
     destination,
@@ -16,6 +18,9 @@ import {
     ruleSentence,
     shareRows,
     toggleScopePart,
+    troubleHint,
+    troubleOf,
+    troubleText,
     usableParts,
     withBypass,
     withoutBypass,
@@ -264,5 +269,99 @@ describe("why it was decided", () => {
         expect(decisionReason(c({ trace: trace("proxy_down") }))).toMatch(/proxy is down/);
         expect(decisionReason(c({ rule_id: "r7" }))).toMatch(/one of your rules/i);
         expect(decisionReason(c({ rule_id: null }))).toMatch(/default action/);
+    });
+});
+
+describe("connections that are not working", () => {
+    const NOW = 1_000_000;
+    const T = NO_REPLY_MS;
+    const tcp = (over: Partial<Connection>) =>
+        c({
+            proto: "tcp",
+            bytes_up: 600,
+            bytes_down: 0,
+            started_ms: NOW - T - 1,
+            ended_ms: null,
+            ...over,
+        });
+
+    it("flags a TCP connection that sent something and heard nothing for long enough, while it is still open", () => {
+        expect(troubleOf(tcp({}), NOW)).toBe("no_reply");
+    });
+
+    it("waits three seconds, not less: a browser drops slow connections on its own within about a second", () => {
+        // the number is written out on purpose: the tests below use the constant, so they cannot catch a wrong value
+        expect(NO_REPLY_MS).toBe(3000);
+        expect(troubleOf(tcp({ started_ms: NOW - 1000 }), NOW)).toBeNull();
+        expect(troubleOf(tcp({ started_ms: NOW - 2999 }), NOW)).toBeNull();
+        expect(troubleOf(tcp({ started_ms: NOW - 3000 }), NOW)).toBe("no_reply");
+    });
+
+    it("does not flag it before the wait is over", () => {
+        expect(troubleOf(tcp({ started_ms: NOW - T + 1 }), NOW)).toBeNull();
+        expect(troubleOf(tcp({ started_ms: NOW - T }), NOW)).toBe("no_reply");
+    });
+
+    it("uses the time it ended, not the clock, once it is over", () => {
+        const done = tcp({ started_ms: 0, ended_ms: T + 1 });
+        expect(troubleOf(done, NOW * 100)).toBe("no_reply");
+        const quick = tcp({ started_ms: 0, ended_ms: T - 1 });
+        expect(troubleOf(quick, NOW * 100)).toBeNull();
+    });
+
+    it("does not flag a connection that got any answer", () => {
+        expect(troubleOf(tcp({ bytes_down: 1 }), NOW)).toBeNull();
+    });
+
+    it("does not flag one that sent nothing (idle, or the server speaks first)", () => {
+        expect(troubleOf(tcp({ bytes_up: 0 }), NOW)).toBeNull();
+    });
+
+    it("does not flag UDP: QUIC with no answer is normal, the browser falls back to TCP", () => {
+        expect(troubleOf(tcp({ proto: "udp" }), NOW)).toBeNull();
+    });
+
+    it("always flags a connection the daemon could not open", () => {
+        const failed = tcp({
+            error: "connect to 1.2.3.4:443 timed out",
+            bytes_up: 0,
+            started_ms: NOW,
+            ended_ms: NOW,
+        });
+        expect(troubleOf(failed, NOW)).toBe("connect");
+        expect(troubleText(failed, NOW)).toBe("Could not connect");
+    });
+
+    it("never flags a connection a rule blocked: it has its own red badge", () => {
+        const blocked = tcp({ action: { type: "block" }, error: "blocked" });
+        expect(troubleOf(blocked, NOW)).toBeNull();
+    });
+
+    it("says how long it waited, and whether it is still waiting", () => {
+        expect(troubleText(tcp({ started_ms: NOW - 7000 }), NOW)).toBe("No reply for 7s");
+        expect(troubleText(tcp({ started_ms: NOW - 9000, ended_ms: NOW - 3000 }), NOW)).toBe(
+            "No reply, gave up after 6s",
+        );
+        expect(troubleText(c({}), NOW)).toBe("");
+    });
+
+    it("suggests the other route than the one that failed", () => {
+        const viaProxy = troubleHint(tcp({}), NOW);
+        expect(viaProxy).toMatch(/another proxy, or send it directly/i);
+        const direct = troubleHint(tcp({ action: { type: "direct" }, proxy_id: null }), NOW);
+        expect(direct).toMatch(/send it through a proxy/i);
+        expect(troubleHint(c({}), NOW)).toBe("");
+    });
+
+    it("counts them and filters on them", () => {
+        const list = [
+            tcp({ id: 1 }),
+            tcp({ id: 2, bytes_down: 5 }),
+            tcp({ id: 3, error: "refused", bytes_up: 0 }),
+            tcp({ id: 4, action: { type: "block" } }),
+        ];
+        expect(countTrouble(list, NOW)).toBe(2);
+        expect(filterConnections(list, "trouble", "", NOW).map((x) => x.id)).toEqual([1, 3]);
+        expect(filterConnections(list, "all", "", NOW)).toHaveLength(4);
     });
 });

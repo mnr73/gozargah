@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { onKeyStroke, useClipboard, useLocalStorage } from "@vueuse/core";
+import { onKeyStroke, useClipboard, useIntervalFn, useLocalStorage } from "@vueuse/core";
 
 import AppIcon from "@/components/AppIcon.vue";
 import Btn from "@/components/Btn.vue";
@@ -25,6 +25,7 @@ import {
     IconPlay,
     IconSearch,
     IconTraffic,
+    IconWarning,
 } from "@/icons";
 import { ago, bytes, duration, exeName, plural } from "@/modules/format";
 import {
@@ -44,6 +45,7 @@ import {
     broadWarning,
     bypassWarning,
     connectionJson,
+    countTrouble,
     decisionReason,
     defaultParts,
     destination,
@@ -54,6 +56,9 @@ import {
     ruleSentence,
     shareRows,
     toggleScopePart,
+    troubleHint,
+    troubleOf,
+    troubleText,
     usableParts,
     withBypass,
     withoutBypass,
@@ -111,9 +116,14 @@ const hiddenRows = computed(() =>
 );
 
 const c = computed(() => counts(live.conns));
+
+// bytes of still-open connections arrive only when they close: ask for them while this page is on screen
+useIntervalFn(() => void live.refreshOpen().catch(() => {}), 2000);
 // every connection that passes the filter and the search; the 300-row cap is applied only to what is DRAWN, so group
 // totals count all of them
-const matching = computed(() => filterConnections(visible.value, filter.value, search.value));
+const matching = computed(() =>
+    filterConnections(visible.value, filter.value, search.value, live.now),
+);
 const rows = computed(() => matching.value.slice(0, MAX_ROWS));
 const total = computed(() => visible.value.length);
 
@@ -162,6 +172,12 @@ const filters = computed<{ id: RouteFilter; label: string; count: number; dot: s
         label: "Blocked",
         count: visible.value.filter((x) => routeOf(x) === "block").length,
         dot: "bg-block-solid",
+    },
+    {
+        id: "trouble",
+        label: "Not working",
+        count: countTrouble(visible.value, live.now),
+        dot: "bg-warn-solid",
     },
 ]);
 
@@ -483,7 +499,15 @@ const whyChain = computed(() => {
                     type="button"
                     :aria-pressed="selectedId === r.id"
                     class="grid w-full max-md:grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-0 border-b border-line-soft px-4 py-3 text-start md:gap-3 md:px-6 md:py-2 md:[grid-template-columns:minmax(170px,1.1fr)_minmax(220px,1.7fr)_92px_118px_92px_178px] hover:bg-card"
-                    :class="selectedId === r.id && drawer ? 'bg-accent-soft' : ''"
+                    :class="[
+                        selectedId === r.id && drawer ? 'bg-accent-soft' : '',
+                        troubleOf(r, live.now)
+                            ? [
+                                  'shadow-[inset_3px_0_0_var(--c-warn-solid)]',
+                                  !(selectedId === r.id && drawer) && 'bg-warn-bg',
+                              ]
+                            : '',
+                    ]"
                     @click="open(r)"
                 >
                     <span class="order-1 flex min-w-0 items-center gap-2.5 md:order-none">
@@ -528,6 +552,14 @@ const whyChain = computed(() => {
                             class="self-end md:self-start"
                         />
                         <span
+                            v-if="troubleOf(r, live.now)"
+                            class="truncate text-[11px] font-semibold text-warn"
+                            :title="r.error ?? undefined"
+                        >
+                            {{ troubleText(r, live.now) }}
+                        </span>
+                        <span
+                            v-else
                             class="truncate text-[11px]"
                             :class="r.error ? 'text-block' : 'text-muted'"
                         >
@@ -592,6 +624,18 @@ const whyChain = computed(() => {
                     <div class="text-xs text-soft">
                         {{ selected.error ?? decisionReason(selected) }}
                     </div>
+                </div>
+
+                <div
+                    v-if="troubleOf(selected, live.now)"
+                    role="status"
+                    class="flex items-start gap-2 rounded-lg border border-warn-line bg-warn-bg p-3 text-xs text-soft"
+                >
+                    <IconWarning class="mt-px size-4 shrink-0 text-warn" />
+                    <span
+                        ><b class="text-warn">{{ troubleText(selected, live.now) }}.</b>
+                        {{ troubleHint(selected, live.now) }}</span
+                    >
                 </div>
 
                 <!-- 2. the thing a newcomer came here to do -->

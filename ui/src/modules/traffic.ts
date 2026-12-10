@@ -1,12 +1,12 @@
 /** Pure helpers of the Traffic Monitor: filtering, search, and the text of the "Why" panel. */
-import { exeName } from "@/modules/format";
+import { bytes, duration, exeName } from "@/modules/format";
 import { type Route, routeOf } from "@/modules/summary";
 import type { Connection } from "@/modules/types";
 
-export type RouteFilter = "all" | Route;
+export type RouteFilter = "all" | Route | "trouble";
 
-export function matchesFilter(c: Connection, f: RouteFilter): boolean {
-    return f === "all" || routeOf(c) === f;
+export function matchesFilter(c: Connection, f: RouteFilter, now = Date.now()): boolean {
+    return f === "all" || (f === "trouble" ? troubleOf(c, now) !== null : routeOf(c) === f);
 }
 
 /** Search across the app, destination name, address, port and rule id; every word must match somewhere. */
@@ -33,8 +33,67 @@ export function destination(c: Connection): string {
     return c.dst_domain ?? c.dst_ip;
 }
 
-export function filterConnections(list: Connection[], f: RouteFilter, q: string): Connection[] {
-    return list.filter((c) => matchesFilter(c, f) && matchesSearch(c, q));
+export function filterConnections(
+    list: Connection[],
+    f: RouteFilter,
+    q: string,
+    now = Date.now(),
+): Connection[] {
+    return list.filter((c) => matchesFilter(c, f, now) && matchesSearch(c, q));
+}
+
+/**
+ * How long a connection may wait for its FIRST reply before it is called "not working". Programs open and drop slow
+ * connections on their own within about a second (a browser racing two addresses, for one), and counting those
+ * would paint a fifth of the list yellow for nothing. Three seconds leaves the ones that really hang.
+ */
+export const NO_REPLY_MS = 3000;
+
+/**
+ * - `connect`: the daemon could not open it at all (refused, timed out, the proxy is gone). It records an error.
+ * - `no_reply`: TCP, something was sent, nothing came back, for at least `NO_REPLY_MS` (still counting while open).
+ *
+ * Not flagged on purpose: a connection a rule blocks (it has its own red badge), UDP (QUIC with no answer is normal:
+ * the browser falls back to TCP), and a connection that sent nothing (an idle or server-first protocol).
+ */
+export type Trouble = "connect" | "no_reply";
+
+export function troubleOf(c: Connection, now: number): Trouble | null {
+    if (routeOf(c) === "block") return null;
+    if (c.error) return "connect";
+    if (c.proto !== "tcp") return null;
+    const waited = (c.ended_ms ?? now) - c.started_ms;
+    return c.bytes_up > 0 && c.bytes_down === 0 && waited >= NO_REPLY_MS ? "no_reply" : null;
+}
+
+export function countTrouble(list: Connection[], now: number): number {
+    return list.reduce((n, c) => n + (troubleOf(c, now) ? 1 : 0), 0);
+}
+
+/** The short line under the route badge in the list. */
+export function troubleText(c: Connection, now: number): string {
+    const t = troubleOf(c, now);
+    if (t === "connect") return "Could not connect";
+    if (t !== "no_reply") return "";
+    const waited = duration((c.ended_ms ?? now) - c.started_ms);
+    return c.ended_ms == null ? `No reply for ${waited}` : `No reply, gave up after ${waited}`;
+}
+
+/** What to tell the person in the panel, and the first thing worth trying. */
+export function troubleHint(c: Connection, now: number): string {
+    const t = troubleOf(c, now);
+    if (!t) return "";
+    const what =
+        t === "connect"
+            ? "Gozargah could not open this connection the way it is being sent now."
+            : `Gozargah sent ${bytes(c.bytes_up)} and got nothing back${
+                  c.ended_ms == null ? " so far" : ""
+              }. The site is probably not reachable the way it is being sent now.`;
+    const next =
+        routeOf(c) === "direct"
+            ? "If it is blocked for you, send it through a proxy."
+            : "Try another proxy, or send it directly if the site is not blocked for you.";
+    return `${what} ${next}`;
 }
 
 /** `as JSON` copy of a connection, without the noisy trace. */
