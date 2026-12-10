@@ -64,11 +64,92 @@ pub fn is_own_route(msg_type: u16, payload: &[u8], table: u32) -> bool {
     false
 }
 
+/// What a link looked like the last time we saw it. A Wi-Fi driver re-sends `RTM_NEWLINK` every ~13 s with
+/// `ifi_change == 0` (only wireless-extension bytes differ); nothing about the network changed, yet re-applying the
+/// rules, dropping the DoH connections and forgetting recent DNS failures every 13 s hurts exactly when the network is
+/// slow. Only the fields below say anything about connectivity.
+#[derive(Default)]
+pub struct LinkTable(std::collections::HashMap<u32, LinkSig>);
+
+#[derive(PartialEq, Eq)]
+struct LinkSig {
+    flags: u32,
+    operstate: Option<u8>,
+    carrier: Option<u8>,
+    mtu: Option<Vec<u8>>,
+    address: Option<Vec<u8>>,
+    name: Option<Vec<u8>>,
+    master: Option<Vec<u8>>,
+}
+
+const IFLA_ADDRESS: u16 = 1;
+const IFLA_IFNAME: u16 = 3;
+const IFLA_MTU: u16 = 4;
+const IFLA_MASTER: u16 = 10;
+const IFLA_OPERSTATE: u16 = 16;
+const IFLA_CARRIER: u16 = 33;
+
+impl LinkTable {
+    /// Is this link message a real change? (Records what it saw.) Deleting a link always is.
+    fn changed(&mut self, msg_type: u16, payload: &[u8]) -> bool {
+        // struct ifinfomsg: family(1) pad(1) type(2) index(4) flags(4) change(4), then attributes
+        if payload.len() < 16 {
+            return true;
+        }
+        let index = u32::from_ne_bytes(payload[4..8].try_into().unwrap());
+        if msg_type != 16 {
+            self.0.remove(&index);
+            return true;
+        }
+        let mut sig = LinkSig {
+            flags: u32::from_ne_bytes(payload[8..12].try_into().unwrap()),
+            operstate: None,
+            carrier: None,
+            mtu: None,
+            address: None,
+            name: None,
+            master: None,
+        };
+        let mut i = 16;
+        while i + 4 <= payload.len() {
+            let len = u16::from_ne_bytes([payload[i], payload[i + 1]]) as usize;
+            let ty = u16::from_ne_bytes([payload[i + 2], payload[i + 3]]) & 0x3fff;
+            if len < 4 || i + len > payload.len() {
+                return true; // cannot read it: assume the worst
+            }
+            let v = &payload[i + 4..i + len];
+            match ty {
+                IFLA_OPERSTATE => sig.operstate = v.first().copied(),
+                IFLA_CARRIER => sig.carrier = v.first().copied(),
+                IFLA_MTU => sig.mtu = Some(v.to_vec()),
+                IFLA_ADDRESS => sig.address = Some(v.to_vec()),
+                IFLA_IFNAME => sig.name = Some(v.to_vec()),
+                IFLA_MASTER => sig.master = Some(v.to_vec()),
+                _ => {}
+            }
+            i += (len + 3) & !3;
+        }
+        self.0
+            .insert(index, sig)
+            .is_none_or(|old| old != self.0[&index])
+    }
+}
+
 /// Does this datagram contain at least one change worth reacting to?
-pub fn relevant(buf: &[u8], own_table: u32) -> bool {
-    messages(buf)
-        .into_iter()
-        .any(|(t, p)| is_interesting(t) && !is_own_route(t, p, own_table))
+pub fn relevant(buf: &[u8], own_table: u32, links: &mut LinkTable) -> bool {
+    let mut any = false;
+    // no short-circuit: every link message must be recorded, or the next one is compared with stale state
+    for (t, p) in messages(buf) {
+        if !is_interesting(t) {
+            continue;
+        }
+        let real = match t {
+            16 | 17 => links.changed(t, p),
+            _ => !is_own_route(t, p, own_table),
+        };
+        any |= real;
+    }
+    any
 }
 
 fn open() -> io::Result<AsyncFd<std::os::fd::OwnedFd>> {
@@ -114,6 +195,7 @@ where
     let fd = open()?;
     let mut buf = vec![0u8; 32 * 1024];
     let mut dirty = false;
+    let mut links = LinkTable::default();
     loop {
         let wait = if dirty {
             QUIET
@@ -150,7 +232,7 @@ where
                     }
                     return Err(e);
                 }
-                if relevant(&buf[..n as usize], crate::guard::ROUTE_TABLE) {
+                if relevant(&buf[..n as usize], crate::guard::ROUTE_TABLE, &mut links) {
                     for (t, p) in messages(&buf[..n as usize]) {
                         let table = p.get(4).copied();
                         tracing::debug!(msg_type = t, own = is_own_route(t, p, crate::guard::ROUTE_TABLE), rtm_table_byte = ?table, payload_len = p.len(), "netlink change");
@@ -211,31 +293,125 @@ mod tests {
     #[test]
     fn our_own_route_table_is_ignored_but_the_main_table_is_not() {
         assert!(
-            !relevant(&route_msg(24, Some(2380)), 2380),
+            !relevant(&route_msg(24, Some(2380)), 2380, &mut LinkTable::default()),
             "our table: ignore"
         );
-        assert!(!relevant(&route_msg(25, Some(2380)), 2380));
+        assert!(!relevant(
+            &route_msg(25, Some(2380)),
+            2380,
+            &mut LinkTable::default()
+        ));
         assert!(
-            relevant(&route_msg(24, Some(254)), 2380),
+            relevant(&route_msg(24, Some(254)), 2380, &mut LinkTable::default()),
             "main table: react"
         );
         assert!(
-            relevant(&route_msg(24, None), 2380),
+            relevant(&route_msg(24, None), 2380, &mut LinkTable::default()),
             "no table attribute: react (safe default)"
         );
         let mut both = route_msg(24, Some(2380));
         both.extend(route_msg(24, Some(254)));
         assert!(
-            relevant(&both, 2380),
+            relevant(&both, 2380, &mut LinkTable::default()),
             "one relevant message among ours is enough"
         );
         assert!(
-            relevant(&msg(16, 4), 2380),
+            relevant(&msg(16, 4), 2380, &mut LinkTable::default()),
             "a link change is always relevant"
         );
         assert!(
             !is_own_route(24, &[1, 2, 3], 2380),
             "truncated payload does not panic"
+        );
+    }
+
+    /// RTM_NEWLINK for `index` with the given flags/operstate and an optional extra wireless attribute.
+    fn link_msg(ty: u16, index: u32, flags: u32, operstate: u8, wireless: &[u8]) -> Vec<u8> {
+        let mut payload = vec![0u8; 16];
+        payload[4..8].copy_from_slice(&index.to_ne_bytes());
+        payload[8..12].copy_from_slice(&flags.to_ne_bytes());
+        payload.extend_from_slice(&[5, 0, IFLA_OPERSTATE as u8, 0, operstate, 0, 0, 0]);
+        payload.extend_from_slice(&[10, 0, IFLA_IFNAME as u8, 0, b'w', b'l', b'0', 0, 0, 0, 0, 0]);
+        if !wireless.is_empty() {
+            let l = (4 + wireless.len()) as u16;
+            payload.extend_from_slice(&l.to_ne_bytes());
+            payload.extend_from_slice(&11u16.to_ne_bytes()); // IFLA_WIRELESS
+            payload.extend_from_slice(wireless);
+            while !payload.len().is_multiple_of(4) {
+                payload.push(0);
+            }
+        }
+        let mut m = Vec::new();
+        m.extend_from_slice(&((16 + payload.len()) as u32).to_ne_bytes());
+        m.extend_from_slice(&ty.to_ne_bytes());
+        m.extend_from_slice(&[0u8; 10]);
+        m.extend_from_slice(&payload);
+        m
+    }
+
+    #[test]
+    fn a_wifi_driver_repeating_the_same_link_state_is_not_a_network_change() {
+        let mut links = LinkTable::default();
+        let first = link_msg(16, 2, 0x11043, 6, &[1, 2, 3, 4]);
+        assert!(
+            relevant(&first, 2380, &mut links),
+            "the first sight of a link counts"
+        );
+        // the same link, only the wireless bytes differ, ifi_change == 0: what the driver does every ~13 s
+        for w in [[9u8, 9, 9, 9], [7, 7, 7, 7], [1, 2, 3, 4]] {
+            let again = link_msg(16, 2, 0x11043, 6, &w);
+            assert!(
+                !relevant(&again, 2380, &mut links),
+                "an identical link state must be ignored"
+            );
+        }
+    }
+
+    #[test]
+    fn a_link_that_really_changes_is_still_noticed() {
+        let mut links = LinkTable::default();
+        assert!(relevant(
+            &link_msg(16, 2, 0x11043, 6, &[]),
+            2380,
+            &mut links
+        ));
+        assert!(
+            relevant(&link_msg(16, 2, 0x1003, 2, &[]), 2380, &mut links),
+            "carrier lost: flags and operstate differ"
+        );
+        assert!(!relevant(
+            &link_msg(16, 2, 0x1003, 2, &[1, 1, 1, 1]),
+            2380,
+            &mut links
+        ));
+        assert!(
+            relevant(&link_msg(16, 2, 0x11043, 6, &[]), 2380, &mut links),
+            "carrier is back"
+        );
+        assert!(
+            relevant(&link_msg(17, 2, 0x11043, 6, &[]), 2380, &mut links),
+            "a deleted link is always a change"
+        );
+        assert!(
+            relevant(&link_msg(16, 2, 0x11043, 6, &[]), 2380, &mut links),
+            "it came back: a new link again"
+        );
+    }
+
+    #[test]
+    fn two_links_are_tracked_apart_and_a_batch_records_all_of_its_messages() {
+        let mut links = LinkTable::default();
+        let mut batch = link_msg(16, 2, 0x11043, 6, &[]);
+        batch.extend(link_msg(16, 3, 0x1043, 6, &[]));
+        assert!(relevant(&batch, 2380, &mut links));
+        // both are known now: repeating the batch changes nothing, even though only one message could short-circuit
+        assert!(
+            !relevant(&batch, 2380, &mut links),
+            "the second message of a batch must have been recorded too"
+        );
+        assert!(
+            relevant(&link_msg(16, 3, 0x1003, 2, &[]), 2380, &mut links),
+            "link 3 changed, link 2 did not"
         );
     }
 

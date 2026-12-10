@@ -187,6 +187,88 @@ pub fn sock_diag(
     }
 }
 
+/// Find a UDP socket by its LOCAL address only (wildcard remote). The exact lookup in [`sock_diag`] needs the peer the
+/// client really talks to, but after an nft REDIRECT (our DNS listener) the daemon only sees `127.0.0.1:<port>`, while
+/// a connected client socket (Go's resolver, for one) is bound to the address it originally dialled. So when the exact
+/// lookup finds nothing, list the machine's UDP sockets and pick the one whose local address is `src`.
+/// A wildcard socket (`0.0.0.0:port`) matches only when no socket has the exact address; the caller has already made
+/// sure `src` is one of this machine's own addresses.
+pub fn udp_by_local(src: SocketAddrV4) -> io::Result<Option<SockInfo>> {
+    // SAFETY: plain syscalls on an fd we create and close; buffers are owned Vecs.
+    unsafe {
+        let fd = libc::socket(
+            libc::AF_NETLINK,
+            libc::SOCK_RAW | libc::SOCK_CLOEXEC,
+            libc::NETLINK_SOCK_DIAG,
+        );
+        if fd < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let tv = libc::timeval {
+            tv_sec: 0,
+            tv_usec: 300_000,
+        };
+        libc::setsockopt(
+            fd,
+            libc::SOL_SOCKET,
+            libc::SO_RCVTIMEO,
+            &tv as *const _ as *const _,
+            std::mem::size_of::<libc::timeval>() as u32,
+        );
+        let mut req = build_diag_request(
+            Proto::Udp,
+            SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0),
+            SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0),
+        );
+        // NLM_F_REQUEST | NLM_F_DUMP (ROOT | MATCH): every UDP socket, not one tuple
+        req[6..8].copy_from_slice(&0x301u16.to_ne_bytes());
+        if libc::send(fd, req.as_ptr() as *const _, req.len(), 0) < 0 {
+            let e = io::Error::last_os_error();
+            libc::close(fd);
+            return Err(e);
+        }
+        let mut best: Option<(bool, SockInfo)> = None; // (exact address, info)
+        let mut buf = vec![0u8; 65536];
+        'recv: loop {
+            let n = libc::recv(fd, buf.as_mut_ptr() as *mut _, buf.len(), 0);
+            if n <= 0 {
+                break;
+            }
+            let b = &buf[..n as usize];
+            let mut off = 0usize;
+            while off + 16 <= b.len() {
+                let len = u32::from_ne_bytes(b[off..off + 4].try_into().unwrap()) as usize;
+                let ty = u16::from_ne_bytes(b[off + 4..off + 6].try_into().unwrap());
+                if len < 16 || off + len > b.len() {
+                    break 'recv;
+                }
+                match ty {
+                    NLMSG_DONE | NLMSG_ERROR => break 'recv,
+                    SOCK_DIAG_BY_FAMILY if len - 16 >= 72 => {
+                        let m = &b[off + 16..off + len];
+                        let port = u16::from_be_bytes([m[4], m[5]]);
+                        let ip = Ipv4Addr::new(m[8], m[9], m[10], m[11]);
+                        if port == src.port() && (ip == *src.ip() || ip.is_unspecified()) {
+                            let info = SockInfo {
+                                uid: u32::from_ne_bytes(m[64..68].try_into().unwrap()),
+                                inode: u64::from(u32::from_ne_bytes(m[68..72].try_into().unwrap())),
+                            };
+                            let exact = ip == *src.ip();
+                            if best.as_ref().is_none_or(|(e, _)| exact && !e) {
+                                best = Some((exact, info));
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                off += (len + 3) & !3;
+            }
+        }
+        libc::close(fd);
+        Ok(best.map(|(_, i)| i))
+    }
+}
+
 #[derive(Default)]
 struct PidCache {
     map: HashMap<u64, u32>,
@@ -205,11 +287,25 @@ impl ProcMon {
 
     /// Blocking. Call from `spawn_blocking`.
     pub fn identify(&self, proto: Proto, src: SocketAddrV4, dst: SocketAddrV4) -> ProcInfo {
-        let Ok(Some(info)) = sock_diag(proto, src, dst) else {
+        let local = is_local_addr(*src.ip());
+        // a UDP lookup matches by port alone when a socket is bound to 0.0.0.0, so a container's 172.17.0.5:<p> could be
+        // taken for a host socket that happens to use port <p>: a source that is not ours is never looked up
+        let found = if proto == Proto::Udp && !local {
+            None
+        } else {
+            match sock_diag(proto, src, dst) {
+                Ok(Some(i)) => Some(i),
+                // a connected UDP client (Go resolvers) does not match the redirected destination: find it by where
+                // it listens instead
+                Ok(None) if proto == Proto::Udp => udp_by_local(src).ok().flatten(),
+                Ok(None) | Err(_) => None,
+            }
+        };
+        let Some(info) = found else {
             // no socket on this machine owns the connection. When its source address is not ours either, it did not
             // start here: it is a container (or another machine behind a bridge) and gets a name of its own, so rules
             // can tell it from a host process that just could not be identified
-            if !is_local_addr(*src.ip()) {
+            if !local {
                 return ProcInfo {
                     exe: Some(CONTAINER_APP.into()),
                     ..Default::default()
@@ -465,6 +561,33 @@ mod tests {
             "127.0.0.1:2".parse().unwrap(),
         );
         assert_eq!(nobody, ProcInfo::default());
+    }
+
+    #[test]
+    fn a_connected_udp_client_is_found_even_when_the_asked_peer_is_not_its_peer() {
+        // after nft REDIRECTs a DNS query the client's socket still says "connected to 9.9.9.9:53", but the daemon
+        // only knows the query came to 127.0.0.1:<dns port>; an exact lookup on that pair finds nothing
+        let peer = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let cli = UdpSocket::bind("127.0.0.1:0").unwrap();
+        cli.connect(peer.local_addr().unwrap()).unwrap();
+        let SocketAddrV4Wrap(src) = v4(cli.local_addr().unwrap());
+        let redirected: SocketAddrV4 = "127.0.0.1:7891".parse().unwrap();
+        let p = ProcMon::new().identify(Proto::Udp, src, redirected);
+        assert_eq!(
+            p.pid,
+            Some(std::process::id()),
+            "the client must be recognised"
+        );
+    }
+
+    #[test]
+    fn a_foreign_source_port_never_matches_a_host_socket_by_port_alone() {
+        // a container's 172.17.0.5:<p> must not be taken for a host socket that happens to use port <p> on 0.0.0.0
+        let host = UdpSocket::bind("0.0.0.0:0").unwrap();
+        let port = host.local_addr().unwrap().port();
+        let foreign = SocketAddrV4::new(Ipv4Addr::new(192, 0, 2, 77), port);
+        let p = ProcMon::new().identify(Proto::Udp, foreign, "127.0.0.1:7891".parse().unwrap());
+        assert_ne!(p.pid, Some(std::process::id()));
     }
 
     struct SocketAddrV4Wrap(SocketAddrV4);

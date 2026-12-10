@@ -77,9 +77,12 @@ cp "$(command -v dig)" "$T/sing-box-dig" 2>/dev/null
 for sc in proxied all; do
   "$GZG" dns scope $sc >/dev/null
   : > "$T/dump53.txt"; p2=$(plain_seen)
-  r=$("$T/sing-box-dig" +short +tcp +time=4 +tries=1 @9.9.9.9 app.test)
-  # TCP: the asking program is identified from the socket, and the original destination is known
+  # TCP: the asking program is identified from the socket and answered by the very resolver it asked (a resolver
+  # that answers in the lab), in clear text. An unidentified asker would be sent through DoH and still get an answer,
+  # so the log line is what proves the bypass.
+  r=$("$T/sing-box-dig" +short +tcp +time=4 +tries=1 @198.51.100.5 app.test)
   check "bypassed program resolves (scope=$sc)" "$r" "198.51.100.6"
+  check "  ...and was answered direct by name of the asker (scope=$sc)" "$("$GZG" dns log --limit 1 | grep -c '^app.test .* direct .*sing-box-dig')" "1"
 done
 "$GZG" bypass >/dev/null   # empty list again
 

@@ -81,6 +81,38 @@ pub struct DnsStats {
     pub upstream: Option<String>,
 }
 
+/// After this many DoH failures in a row the server is treated as unreachable for [`BREAKER_OPEN`].
+const BREAKER_AFTER: u32 = 3;
+const BREAKER_OPEN: Duration = Duration::from_secs(30);
+
+/// "Is DoH working at all right now?" One failed lookup used to say nothing about the next: with the plain
+/// fallback on, every lookup of every name waited out the full 6 s DoH timeout before the fallback answered (for
+/// 8 names that is 48 s of a program's resolver waiting, and a proxy core that cannot resolve its own server's name
+/// cannot bring the proxy up, which DoH itself needs). Only used while `fallback_plain` is on: without it a failed
+/// lookup stays a failure, and DoH is still tried every time.
+#[derive(Default)]
+struct Breaker {
+    fails: u32,
+    open_until: Option<Instant>,
+}
+
+impl Breaker {
+    fn is_open(&self, now: Instant) -> bool {
+        self.open_until.is_some_and(|t| now < t)
+    }
+
+    fn failure(&mut self, now: Instant) {
+        self.fails += 1;
+        if self.fails >= BREAKER_AFTER {
+            self.open_until = Some(now + BREAKER_OPEN);
+        }
+    }
+
+    fn success(&mut self) {
+        *self = Self::default();
+    }
+}
+
 /// Held while one name is being resolved; identical lookups queue behind it.
 type Gate = std::sync::Arc<tokio::sync::Mutex<()>>;
 
@@ -102,6 +134,7 @@ pub struct Resolver {
     /// One lock per name being resolved: a burst of identical lookups waits for the first one's result.
     inflight: Mutex<HashMap<(String, u16), Gate>>,
     slots: tokio::sync::Semaphore,
+    breaker: Mutex<Breaker>,
     /// DoH exchanges actually attempted (not answered from the cache or the failure memory).
     sent: AtomicU64,
     next_canary: AtomicU64,
@@ -163,6 +196,7 @@ impl Resolver {
             fails: Default::default(),
             inflight: Default::default(),
             slots: tokio::sync::Semaphore::new(MAX_INFLIGHT),
+            breaker: Default::default(),
             sent: AtomicU64::new(0),
             next_canary: AtomicU64::new(1),
             canary_seen: Default::default(),
@@ -207,6 +241,7 @@ impl Resolver {
         self.client.drop_idle();
         // the path changed: a failure seen on the old one says nothing about the new one
         self.fails.lock().unwrap().clear();
+        self.breaker.lock().unwrap().success();
     }
 
     pub fn clear_cache(&self) {
@@ -494,6 +529,24 @@ impl Resolver {
             Err(e) => return self.fail(query, q, ctx, started, e, None),
         };
         let upstream = server.label();
+        if ctx.dns.fallback_plain
+            && ctx.asked.is_some()
+            && self.breaker.lock().unwrap().is_open(Instant::now())
+        {
+            // DoH has just failed several times in a row: do not make this lookup wait for a fourth timeout
+            return self
+                .fail_or_fallback(
+                    query,
+                    q,
+                    ctx,
+                    started,
+                    "DoH is unreachable (several failures in a row); not retried for a moment"
+                        .into(),
+                    Some(upstream),
+                    Some(key),
+                )
+                .await;
+        }
         self.sent.fetch_add(1, Ordering::Relaxed);
         let route = match pick_route(ctx.dns, ctx.proxies, ctx.down) {
             Ok(r) => r,
@@ -509,6 +562,7 @@ impl Resolver {
             .await
         {
             Ok(r) if w::parse_query(&r).is_some() && w::is_response(&r) => {
+                self.breaker.lock().unwrap().success();
                 self.cache_put(key, &r, ctx.dns.cache_size);
                 self.learn(&r, learn);
                 self.record(
@@ -532,6 +586,7 @@ impl Resolver {
                 .await
             }
             Err(e) => {
+                self.breaker.lock().unwrap().failure(Instant::now());
                 self.fail_or_fallback(
                     query,
                     q,
@@ -754,6 +809,26 @@ pub fn server_label(d: &DnsSettings) -> Option<String> {
 mod tests {
     use super::*;
     use std::collections::HashSet;
+
+    #[test]
+    fn the_breaker_opens_after_a_few_failures_and_closes_on_success_or_time() {
+        let t0 = Instant::now();
+        let mut b = Breaker::default();
+        b.failure(t0);
+        b.failure(t0);
+        assert!(!b.is_open(t0), "two failures are not enough");
+        b.failure(t0);
+        assert!(b.is_open(t0), "the third opens it");
+        assert!(b.is_open(t0 + BREAKER_OPEN - Duration::from_secs(1)));
+        assert!(
+            !b.is_open(t0 + BREAKER_OPEN),
+            "it closes by itself, so DoH is tried again"
+        );
+        b.success();
+        assert!(!b.is_open(t0));
+        b.failure(t0);
+        assert!(!b.is_open(t0), "a success starts the count over");
+    }
 
     fn dns() -> DnsSettings {
         DnsSettings::default()

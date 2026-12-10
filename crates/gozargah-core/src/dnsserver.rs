@@ -150,7 +150,12 @@ async fn answer(
         SocketAddr::V4(src) if proto == Proto::Udp || proto == Proto::Tcp => {
             let a = app.clone();
             let local = SocketAddrV4::new(*src.ip(), src.port());
-            let dst = SocketAddrV4::new([127, 0, 0, 1].into(), cfg.settings.dns.port);
+            // a TCP client's socket is connected to the address it DIALLED, not to our listener: look it up by the
+            // original destination (known from the REDIRECT entry). UDP is found by its local address instead.
+            let dst = match (proto, asked) {
+                (Proto::Tcp, Some(SocketAddr::V4(orig))) => orig,
+                _ => SocketAddrV4::new([127, 0, 0, 1].into(), cfg.settings.dns.port),
+            };
             tokio::task::spawn_blocking(move || a.procmon.identify(proto, local, dst))
                 .await
                 .unwrap_or_default()
