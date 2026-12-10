@@ -48,7 +48,7 @@ const shown = computed(() => {
     const q = search.value.trim().toLowerCase();
     if (!q) return rules.value;
     return rules.value.filter((r) =>
-        `${r.id} ${describeMatchers(r.matchers)} ${r.note ?? ""} ${r.action.type}`
+        `${describeMatchers(r.matchers)} ${r.note ?? ""} ${r.action.type}`
             .toLowerCase()
             .includes(q),
     );
@@ -224,9 +224,8 @@ const gridCols = "grid-cols-[28px_52px_minmax(160px,1.6fr)_minmax(140px,1fr)_130
                         <span class="font-mono text-xs text-muted">{{ i + 1 }}</span>
                         <span class="flex min-w-0 flex-col">
                             <span class="truncate font-semibold" :class="!r.note && 'text-soft'">{{
-                                r.note || "Unnamed rule"
+                                r.note || `Rule ${i + 1}`
                             }}</span>
-                            <span class="font-mono text-[11px] text-muted">{{ r.id }}</span>
                         </span>
                         <span class="text-xs break-words text-soft">{{
                             describeMatchers(r.matchers)
@@ -246,7 +245,7 @@ const gridCols = "grid-cols-[28px_52px_minmax(160px,1.6fr)_minmax(140px,1fr)_130
                         <span class="flex items-center justify-end gap-1">
                             <button
                                 type="button"
-                                :aria-label="`Edit rule ${r.id}`"
+                                :aria-label="`Edit ${r.note || `rule ${i + 1}`}`"
                                 class="grid size-7 place-items-center rounded-md text-soft opacity-0 group-hover:opacity-100 hover:bg-raised focus-visible:opacity-100"
                                 @click="edit(r)"
                             >
@@ -254,7 +253,7 @@ const gridCols = "grid-cols-[28px_52px_minmax(160px,1.6fr)_minmax(140px,1fr)_130
                             </button>
                             <button
                                 type="button"
-                                :aria-label="`Delete rule ${r.id}`"
+                                :aria-label="`Delete ${r.note || `rule ${i + 1}`}`"
                                 class="grid size-7 place-items-center rounded-md text-soft opacity-0 group-hover:opacity-100 hover:bg-raised focus-visible:opacity-100"
                                 @click="confirmDelete = r"
                             >
@@ -262,7 +261,7 @@ const gridCols = "grid-cols-[28px_52px_minmax(160px,1.6fr)_minmax(140px,1fr)_130
                             </button>
                             <Switch
                                 :model-value="r.enabled"
-                                :label="`Rule ${r.id} is active`"
+                                :label="`${r.note || `Rule ${i + 1}`} is active`"
                                 :disabled="busy === r.id"
                                 @update:model-value="toggle(r, $event)"
                             />
@@ -314,7 +313,7 @@ const gridCols = "grid-cols-[28px_52px_minmax(160px,1.6fr)_minmax(140px,1fr)_130
         @update:model-value="confirmDelete = null"
     >
         <p class="m-0 text-sm">
-            <b>{{ confirmDelete?.note || confirmDelete?.id }}</b> ({{
+            <b>{{ confirmDelete?.note || "this rule" }}</b> ({{
                 confirmDelete && describeMatchers(confirmDelete.matchers)
             }}) will stop applying to new connections straight away.
         </p>

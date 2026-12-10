@@ -311,6 +311,27 @@ paths:
         "204": {description: deleted}
         "404": {$ref: "#/components/responses/Error"}
         "422": {$ref: "#/components/responses/Error"}
+  /profiles/import:
+    post:
+      tags: [profiles]
+      operationId: importProfile
+      summary: "Bring a profile file in, all or nothing. `dry_run` checks and reports without storing."
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ProfileImport"}}}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/ProfileImportReport"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+  /profiles/{id}/export:
+    parameters: [{$ref: "#/components/parameters/Id"}]
+    get:
+      tags: [profiles]
+      operationId: exportProfile
+      summary: "The profile with its rules as a portable file: proxies and profiles are named, never numbered, and passwords are never included"
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/ProfileBundle"}}}}
+        "404": {$ref: "#/components/responses/Error"}
   /profiles/{id}/activate:
     post:
       tags: [profiles]
@@ -611,6 +632,75 @@ components:
         match_on: {type: array, items: {type: string, enum: [app, domain, suffix, ip, port, proto]}}
         note: {type: string}
         priority: {type: integer}
+    ProfileBundle:
+      type: object
+      required: [format, version, profile]
+      description: "What `exportProfile` returns and `importProfile` takes. Referred to by NAME so it works on another machine."
+      properties:
+        format: {type: string, enum: [gozargah-profile]}
+        version: {type: integer}
+        exported_with: {type: string, nullable: true}
+        profile: {$ref: "#/components/schemas/PortableProfile"}
+        depends_on: {type: array, items: {$ref: "#/components/schemas/PortableProfile"}, description: "profiles the rules point at (virtual profiles, usually)"}
+        proxies: {type: array, items: {$ref: "#/components/schemas/PortableProxy"}}
+    PortableProfile:
+      type: object
+      required: [name, default_action]
+      properties:
+        name: {type: string}
+        kind: {type: string, enum: [normal, virtual]}
+        color: {type: string, nullable: true}
+        default_action: {$ref: "#/components/schemas/PortableAction"}
+        rules: {type: array, items: {$ref: "#/components/schemas/PortableRule"}, description: "in priority order"}
+    PortableRule:
+      type: object
+      required: [action]
+      properties:
+        enabled: {type: boolean, default: true}
+        group: {type: string, nullable: true}
+        matchers: {type: array, items: {$ref: "#/components/schemas/Matcher"}}
+        action: {$ref: "#/components/schemas/PortableAction"}
+        expires_at: {type: integer, format: int64, nullable: true}
+        note: {type: string, nullable: true}
+    PortableAction:
+      oneOf:
+        - {type: object, required: [type, proxy], properties: {type: {type: string, enum: [proxy]}, proxy: {type: string, description: "the proxy's name, as listed in `proxies`"}}}
+        - {type: object, required: [type], properties: {type: {type: string, enum: [direct]}}}
+        - {type: object, required: [type], properties: {type: {type: string, enum: [block]}}}
+        - {type: object, required: [type, profile], properties: {type: {type: string, enum: [profile]}, profile: {type: string, description: "the profile's name, as listed in `depends_on`"}}}
+    PortableProxy:
+      type: object
+      required: [name, kind, host, port]
+      properties:
+        name: {type: string}
+        kind: {type: string, enum: [socks5, http, https]}
+        host: {type: string}
+        port: {type: integer}
+        udp: {type: string, enum: [auto, "on", "off"]}
+        has_auth: {type: boolean, description: "the original signs in; the password is NOT in the file"}
+    ProfileImport:
+      type: object
+      required: [bundle]
+      properties:
+        bundle: {$ref: "#/components/schemas/ProfileBundle"}
+        mapping:
+          type: object
+          description: "by the proxy's name in the file: {type: existing, id} to use a local proxy, {type: create} to add it. Proxies not listed are matched by name and address, then created."
+          additionalProperties: {type: object, required: [type], properties: {type: {type: string, enum: [existing, create]}, id: {type: string}}}
+        into: {type: string, nullable: true, description: "add the rules to this existing profile instead of creating one"}
+        dry_run: {type: boolean}
+    ProfileImportReport:
+      type: object
+      required: [dry_run, profile_name, rules, proxies, new_profiles, reused_profiles, warnings]
+      properties:
+        dry_run: {type: boolean}
+        profile_id: {type: string, nullable: true}
+        profile_name: {type: string}
+        rules: {type: integer}
+        proxies: {type: array, items: {type: object, additionalProperties: true}}
+        new_profiles: {type: array, items: {type: string}}
+        reused_profiles: {type: array, items: {type: string}}
+        warnings: {type: array, items: {type: string}}
     ProfileInput:
       type: object
       required: [name, default_action]

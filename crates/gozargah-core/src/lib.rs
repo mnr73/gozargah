@@ -20,6 +20,7 @@ pub mod model; // pure
 pub mod net;
 pub mod netwatch;
 pub mod procmon;
+pub mod profile_io; // pure
 pub mod relay;
 pub mod resolver;
 pub mod rulelist; // pure

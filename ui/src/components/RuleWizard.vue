@@ -159,7 +159,7 @@ async function save() {
 </script>
 
 <template>
-    <Modal v-model="open" :title="editing ? `Edit rule ${rule!.id}` : 'New rule'" wide>
+    <Modal v-model="open" :title="editing ? `Edit ${rule!.note || 'rule'}` : 'New rule'" wide>
         <div class="mb-4 flex items-center gap-2 text-xs text-muted" aria-label="Progress">
             <span :class="step === 1 ? 'font-semibold text-ink' : ''">1 · Match</span>›
             <span :class="step === 2 ? 'font-semibold text-ink' : ''">2 · Action</span>›
@@ -294,7 +294,11 @@ async function save() {
                 </div>
                 <div class="font-mono text-[13px]">{{ summary }}</div>
             </div>
-            <Field label="Note" for="wiz-note" hint="Optional: why this rule exists">
+            <Field
+                label="Name"
+                for="wiz-note"
+                hint="Optional. Shown in the list and the Traffic Monitor. Without one the rule is called “Rule 3”, by its place in the list."
+            >
                 <TextInput id="wiz-note" v-model="note" placeholder="e.g. work VPN only" />
             </Field>
             <label class="flex items-center gap-2 text-xs">

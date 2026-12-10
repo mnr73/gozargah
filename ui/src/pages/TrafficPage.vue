@@ -36,6 +36,7 @@ import {
     isHidden,
     removeHide,
 } from "@/modules/hidden";
+import { actionText, proxyName, ruleName } from "@/modules/names";
 import { counts, routeOf } from "@/modules/summary";
 import {
     type MatchPart,
@@ -277,10 +278,11 @@ async function undo() {
 const traceText: Record<string, (t: Record<string, unknown>) => string> = {
     bypass: (t) => `Process is on the bypass list (${t.glob}): direct, rules not consulted`,
     lan_bypass: (t) => `Destination is in the LAN range ${t.cidr}: direct`,
-    rule_matched: (t) => `Rule ${t.rule_id} (priority ${t.priority}) matched`,
-    rule_skipped: (t) => `Rule ${t.rule_id} skipped: ${t.why}`,
+    rule_matched: (t) => `${ruleName(live.lookup, String(t.rule_id))} matched`,
+    rule_skipped: (t) => `${ruleName(live.lookup, String(t.rule_id))} skipped: ${t.why}`,
     default_action: () => "No rule matched: the profile's default action applied",
-    proxy_down: (t) => `Proxy ${t.proxy_id} is down: BLOCKED instead of going direct`,
+    proxy_down: (t) =>
+        `${proxyName(live.lookup, String(t.proxy_id))} is down: BLOCKED instead of going direct`,
 };
 const steps = computed(() =>
     (selected.value?.trace ?? []).map((t) => {
@@ -305,7 +307,9 @@ const whyChain = computed(() => {
     if (!s) return [];
     return [
         { text: exeName(s.exe), mono: true },
-        { text: matchedRule.value ? `rule ${matchedRule.value}` : "default action" },
+        {
+            text: matchedRule.value ? ruleName(live.lookup, matchedRule.value) : "default action",
+        },
         { route: s.action },
         { text: destination(s) },
     ];
@@ -518,12 +522,19 @@ const whyChain = computed(() => {
                     <span
                         class="order-2 flex min-w-0 flex-col items-end gap-0.5 md:order-none md:items-stretch"
                     >
-                        <RouteBadge :action="r.action" class="self-end md:self-start" />
+                        <RouteBadge
+                            :action="r.action"
+                            :label="actionText(live.lookup, r.action)"
+                            class="self-end md:self-start"
+                        />
                         <span
                             class="truncate text-[11px]"
                             :class="r.error ? 'text-block' : 'text-muted'"
                         >
-                            {{ r.error ?? (r.rule_id ? `Rule ${r.rule_id}` : "Default action") }}
+                            {{
+                                r.error ??
+                                (r.rule_id ? ruleName(live.lookup, r.rule_id) : "Default action")
+                            }}
                         </span>
                     </span>
                 </button>
@@ -564,7 +575,7 @@ const whyChain = computed(() => {
                     <div class="flex flex-wrap items-center gap-x-2 font-[650]">
                         {{
                             routeOf(selected) === "proxy"
-                                ? `Sent through the proxy “${selected.proxy_id}”`
+                                ? `Sent through ${proxyName(live.lookup, selected.proxy_id ?? "")}`
                                 : routeOf(selected) === "direct"
                                   ? "Sent directly, without a proxy"
                                   : "Blocked"
@@ -689,7 +700,11 @@ const whyChain = computed(() => {
                             <div class="flex flex-wrap items-center gap-1.5 text-xs">
                                 <template v-for="(p, i) in whyChain" :key="i">
                                     <span v-if="i" class="text-muted" aria-hidden="true">→</span>
-                                    <RouteBadge v-if="p.route" :action="p.route" />
+                                    <RouteBadge
+                                        v-if="p.route"
+                                        :action="p.route"
+                                        :label="actionText(live.lookup, p.route)"
+                                    />
                                     <span
                                         v-else
                                         class="rounded-[5px] border border-line-strong bg-raised px-2 py-0.5"

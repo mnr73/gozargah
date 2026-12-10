@@ -406,6 +406,42 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/profiles/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring a profile file in, all or nothing. `dry_run` checks and reports without storing. */
+        post: operations["importProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** The profile with its rules as a portable file: proxies and profiles are named, never numbered, and passwords are never included */
+        get: operations["exportProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profiles/{id}/activate": {
         parameters: {
             query?: never;
@@ -795,6 +831,90 @@ export interface components {
             match_on?: ("app" | "domain" | "suffix" | "ip" | "port" | "proto")[];
             note?: string;
             priority?: number;
+        };
+        /** @description What `exportProfile` returns and `importProfile` takes. Referred to by NAME so it works on another machine. */
+        ProfileBundle: {
+            /** @enum {string} */
+            format: "gozargah-profile";
+            version: number;
+            exported_with?: string | null;
+            profile: components["schemas"]["PortableProfile"];
+            /** @description profiles the rules point at (virtual profiles, usually) */
+            depends_on?: components["schemas"]["PortableProfile"][];
+            proxies?: components["schemas"]["PortableProxy"][];
+        };
+        PortableProfile: {
+            name: string;
+            /** @enum {string} */
+            kind?: "normal" | "virtual";
+            color?: string | null;
+            default_action: components["schemas"]["PortableAction"];
+            /** @description in priority order */
+            rules?: components["schemas"]["PortableRule"][];
+        };
+        PortableRule: {
+            /** @default true */
+            enabled: boolean;
+            group?: string | null;
+            matchers?: components["schemas"]["Matcher"][];
+            action: components["schemas"]["PortableAction"];
+            /** Format: int64 */
+            expires_at?: number | null;
+            note?: string | null;
+        };
+        PortableAction: {
+            /** @enum {string} */
+            type: "proxy";
+            /** @description the proxy's name, as listed in `proxies` */
+            proxy: string;
+        } | {
+            /** @enum {string} */
+            type: "direct";
+        } | {
+            /** @enum {string} */
+            type: "block";
+        } | {
+            /** @enum {string} */
+            type: "profile";
+            /** @description the profile's name, as listed in `depends_on` */
+            profile: string;
+        };
+        PortableProxy: {
+            name: string;
+            /** @enum {string} */
+            kind: "socks5" | "http" | "https";
+            host: string;
+            port: number;
+            /** @enum {string} */
+            udp?: "auto" | "on" | "off";
+            /** @description the original signs in; the password is NOT in the file */
+            has_auth?: boolean;
+        };
+        ProfileImport: {
+            bundle: components["schemas"]["ProfileBundle"];
+            /** @description by the proxy's name in the file: {type: existing, id} to use a local proxy, {type: create} to add it. Proxies not listed are matched by name and address, then created. */
+            mapping?: {
+                [key: string]: {
+                    /** @enum {string} */
+                    type: "existing" | "create";
+                    id?: string;
+                };
+            };
+            /** @description add the rules to this existing profile instead of creating one */
+            into?: string | null;
+            dry_run?: boolean;
+        };
+        ProfileImportReport: {
+            dry_run: boolean;
+            profile_id?: string | null;
+            profile_name: string;
+            rules: number;
+            proxies: {
+                [key: string]: unknown;
+            }[];
+            new_profiles: string[];
+            reused_profiles: string[];
+            warnings: string[];
         };
         ProfileInput: {
             id?: string;
@@ -1705,6 +1825,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    importProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileImport"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileImportReport"];
+                };
+            };
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    exportProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileBundle"];
+                };
             };
             404: components["responses"]["Error"];
         };

@@ -576,6 +576,43 @@ async fn rules_import(
     Ok(Json(json!({"added": added, "dry_run": b.dry_run})))
 }
 
+/// `GET /profiles/{id}/export`: the profile as a portable file (names instead of ids, no passwords).
+async fn profiles_export(State(st): State<ApiState>, Path(id): Path<String>) -> ApiResult<Value> {
+    let b = st.app.profile_export(&id)?;
+    Ok(Json(serde_json::to_value(b).map_err(|e| {
+        ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string())
+    })?))
+}
+
+#[derive(Deserialize)]
+struct ProfileImportBody {
+    /// The file exactly as exported.
+    bundle: gozargah_core::profile_io::Bundle,
+    /// Which local proxy stands for a proxy of the file, by the file's name. Missing ones are found by name and
+    /// address, or created.
+    #[serde(default)]
+    mapping: std::collections::BTreeMap<String, gozargah_core::profile_io::Mapping>,
+    /// Add the rules to this existing profile instead of creating one.
+    #[serde(default)]
+    into: Option<String>,
+    /// Check only: the same work runs on a copy.
+    #[serde(default)]
+    dry_run: bool,
+}
+
+/// `POST /profiles/import`: bring a profile file in, all or nothing.
+async fn profiles_import(
+    State(st): State<ApiState>,
+    ApiJson(b): ApiJson<ProfileImportBody>,
+) -> ApiResult<Value> {
+    let r = st
+        .app
+        .profile_import(&b.bundle, &b.mapping, b.into.as_deref(), b.dry_run)?;
+    Ok(Json(serde_json::to_value(r).map_err(|e| {
+        ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string())
+    })?))
+}
+
 /// `POST /profiles/{id}/point`: repoint a VIRTUAL profile at a proxy, direct or block. Every rule that points at it
 /// follows, in one step.
 async fn profiles_point(
@@ -887,6 +924,8 @@ pub fn router(st: ApiState) -> Router {
             "/profiles/{id}",
             axum::routing::patch(profiles_patch).delete(profiles_delete),
         )
+        .route("/profiles/import", post(profiles_import))
+        .route("/profiles/{id}/export", get(profiles_export))
         .route("/profiles/{id}/activate", post(profiles_activate))
         .route("/profiles/{id}/point", post(profiles_point))
         .route("/connections", get(connections).delete(connections_clear))

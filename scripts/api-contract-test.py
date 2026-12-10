@@ -67,10 +67,14 @@ def expect(method, path, status, body=None, label=None):
     spec_path = path.split("?")[0]
     # map the concrete path to a spec path template
     tmpl = None
+    # a literal path (/profiles/import) must win over a parameterised one (/profiles/{id}) that also fits
+    best = -1
     for p in SPEC["paths"]:
         a, b = p.strip("/").split("/"), spec_path.strip("/").split("/")
         if len(a) == len(b) and all(x == y or x.startswith("{") for x, y in zip(a, b)):
-            tmpl = p; break
+            literal = sum(1 for x in a if not x.startswith("{"))
+            if literal > best and method.lower() in SPEC["paths"][p]:
+                tmpl, best = p, literal
     op = SPEC["paths"][tmpl][method.lower()]
     where = f"{method} {path} -> {code}" + (f"  ({label})" if label else "")
     if code != status:
@@ -116,6 +120,13 @@ expect("GET", "/config", 200)
 expect("GET", "/network", 200)
 expect("DELETE", f"/rules/{rid}", 204)
 expect("PATCH", "/profiles/c-prof", 200, {"name": "Contract 2"})
+# export a profile and import the same file back (a copy, with a name that cannot clash)
+_exp = expect("GET", "/profiles/c-prof/export", 200)
+_exp["profile"]["name"] = "Contract copy"
+expect("POST", "/profiles/import", 200, {"bundle": _exp, "dry_run": True}, label="import (dry run)")
+expect("POST", "/profiles/import", 200, {"bundle": _exp}, label="import")
+expect("POST", "/profiles/import", 422, {"bundle": {**_exp, "format": "other"}}, label="import of a wrong file")
+expect("GET", "/profiles/nope/export", 404)
 expect("DELETE", "/profiles/c-prof", 204)
 expect("DELETE", "/proxies/c1", 204)
 print(f"== {bad} contract violation(s)")

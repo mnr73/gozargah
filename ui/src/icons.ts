@@ -57,6 +57,7 @@ export { default as IconEyeOff } from "~icons/hugeicons/view-off";
 export { default as IconComputer } from "~icons/hugeicons/computer";
 export { default as IconLink } from "~icons/hugeicons/link-01";
 export { default as IconImport } from "~icons/hugeicons/file-import";
+export { default as IconExport } from "~icons/hugeicons/file-export";
 export { default as IconSwap } from "~icons/hugeicons/arrow-data-transfer-horizontal";
 export { default as IconFilter } from "~icons/hugeicons/filter";
 export { default as IconUser } from "~icons/hugeicons/user";

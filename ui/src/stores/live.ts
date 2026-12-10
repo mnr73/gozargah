@@ -9,9 +9,17 @@ import { computed, ref, shallowRef } from "vue";
 
 import { defineStore } from "pinia";
 
+import { type Lookup, proxyName } from "@/modules/names";
 import { mergeConnections, windowed } from "@/modules/summary";
 import { ApiError, api, openEvents } from "@/modules/transport";
-import type { Connection, ConnectionPage, DnsLogEntry, Status } from "@/modules/types";
+import type {
+    Connection,
+    ConnectionPage,
+    DnsLogEntry,
+    ProfileList,
+    RuleList,
+    Status,
+} from "@/modules/types";
 import { useSessionStore } from "@/stores/session";
 
 const MAX_CONNS = 1000;
@@ -31,6 +39,8 @@ export const useLiveStore = defineStore("live", () => {
     const dns = shallowRef<DnsLogEntry[]>([]);
     const events = ref<UiEvent[]>([]);
     const loaded = ref(false);
+    const profiles = shallowRef<ProfileList["profiles"]>([]);
+    const rules = shallowRef<RuleList["rules"]>([]);
     const paused = ref(false);
     const now = ref(Date.now());
     let socket: { close(): void } | null = null;
@@ -66,8 +76,25 @@ export const useLiveStore = defineStore("live", () => {
         dnsSeq = list.reduce((m, e) => Math.max(m, e.seq ?? 0), dnsSeq);
     }
 
+    /** Profiles and the active profile's rules: only used to turn ids into names. */
+    async function loadNames() {
+        const [p, r] = await Promise.all([
+            api<ProfileList>("GET", "/profiles"),
+            api<RuleList>("GET", "/rules"),
+        ]);
+        profiles.value = p.profiles;
+        rules.value = [...r.rules].sort((a, b) => a.priority - b.priority);
+    }
+
+    /** Ids to names, for every screen that would otherwise print `pmx7xker3`. */
+    const lookup = computed<Lookup>(() => ({
+        proxies: status.value?.proxies ?? [],
+        profiles: profiles.value,
+        rules: rules.value,
+    }));
+
     async function loadAll() {
-        await Promise.all([loadStatus(), loadConns(), loadDns()]);
+        await Promise.all([loadStatus(), loadConns(), loadDns(), loadNames().catch(() => {})]);
         loaded.value = true;
     }
 
@@ -145,16 +172,20 @@ export const useLiveStore = defineStore("live", () => {
             case "connections_cleared":
                 dropFinished();
                 break;
+            case "config_changed":
+                // a rule, proxy or profile was added, renamed or removed (here or from the CLI): names follow
+                void loadNames().catch(() => {});
+                break;
             case "proxy_state_changed":
                 note({
                     kind: ev.state === "up" ? "ok" : ev.state === "down" ? "bad" : "warn",
-                    title: `Proxy ${ev.proxy_id} is ${ev.state}`,
+                    title: `Proxy ${proxyName(lookup.value, ev.proxy_id ?? "")} is ${ev.state}`,
                 });
                 break;
             case "proxy_down":
                 note({
                     kind: "bad",
-                    title: `Connection blocked: proxy ${ev.proxy_id} is down`,
+                    title: `Connection blocked: ${proxyName(lookup.value, ev.proxy_id ?? "")} is down`,
                     detail: "Traffic is dropped, never sent direct",
                 });
                 break;
@@ -303,6 +334,10 @@ export const useLiveStore = defineStore("live", () => {
         loadConns,
         loadDns,
         loadAll,
+        loadNames,
+        lookup,
+        profiles,
+        rules,
         note,
     };
 });

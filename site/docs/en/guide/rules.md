@@ -97,3 +97,38 @@ gzg profile point <abroad-id> proxy:p2      # one command moves them all
 
 A virtual profile cannot point at another profile (no loops), cannot be deleted while a rule uses it, and the
 decision shown in Traffic Monitor still names **your** rule.
+
+## Taking a profile to another computer
+
+Every profile on the **Profiles** page has an **Export** button, and the page has an **Import** button. The file keeps
+all of the profile's rules **in the same order**.
+
+The catch is that ids (like `pmx7xker3`) are random on each computer, so they are **not written** to the file. Proxies
+and profiles appear by **name**, and for each proxy only its type, address, port and UDP mode are saved. **A proxy
+password is never exported.** Virtual profiles that the rules point at travel with the file.
+
+When you import, for each proxy of the file:
+
+- if you have a proxy with the same name and address, it is used;
+- if only the address or only the name matches, that one is used, and you get a warning when the address differs;
+- if nothing matches, the proxy is created **without a password** and you are told to enter it on the Proxies page.
+  Until then, like any broken proxy, a rule that points at it **blocks**; it never goes direct;
+- you can also pick one of your own proxies for any proxy of the file.
+
+Import is all-or-nothing: one error and nothing changes. **Check** runs the same work on a copy and only reports. The
+rules go into a **new profile** (`Work (2)` if the name is taken) or, if you prefer, are **added after the rules of an
+existing profile**.
+
+```sh
+gzg profile export <id> --file work.json
+gzg profile import work.json --dry-run                          # check and report only
+gzg profile import work.json                                    # a new profile
+gzg profile import work.json --map "v2rayN=<your proxy id>"     # choose by hand
+gzg profile import work.json --into <id>                        # after an existing profile's rules
+```
+
+## Names of rules and proxies
+
+Ids are never shown to you. A proxy appears by its **name** (`Via v2rayN`) and a rule by the **name you give it** (the
+*Name* field when you create or edit a rule), or, when it has none, by its **place in the list** (`Rule 3`). Rename a
+proxy any time with **Edit** on the Proxies page; every screen uses the new name at once.

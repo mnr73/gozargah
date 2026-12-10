@@ -15,6 +15,8 @@
 | `gzg profile list` / `add` / `use` / `rm` | پروفایل‌ها |
 | `gzg profile virtual <name> --to <target>` | ساخت پروفایل مجازی |
 | `gzg profile point <id> <target>` | تغییر هدف پروفایل مجازی |
+| `gzg profile export <id> [--file F]` | نوشتن پروفایل و قانون‌هایش در فایل (بدون شناسه و رمز) |
+| `gzg profile import <file> [--map نام=id] [--into ID] [--dry-run]` | خواندن چنین فایلی |
 | `gzg bypass [paths…]` | برنامه‌هایی که هرگز capture نمی‌شوند (لیست را جایگزین می‌کند) |
 | `gzg conns [--limit N]` | اتصال‌های اخیر |
 | `gzg why <id>` | چرا یک اتصال این تصمیم را گرفت |

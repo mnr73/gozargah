@@ -15,6 +15,8 @@ to any command for machine-readable output.
 | `gzg profile list` / `add` / `use` / `rm` | profiles |
 | `gzg profile virtual <name> --to <target>` | create a virtual profile |
 | `gzg profile point <id> <target>` | repoint a virtual profile |
+| `gzg profile export <id> [--file F]` | Write a profile and its rules to a file (no ids, no passwords) |
+| `gzg profile import <file> [--map name=id] [--into ID] [--dry-run]` | Read such a file |
 | `gzg bypass [paths…]` | programs that are never captured (replaces the list) |
 | `gzg conns [--limit N]` | recent connections |
 | `gzg why <id>` | why a connection got its decision |

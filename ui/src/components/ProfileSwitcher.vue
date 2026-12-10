@@ -6,6 +6,7 @@ import { onClickOutside } from "@vueuse/core";
 import Dot from "@/components/Dot.vue";
 
 import { IconCheck, IconChevronDown } from "@/icons";
+import { proxyName } from "@/modules/names";
 import { api } from "@/modules/transport";
 import type { ProfileList } from "@/modules/types";
 import { useLiveStore } from "@/stores/live";
@@ -18,7 +19,11 @@ const busy = ref("");
 onClickOutside(root, () => (open.value = false));
 
 const label = (a: { type: string; proxy_id?: string }) =>
-    a.type === "proxy" ? `via ${a.proxy_id}` : a.type === "direct" ? "direct" : "block";
+    a.type === "proxy"
+        ? `via ${proxyName(live.lookup, a.proxy_id ?? "")}`
+        : a.type === "direct"
+          ? "direct"
+          : "block";
 
 const active = computed(() => list.value?.profiles.find((p) => p.id === list.value?.active));
 

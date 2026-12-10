@@ -34,6 +34,13 @@ pub enum AppError {
     System(String),
 }
 
+fn profile_io_error(e: crate::profile_io::IoError) -> AppError {
+    match e {
+        crate::profile_io::IoError::Invalid(m) => AppError::Invalid(m),
+        crate::profile_io::IoError::NotFound(m) => AppError::NotFound(m),
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Serving {
     relay_port: u16,
@@ -320,6 +327,37 @@ impl App {
             let id = r.id.clone();
             p.rules.push(r);
             Ok(id)
+        })
+    }
+
+    /// The portable content of one profile (see `profile_io`): names instead of ids, no passwords.
+    pub fn profile_export(&self, id: &str) -> Result<crate::profile_io::Bundle, AppError> {
+        crate::profile_io::export(&self.cfg(), id, now_ms() / 1000, env!("CARGO_PKG_VERSION"))
+            .map_err(profile_io_error)
+    }
+
+    /// Bring a profile file in, all or nothing. With `dry_run` the same work is done on a copy and thrown away, so
+    /// the preview cannot disagree with the real thing. `into` adds the rules to an existing profile instead of
+    /// creating one.
+    pub fn profile_import(
+        &self,
+        bundle: &crate::profile_io::Bundle,
+        mapping: &std::collections::BTreeMap<String, crate::profile_io::Mapping>,
+        into: Option<&str>,
+        dry_run: bool,
+    ) -> Result<crate::profile_io::Report, AppError> {
+        if dry_run {
+            let mut probe = (*self.cfg()).clone();
+            let r = crate::profile_io::apply(&mut probe, bundle, mapping, into, now_ms(), true)
+                .map_err(profile_io_error)?;
+            probe
+                .validate()
+                .map_err(|e| AppError::Invalid(e.to_string()))?;
+            return Ok(r);
+        }
+        self.mutate(|c| {
+            crate::profile_io::apply(c, bundle, mapping, into, now_ms(), false)
+                .map_err(profile_io_error)
         })
     }
 

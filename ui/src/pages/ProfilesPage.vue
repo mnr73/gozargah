@@ -4,14 +4,24 @@ import { computed, onMounted, ref } from "vue";
 import Badge from "@/components/Badge.vue";
 import Btn from "@/components/Btn.vue";
 import Empty from "@/components/Empty.vue";
+import ExportProfile from "@/components/ExportProfile.vue";
 import Field from "@/components/Field.vue";
+import ImportProfile from "@/components/ImportProfile.vue";
 import Modal from "@/components/Modal.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import RouteBadge from "@/components/RouteBadge.vue";
 import SelectInput from "@/components/SelectInput.vue";
 import TextInput from "@/components/TextInput.vue";
 
-import { IconAdd, IconDelete, IconEdit, IconProfiles, IconSwap } from "@/icons";
+import {
+    IconAdd,
+    IconDelete,
+    IconEdit,
+    IconExport,
+    IconImport,
+    IconProfiles,
+    IconSwap,
+} from "@/icons";
 import { plural } from "@/modules/format";
 import {
     type ActionKind,
@@ -44,6 +54,18 @@ const saving = ref(false);
 const formError = ref("");
 const confirmDelete = ref<Profile | null>(null);
 const confirmSwitch = ref<Profile | null>(null);
+const exporting = ref<Profile | null>(null);
+const exportOpen = ref(false);
+const importing = ref(false);
+
+function openExport(p: Profile) {
+    exporting.value = p;
+    exportOpen.value = true;
+}
+
+async function imported() {
+    await Promise.all([load(), live.loadStatus(), live.loadNames()]);
+}
 
 const proxies = computed(() => live.status?.proxies ?? []);
 const profiles = computed(() => data.value?.profiles ?? []);
@@ -163,6 +185,7 @@ async function remove() {
         <template #meta>
             <span class="text-xs text-muted">Each profile is a complete network behaviour</span>
         </template>
+        <Btn :icon="IconImport" @click="importing = true">Import</Btn>
         <Btn tone="primary" :icon="IconAdd" @click="openForm(null)">New profile</Btn>
     </PageHeader>
 
@@ -248,6 +271,7 @@ async function remove() {
                         >Use this profile</Btn
                     >
                     <Btn size="sm" :icon="IconEdit" @click="openForm(p)">Edit</Btn>
+                    <Btn size="sm" :icon="IconExport" @click="openExport(p)">Export</Btn>
                     <Btn
                         v-if="p.id !== data?.active"
                         size="sm"
@@ -261,6 +285,14 @@ async function remove() {
             </li>
         </ul>
     </div>
+
+    <ExportProfile v-model="exportOpen" :profile="exporting" />
+    <ImportProfile
+        v-model="importing"
+        :proxies="proxies"
+        :profiles="profiles"
+        @imported="imported"
+    />
 
     <Modal v-model="form" :title="editing ? `Edit ${editing.name}` : 'New profile'">
         <form class="flex flex-col gap-3" novalidate @submit.prevent="save">

@@ -248,6 +248,28 @@ enum ProfileCmd {
         id: String,
         to: String,
     },
+    /// Write a profile and its rules to a file you can take to another machine (no ids, no passwords):
+    /// gzg profile export <id> --file work.json   (without --file: standard output)
+    Export {
+        id: String,
+        #[arg(short, long)]
+        file: Option<String>,
+    },
+    /// Read such a file. Proxies are matched by name and address, or created; --map picks one yourself:
+    /// gzg profile import work.json --map "v2rayN=pabc123"  (use --dry-run first; --into adds to an existing profile)
+    Import {
+        /// The file, or - for standard input.
+        file: String,
+        /// "name in the file=local proxy id", or "name in the file=new" to always create it. Repeatable.
+        #[arg(long = "map")]
+        map: Vec<String>,
+        /// Add the rules to this existing profile instead of creating one.
+        #[arg(long)]
+        into: Option<String>,
+        /// Check and report; change nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1015,6 +1037,102 @@ async fn main() -> Result<()> {
                         .as_str()
                         .unwrap_or("?")
                 );
+            }
+            ProfileCmd::Export { id, file } => {
+                let d = ask(&cli, Request::ProfileExport { id: id.clone() }).await?;
+                let text = serde_json::to_string_pretty(&d)? + "\n";
+                match file {
+                    Some(f) => {
+                        std::fs::write(f, &text).map_err(|e| anyhow!("{f}: {e}"))?;
+                        let n = d["profile"]["rules"].as_array().map_or(0, Vec::len);
+                        eprintln!("wrote {n} rule(s) to {f} (proxy passwords are never included)");
+                    }
+                    None => print!("{text}"),
+                }
+            }
+            ProfileCmd::Import {
+                file,
+                map,
+                into,
+                dry_run,
+            } => {
+                use std::io::Read;
+                let mut text = String::new();
+                if file == "-" {
+                    std::io::stdin().read_to_string(&mut text)?;
+                } else {
+                    text = std::fs::read_to_string(file).map_err(|e| anyhow!("{file}: {e}"))?;
+                }
+                let bundle: gozargah_core::profile_io::Bundle = serde_json::from_str(&text)
+                    .map_err(|e| anyhow!("{file} is not a Gozargah profile file: {e}"))?;
+                let mut mapping = std::collections::BTreeMap::new();
+                for m in map {
+                    let (name, to) = m.rsplit_once('=').ok_or_else(|| {
+                        anyhow!("--map wants \"name in the file=proxy id\", got {m:?}")
+                    })?;
+                    mapping.insert(
+                        name.to_string(),
+                        if to == "new" {
+                            gozargah_core::profile_io::Mapping::Create
+                        } else {
+                            gozargah_core::profile_io::Mapping::Existing { id: to.to_string() }
+                        },
+                    );
+                }
+                let d = ask(
+                    &cli,
+                    Request::ProfileImport {
+                        bundle,
+                        mapping,
+                        into: into.clone(),
+                        dry_run: *dry_run,
+                    },
+                )
+                .await?;
+                if !out(&cli, &d) {
+                    for p in d["proxies"].as_array().cloned().unwrap_or_default() {
+                        let line = if p["result"] == "existing" {
+                            format!(
+                                "uses your proxy {} ({}){}",
+                                s(&p, "name"),
+                                s(&p, "id"),
+                                if p["same_address"] == false {
+                                    "   <- different address"
+                                } else {
+                                    ""
+                                }
+                            )
+                        } else {
+                            format!("will be added as {}", s(&p, "as_name"))
+                        };
+                        println!("  proxy {:<18} {line}", s(&p, "name_in_file"));
+                    }
+                    for n in d["new_profiles"].as_array().cloned().unwrap_or_default() {
+                        println!("  new profile  {}", n.as_str().unwrap_or("?"));
+                    }
+                    for n in d["reused_profiles"].as_array().cloned().unwrap_or_default() {
+                        println!(
+                            "  existing virtual profile used as it is: {}",
+                            n.as_str().unwrap_or("?")
+                        );
+                    }
+                    for w in d["warnings"].as_array().cloned().unwrap_or_default() {
+                        println!("  ! {}", w.as_str().unwrap_or("?"));
+                    }
+                    if *dry_run {
+                        println!(
+                            "valid: {} rule(s) would be added (nothing was changed)",
+                            s(&d, "rules")
+                        );
+                    } else {
+                        println!(
+                            "imported {} rule(s) into {} ({})",
+                            s(&d, "rules"),
+                            s(&d, "profile_name"),
+                            s(&d, "profile_id")
+                        );
+                    }
+                }
             }
             ProfileCmd::Point { id, to } => {
                 ask(

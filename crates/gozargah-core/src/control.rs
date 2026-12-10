@@ -72,6 +72,20 @@ pub enum Request {
     ProfileRm {
         id: String,
     },
+    /// The portable content of a profile (names instead of ids, no passwords).
+    ProfileExport {
+        id: String,
+    },
+    /// Read a profile file. `mapping` says which local proxy stands for a proxy of the file (by the file's name).
+    ProfileImport {
+        bundle: crate::profile_io::Bundle,
+        #[serde(default)]
+        mapping: std::collections::BTreeMap<String, crate::profile_io::Mapping>,
+        #[serde(default)]
+        into: Option<String>,
+        #[serde(default)]
+        dry_run: bool,
+    },
     BypassSet {
         exes: Vec<String>,
     },
@@ -223,6 +237,13 @@ pub async fn handle(app: &Arc<App>, req: Request) -> Reply {
             .rules_import(profile.as_deref(), &text, default, group, dry_run)
             .map(|added| json!({"added": added, "dry_run": dry_run}))),
         Request::ProfileRm { id } => res(app.profile_rm(&id)),
+        Request::ProfileExport { id } => res(app.profile_export(&id)),
+        Request::ProfileImport {
+            bundle,
+            mapping,
+            into,
+            dry_run,
+        } => res(app.profile_import(&bundle, &mapping, into.as_deref(), dry_run)),
         Request::BypassSet { exes } => match app.set_bypass_exes(exes) {
             Ok(()) => res(app.reapply().await),
             Err(e) => err(e),

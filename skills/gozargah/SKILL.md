@@ -141,6 +141,19 @@ gzg profile add Work ; gzg profile use <id> ; gzg rule add direct name=x --profi
 ```
 `rule add` without `--profile` goes into the **active** profile. `profile use` switches which one is active.
 
+### Take a profile to another machine (export / import)
+
+```sh
+gzg profile export <id> --file work.json          # no ids, no passwords: proxies and profiles are written by NAME
+gzg profile import work.json --dry-run            # check and report, change nothing
+gzg profile import work.json                      # a new profile (named "Work (2)" if "Work" exists)
+gzg profile import work.json --map "v2rayN=<local proxy id>"   # choose the local proxy yourself ("=new" always adds it)
+gzg profile import work.json --into <id>          # add the rules after an existing profile's rules
+```
+Proxy **passwords are never exported**. A proxy the importer does not have is created without one and the output says so:
+tell the user to enter it on the Proxies page (until then rules that use it block, they never go direct). It is
+all-or-nothing, like `rule import`.
+
 ### Turn capture on and off  (only when the user asked)
 
 ```sh

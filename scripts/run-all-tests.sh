@@ -24,6 +24,7 @@ echo "## e2e: virtual profiles (one-click proxy switch) and bulk rule import"; m
 echo "## e2e: container capture (experimental)"; mkdir -p "$T/r9"; GZG_LOG_DIR="$T/r9" run containers scripts/netns-lab.sh crates/gozargahd/tests/e2e-containers.sh
 echo "## e2e: who asked a DNS query (connected UDP, TCP, bypass list)"; mkdir -p "$T/r10"; GZG_LOG_DIR="$T/r10" run dns-asker scripts/netns-lab.sh crates/gozargahd/tests/e2e-dns-asker.sh
 echo "## e2e: a dead DoH server costs one wait, not one per lookup"; mkdir -p "$T/r11"; GZG_LOG_DIR="$T/r11" run dns-breaker scripts/netns-lab.sh crates/gozargahd/tests/e2e-dns-breaker.sh
+echo "## e2e: export a profile and import it on another machine"; mkdir -p "$T/r12"; GZG_LOG_DIR="$T/r12" run profile-io scripts/netns-lab.sh crates/gozargahd/tests/e2e-profile-io.sh
 echo "## e2e: a SERVER keeps answering its admin (inbound, ping, IPv6, crash, dead proxy)"; mkdir -p "$T/r9"; GZG_LOG_DIR="$T/r9" run server scripts/netns-lab.sh crates/gozargahd/tests/e2e-server.sh
 echo "## e2e: the agent skill (skills/gozargah) matches the real CLI"; mkdir -p "$T/r10"; GZG_LOG_DIR="$T/r10" run skill scripts/netns-lab.sh crates/gozargahd/tests/e2e-skill.sh
 echo "## phase-0 spike tests (regression, output is checked)"
