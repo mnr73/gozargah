@@ -4,6 +4,7 @@ import { computed, ref, watch } from "vue";
 import Badge from "@/components/Badge.vue";
 import Btn from "@/components/Btn.vue";
 import Card from "@/components/Card.vue";
+import DnsModePicker from "@/components/DnsModePicker.vue";
 import Dot from "@/components/Dot.vue";
 import Empty from "@/components/Empty.vue";
 import Field from "@/components/Field.vue";
@@ -21,11 +22,13 @@ import {
     bootstrapList,
     customUrlError,
     dnsState,
+    fallbackChain,
     parseRoute,
     qtypeName,
     rcodeText,
     routeValue,
 } from "@/modules/dns";
+import { sourceLabel } from "@/modules/dnsservers";
 import { clock, exeName } from "@/modules/format";
 import { ApiError, api } from "@/modules/transport";
 import type { SettingsPatch } from "@/modules/types";
@@ -37,6 +40,8 @@ interface DnsSettings {
     custom_bootstrap?: string[];
     route: { type: string; proxy_id?: string };
     fallback_plain: boolean;
+    fallback_system?: boolean;
+    upstreams?: string[];
     enabled: boolean;
     scope?: "all" | "proxied";
 }
@@ -48,6 +53,8 @@ const customUrl = ref("");
 const bootstrap = ref("");
 const route = ref("auto");
 const fallback = ref(false);
+const fallbackSystem = ref(false);
+const hasServers = ref(false);
 const scope = ref<"all" | "proxied">("all");
 const saving = ref(false);
 const saved = ref(false);
@@ -68,6 +75,13 @@ const protection = computed(() =>
         : { tone: "off" as const, text: "Reading the state…" },
 );
 const proxies = computed(() => live.status?.proxies ?? []);
+const chain = computed(() =>
+    fallbackChain({
+        plain: fallback.value,
+        system: fallbackSystem.value,
+        hasServers: hasServers.value,
+    }),
+);
 const isCustom = computed(() => provider.value === "custom");
 const urlError = computed(() => (isCustom.value ? customUrlError(customUrl.value) : ""));
 const bsError = computed(() => bootstrapError(bootstrap.value));
@@ -78,6 +92,7 @@ const dirty = computed(() => {
         provider.value !== s.provider ||
         route.value !== routeValue(s.route) ||
         fallback.value !== s.fallback_plain ||
+        fallbackSystem.value !== (s.fallback_system ?? false) ||
         scope.value !== (s.scope ?? "all") ||
         (isCustom.value &&
             (customUrl.value !== (s.custom_url ?? "") ||
@@ -100,6 +115,8 @@ function fill(s: DnsSettings) {
     bootstrap.value = (s.custom_bootstrap ?? []).join(", ");
     route.value = routeValue(s.route);
     fallback.value = s.fallback_plain;
+    fallbackSystem.value = s.fallback_system ?? false;
+    hasServers.value = (s.upstreams ?? []).length > 0;
     scope.value = s.scope ?? "all";
 }
 
@@ -128,6 +145,7 @@ async function save() {
             dns_provider: provider.value,
             dns_route: parseRoute(route.value),
             dns_fallback_plain: fallback.value,
+            dns_fallback_system: fallbackSystem.value,
             dns_scope: scope.value,
         };
         if (isCustom.value) {
@@ -141,16 +159,6 @@ async function save() {
         error.value = e instanceof ApiError ? e.message : "Could not save the DNS settings";
     } finally {
         saving.value = false;
-    }
-}
-
-async function setEnabled(v: boolean) {
-    error.value = "";
-    try {
-        await api("PATCH", "/settings", { dns_enabled: v });
-        await Promise.all([load(), live.loadStatus()]);
-    } catch (e) {
-        error.value = e instanceof ApiError ? e.message : "Could not change DNS protection";
     }
 }
 
@@ -169,20 +177,6 @@ async function lookup() {
         looking.value = false;
     }
 }
-
-const sourceTone = (s: string) => (s === "doh" ? "direct" : s === "cache" ? "neutral" : "warn");
-const sourceText = (s: string) =>
-    s === "doh"
-        ? "Encrypted (DoH)"
-        : s === "cache"
-          ? "Cache"
-          : s === "direct"
-            ? "Not encrypted (on purpose)"
-            : s === "plain_fallback"
-              ? "Plain text (fallback)"
-              : s === "failed"
-                ? "Failed"
-                : s;
 </script>
 
 <template>
@@ -214,8 +208,10 @@ const sourceText = (s: string) =>
             </p>
             <ul class="m-0 flex list-disc flex-col gap-2 ps-5">
                 <li>
-                    <strong class="text-ink">Encrypted DNS</strong> is the main switch. Off means
-                    programs ask their own DNS servers in plain text.
+                    <strong class="text-ink">How DNS is handled</strong> is the main choice.
+                    <em>Encrypted</em> is the recommended one. <em>Plain text</em> still lets
+                    Gozargah answer (your records and servers from the DNS Servers page apply), but
+                    nothing is encrypted. <em>Off</em> lets programs ask their own DNS servers.
                 </li>
                 <li>
                     <strong class="text-ink">Provider</strong> is who answers: Cloudflare, Google,
@@ -292,28 +288,8 @@ const sourceText = (s: string) =>
         </Card>
 
         <Card>
-            <div class="flex items-center gap-3">
-                <div class="flex-1">
-                    <div class="font-semibold">Encrypted DNS</div>
-                    <div class="text-xs text-soft">
-                        Works together with capture: it starts when capture starts and stops when
-                        capture stops. Programs' DNS is then redirected to the resolver below, even
-                        programs that hard-code 8.8.8.8.
-                    </div>
-                    <div
-                        class="mt-1 text-xs"
-                        :class="protection.tone === 'ok' ? 'text-proxy' : 'text-warn'"
-                        role="status"
-                    >
-                        {{ protection.text }}
-                    </div>
-                </div>
-                <Switch
-                    :model-value="live.status?.dns.enabled ?? false"
-                    label="Encrypted DNS"
-                    @update:model-value="setEnabled"
-                />
-            </div>
+            <DnsModePicker />
+            <div class="border-t border-line" />
             <Field label="Provider" for="dns-provider">
                 <SelectInput
                     id="dns-provider"
@@ -359,17 +335,73 @@ const sourceText = (s: string) =>
             <Field label="Reach the resolver" for="dns-route">
                 <SelectInput id="dns-route" v-model="route" :options="routeOptions" />
             </Field>
-            <div class="flex items-start gap-3">
-                <Switch v-model="fallback" label="Allow unencrypted fallback" class="mt-0.5" />
+            <div class="flex flex-col gap-3 rounded-lg border border-line p-3">
                 <div>
-                    <div class="text-sm font-semibold">Allow unencrypted fallback</div>
-                    <div class="text-xs" :class="fallback ? 'text-warn' : 'text-muted'">
-                        {{
-                            fallback
-                                ? "On: if encrypted DNS fails, lookups are sent in plain text and can be read by your network."
-                                : "Off: if encrypted DNS fails, lookups fail instead of leaking in plain text."
-                        }}
+                    <div class="text-sm font-semibold">If encrypted DNS fails</div>
+                    <div class="text-xs text-soft">
+                        Tried in this order. Each step after the first sends the lookup in plain
+                        text, so each is its own choice and both start off.
                     </div>
+                </div>
+                <ol class="m-0 flex list-none flex-col gap-2 p-0">
+                    <li class="flex items-start gap-3">
+                        <span
+                            class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-raised text-[11px] font-semibold"
+                            >1</span
+                        >
+                        <div class="text-xs">
+                            <div class="font-semibold">Encrypted (DoH)</div>
+                            <div class="text-soft">The provider chosen above.</div>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span
+                            class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-raised text-[11px] font-semibold"
+                            >2</span
+                        >
+                        <div class="flex-1 text-xs">
+                            <div class="font-semibold">
+                                {{
+                                    hasServers ? "Your servers" : "The resolver each program asked"
+                                }}
+                            </div>
+                            <div class="text-soft">
+                                {{
+                                    hasServers
+                                        ? "The plain DNS servers on the DNS Servers page."
+                                        : "No server is listed on the DNS Servers page, so the resolver the program itself asked."
+                                }}
+                            </div>
+                        </div>
+                        <Switch
+                            v-model="fallback"
+                            label="Fall back to your servers in plain text"
+                        />
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span
+                            class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-raised text-[11px] font-semibold"
+                            >3</span
+                        >
+                        <div class="flex-1 text-xs">
+                            <div class="font-semibold">The system's own DNS</div>
+                            <div class="text-soft">
+                                The last resort: whatever this computer's network settings say
+                                (<code class="font-mono">/etc/resolv.conf</code>).
+                            </div>
+                        </div>
+                        <Switch
+                            v-model="fallbackSystem"
+                            label="Fall back to the system DNS in plain text"
+                        />
+                    </li>
+                </ol>
+                <div
+                    class="text-xs"
+                    :class="chain.tone === 'warn' ? 'text-warn' : 'text-muted'"
+                    role="status"
+                >
+                    {{ chain.outcome }}
                 </div>
             </div>
             <p
@@ -435,9 +467,11 @@ const sourceText = (s: string) =>
                     <span class="truncate font-mono">{{ q.name }}</span>
                     <span class="font-mono text-muted">{{ qtypeName(q.qtype) }}</span>
                     <span class="truncate font-mono text-soft">{{ answerText(q) }}</span>
-                    <Badge :tone="sourceTone(q.source)" class="self-center justify-self-start">{{
-                        sourceText(q.source)
-                    }}</Badge>
+                    <Badge
+                        :tone="sourceLabel(q.source).tone"
+                        class="self-center justify-self-start"
+                        >{{ sourceLabel(q.source).text }}</Badge
+                    >
                     <span class="text-end font-mono text-muted">{{ q.latency_ms }}</span>
                 </div>
             </div>

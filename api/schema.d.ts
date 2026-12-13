@@ -526,6 +526,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dns/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read the `address=` and `server=` lines of a dnsmasq file
+         * @description `address=/name/ip` becomes a record (a fixed answer for the name and its sub-domains; `address=/name/#` blocks
+         *     it), `server=ip` an upstream, `server=/domain/ip` a server rule. Lines that are anything else (`cache-size`,
+         *     `dnssec`, ...) are listed in `skipped` with their line number, never dropped silently. Without `replace` the
+         *     entries are added (a name already present takes the file's answer); with it the three lists are replaced.
+         *     All or nothing; with `dry_run` the same checks run and nothing is stored. Never changes `dns_encrypt`.
+         */
+        post: operations["importDns"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The upstreams, records and server rules as dnsmasq lines */
+        get: operations["exportDns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dns/resolve": {
         parameters: {
             query?: never;
@@ -986,7 +1027,11 @@ export interface components {
             rcode: number;
             answers: string[];
             latency_ms: number;
-            source: string;
+            /**
+             * @description Who answered. direct = in plain text on purpose (encryption off, a server rule, the bypass list or the proxied-only scope); record = a record the user wrote, no network; plain_fallback = DoH failed and the user allowed plain text.
+             * @enum {string}
+             */
+            source: "doh" | "cache" | "local" | "plain_fallback" | "failed" | "direct" | "record";
             exe?: string | null;
             pid?: number | null;
         };
@@ -1025,6 +1070,11 @@ export interface components {
             lan_bypass: boolean;
             /** @description EXPERIMENTAL. Also capture the traffic of Docker/Podman containers. */
             capture_containers?: boolean;
+            /**
+             * @description How container traffic reaches the relay. tproxy = TCP and UDP, but it cannot work while net.bridge.bridge-nf-call-iptables is 1 (the rule is then not installed and Status.container_problem says so). redirect = TCP only; UDP of containers is not captured.
+             * @enum {string}
+             */
+            container_mode?: "tproxy" | "redirect";
             /** @enum {string} */
             ipv6: "block" | "pass";
             /** @enum {string} */
@@ -1037,6 +1087,31 @@ export interface components {
             leak_v6_target?: string;
             probe_target?: string;
             dns?: Record<string, never>;
+        };
+        /** @description A name Gozargah answers by itself. It covers sub-domains too. No addresses means the name does not exist (blocked). */
+        DnsRecord: {
+            name: string;
+            ips: string[];
+            /** @default true */
+            enabled: boolean;
+        };
+        /** @description Plain DNS servers used for one domain and its sub-domains instead of the usual path. */
+        DnsServerRule: {
+            domain: string;
+            servers: string[];
+            /** @default true */
+            enabled: boolean;
+        };
+        DnsImportResult: {
+            upstreams: number;
+            records: number;
+            server_rules: number;
+            skipped: {
+                line: number;
+                text: string;
+                reason: string;
+            }[];
+            dry_run: boolean;
         };
         DnsRoute: {
             /** @enum {string} */
@@ -1053,6 +1128,11 @@ export interface components {
             lan_bypass?: boolean;
             /** @description EXPERIMENTAL. Also capture the traffic of Docker/Podman containers. */
             capture_containers?: boolean;
+            /**
+             * @description How container traffic reaches the relay. tproxy = TCP and UDP, but it cannot work while net.bridge.bridge-nf-call-iptables is 1 (the rule is then not installed and Status.container_problem says so). redirect = TCP only; UDP of containers is not captured.
+             * @enum {string}
+             */
+            container_mode?: "tproxy" | "redirect";
             /** @enum {string} */
             ipv6?: "block" | "pass";
             /** @enum {string} */
@@ -1070,11 +1150,22 @@ export interface components {
             dns_custom_url?: string;
             dns_bootstrap?: string[];
             dns_route?: components["schemas"]["DnsRoute"];
+            /** @description Step 2 when DoH fails: ask the servers in dns_upstreams (plain text). With none listed, the resolver the program asked. */
             dns_fallback_plain?: boolean;
+            /** @description Step 3, the last resort: ask the system resolver (/etc/resolv.conf) when everything before it failed. Plain text, counted and labelled as not encrypted. Off by default. */
+            dns_fallback_system?: boolean;
             dns_block_dot?: boolean;
             dns_block_known_doh?: boolean;
             dns_ca_file?: string;
             dns_port?: number;
+            /** @description Encrypt lookups over DoH. false = Gozargah still answers every lookup itself, in plain text, from dns_upstreams (or the resolver the program asked). Records and server rules work either way. */
+            dns_encrypt?: boolean;
+            /** @description Replaces the list. Plain DNS servers: ip or ip:port. Used when encryption is off, and by the plain fallback. */
+            dns_upstreams?: string[];
+            /** @description Replaces the list. Answered first, before anything else. */
+            dns_records?: components["schemas"]["DnsRecord"][];
+            /** @description Replaces the list. A domain with its own servers; these are plain DNS, whatever dns_encrypt says. */
+            dns_server_rules?: components["schemas"]["DnsServerRule"][];
         };
         /** @description Everything the dashboard needs. `security.state` is read back from the running firewall, never assumed. */
         Status: {
@@ -1087,6 +1178,10 @@ export interface components {
             dns: Record<string, never>;
             kill_switch: string;
             capture_containers: boolean;
+            /** @enum {string} */
+            container_mode: "tproxy" | "redirect";
+            /** @description Set when container capture was asked for but cannot work as chosen on this machine: why, and what to do. */
+            container_problem: string | null;
             leak_tests: Record<string, never>[];
             ipv6: string;
             proxies: components["schemas"]["ProxyStatus"][];
@@ -2018,6 +2113,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DnsLogEntry"][];
+                };
+            };
+        };
+    };
+    importDns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                    replace?: boolean;
+                    dry_run?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsImportResult"];
+                };
+            };
+            422: components["responses"]["Error"];
+        };
+    };
+    exportDns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        text: string;
+                    };
                 };
             };
         };

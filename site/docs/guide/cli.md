@@ -20,8 +20,8 @@
 | `gzg bypass [paths…]` | برنامه‌هایی که هرگز capture نمی‌شوند (لیست را جایگزین می‌کند) |
 | `gzg conns [--limit N]` | اتصال‌های اخیر |
 | `gzg why <id>` | چرا یک اتصال این تصمیم را گرفت |
-| `gzg dns status \| log \| query \| provider \| route \| fallback \| scope \| block-dot \| block-known-doh \| intercept \| ca` | DNS |
-| `gzg set ipv6 block\|pass` / `kill-switch on\|off` / `lan-bypass on\|off` / `containers on\|off` | کلیدهای امنیتی |
+| `gzg dns status \| log \| query \| provider \| route \| fallback \| fallback-system \| scope \| block-dot \| block-known-doh \| mode \| intercept \| upstream \| record \| server-rule \| import \| export \| ca` | DNS |
+| `gzg set ipv6 block\|pass` / `kill-switch on\|off` / `lan-bypass on\|off` / `containers on\|off` / `container-mode tproxy\|redirect` | کلیدهای امنیتی |
 | `gzg leak-test` | اجرای تست‌های نشت |
 | `gzg auth info \| set-password \| totp-enroll \| totp-confirm \| totp-disable` | ورود به وب / API |
 | `gzg config` | کل پیکربندی به‌صورت JSON |

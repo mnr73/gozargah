@@ -273,6 +273,8 @@ pub enum DirectWhy {
     Bypass,
     /// Scope is "proxied only" and no rule would send this name through a proxy.
     NotProxied,
+    /// Encryption is switched off (`dns.encrypt`): Gozargah answers every lookup itself, in plain text.
+    Disabled,
 }
 
 /// System resolver daemons ask on behalf of the programs that use them (`/etc/resolv.conf` points at 127.0.0.53 or
@@ -309,6 +311,9 @@ pub fn dns_path(
         if cfg.settings.bypass_exes.iter().any(|g| glob_match(g, exe)) {
             return DnsPath::Direct(DirectWhy::Bypass);
         }
+    }
+    if !cfg.settings.dns.encrypt {
+        return DnsPath::Direct(DirectWhy::Disabled);
     }
     if cfg.settings.dns.scope == DnsScope::All {
         return DnsPath::Encrypt;
@@ -755,6 +760,24 @@ mod tests {
     }
     fn path(c: &Config, exe: Option<&str>, name: &str) -> DnsPath {
         dns_path(c, 0, exe, None, name)
+    }
+
+    #[test]
+    fn with_encryption_off_every_lookup_is_answered_in_plain_text_by_us_whatever_the_scope() {
+        for scope in [DnsScope::All, DnsScope::Proxied] {
+            let mut c = scoped(vec![rule("r", 0, vec![], via())], Action::Direct, scope);
+            c.settings.dns.encrypt = false;
+            assert_eq!(
+                path(&c, Some("/usr/bin/curl"), "a.com"),
+                DnsPath::Direct(DirectWhy::Disabled),
+                "{scope:?}"
+            );
+            c.settings.dns.encrypt = true;
+            assert_ne!(
+                path(&c, Some("/usr/bin/curl"), "a.com"),
+                DnsPath::Direct(DirectWhy::Disabled)
+            );
+        }
     }
 
     #[test]

@@ -1,5 +1,19 @@
 # DNS and leak protection
 
+## How DNS is handled
+
+Before a program connects to a site it asks a DNS server for the site's address. Gozargah catches those questions while
+capture is on and you choose **who answers** (DNS page, or `gzg dns mode`):
+
+| Mode | What happens | Your records and servers |
+|---|---|---|
+| **Gozargah answers, encrypted (DoH)** (default, recommended) | every lookup is sent encrypted to the provider you chose | apply |
+| **Gozargah answers, plain text** | Gozargah still answers itself, from your records, server rules and servers, but nothing is encrypted and your network can read the lookups. It asks you to confirm | apply |
+| **Off** | programs ask their own DNS servers, as if Gozargah were not there | do **not** apply (kept, and back when you choose another mode) |
+
+The page also shows what is really happening, read back from the firewall: a mode that is chosen but not in effect (for
+example while capture is off) says so, never "active".
+
 ## Encrypted DNS
 
 While capture is on, Gozargah answers the machine's DNS queries itself and sends them over **DNS-over-HTTPS**.
@@ -9,8 +23,14 @@ While capture is on, Gozargah answers the machine's DNS queries itself and sends
 - **Route:** where the DoH requests travel: *auto*, *direct*, or through a chosen proxy.
 - **Scope:** *all* lookups, or only the names that a proxy rule may apply to. The second keeps DNS for direct traffic
   untouched.
-- **Fallback to clear text** is **off** by default. If you turn it on, every use is counted and the status says
-  answers may be unencrypted.
+- **If encrypted DNS fails** there are two optional steps, tried in this order, each its own switch, both **off** by default:
+  1. **Your servers** (`gzg dns fallback on`): the plain servers you listed (see *DNS Servers*). With none listed, the
+     resolver the program itself asked.
+  2. **The system's DNS** (`gzg dns fallback-system on`): the last resort, whatever `/etc/resolv.conf` says.
+
+  With both off a failed lookup simply fails; nothing is ever sent in plain text. Every plain-text answer is counted,
+  labelled *not encrypted* in the log, and lowers the encrypted share on the DNS page. The system step is used only
+  after your servers did not answer; it is never used just because it is switched on.
 - A DNS answer cache keeps repeated lookups fast and is dropped when the network changes.
 
 ```sh

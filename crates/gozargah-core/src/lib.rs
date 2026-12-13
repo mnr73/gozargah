@@ -5,6 +5,7 @@ pub mod app;
 pub mod auth;
 pub mod conntable; // pure
 pub mod control;
+pub mod dnsmasq;
 pub mod dnsserver;
 pub mod dnswire; // pure
 pub mod doh;

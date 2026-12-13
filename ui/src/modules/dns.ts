@@ -141,23 +141,100 @@ export const SCOPE_OPTIONS: { value: DnsScope; label: string }[] = [
  * while nothing is intercepted, and the page must not show that as protection.
  */
 export function dnsState(
-    d: { enabled: boolean; active: boolean },
+    d: { enabled: boolean; active: boolean; encrypt?: boolean },
     captureOn: boolean,
 ): {
     tone: "ok" | "off" | "warn";
     text: string;
 } {
     if (!d.enabled) return { tone: "off", text: "Off: programs use their own DNS servers" };
-    if (d.active) return { tone: "ok", text: "Active: verified in the firewall" };
+    // answering is not protecting: plain text is never shown as the green, "protected" state
+    if (d.active && d.encrypt === false)
+        return {
+            tone: "warn",
+            text: "Answering in plain text: verified in the firewall, but nothing is encrypted",
+        };
+    if (d.active) return { tone: "ok", text: "Active, encrypted: verified in the firewall" };
     if (!captureOn) return { tone: "warn", text: "On, but waiting: it starts with capture" };
     return { tone: "warn", text: "On, but not active: the redirect is missing from the firewall" };
 }
 
-/** One line for the tray and the dashboard. */
-export function dnsBadge(d: { enabled: boolean; active: boolean }): {
+/** One line for the tray and the dashboard. Says plain text when that is what is really happening. */
+export function dnsBadge(d: { enabled: boolean; active: boolean; encrypt?: boolean }): {
     tone: "direct" | "warn";
     text: string;
 } {
-    if (d.active) return { tone: "direct", text: "DoH" };
-    return { tone: "warn", text: d.enabled ? "Waiting for capture" : "Not intercepted" };
+    if (d.active)
+        return d.encrypt === false
+            ? { tone: "warn", text: "Plain text" }
+            : { tone: "direct", text: "DoH" };
+    return { tone: "warn", text: d.enabled ? "Waiting for capture" : "Not handled" };
+}
+
+/**
+ * How DNS is handled, as ONE choice. Two settings sit behind it (whether Gozargah answers programs' lookups at all,
+ * and whether it encrypts them), and "answers but does not encrypt" must be a named state, not a combination of two
+ * switches the user has to reason about.
+ */
+export type DnsMode = "off" | "encrypted" | "plain";
+
+export const DNS_MODES: { value: DnsMode; title: string; detail: string }[] = [
+    {
+        value: "encrypted",
+        title: "Gozargah answers, encrypted (DoH)",
+        detail: "Recommended. Every program's lookup is caught and sent encrypted to the provider below. Your records and server rules come first.",
+    },
+    {
+        value: "plain",
+        title: "Gozargah answers, plain text",
+        detail: "Gozargah still answers every lookup itself, with your records, server rules and servers, but nothing is encrypted. Your network can read these lookups.",
+    },
+    {
+        value: "off",
+        title: "Off",
+        detail: "Programs ask their own DNS servers, as if Gozargah were not here. Nothing on the DNS pages applies.",
+    },
+];
+
+export function dnsModeOf(d: { enabled: boolean; encrypt?: boolean }): DnsMode {
+    if (!d.enabled) return "off";
+    return d.encrypt === false ? "plain" : "encrypted";
+}
+
+/** The settings to save for a mode. "Off" keeps the encrypt choice, so turning DNS back on restores what it was. */
+export function dnsModePatch(m: DnsMode): { dns_enabled: boolean; dns_encrypt?: boolean } {
+    if (m === "off") return { dns_enabled: false };
+    return { dns_enabled: true, dns_encrypt: m === "encrypted" };
+}
+
+/** What happens to a lookup when DoH fails, in the order the steps are tried. Written for the DNS page and tested. */
+export function fallbackChain(f: { plain: boolean; system: boolean; hasServers: boolean }): {
+    steps: { id: "doh" | "servers" | "system"; title: string; on: boolean }[];
+    outcome: string;
+    tone: "ok" | "warn";
+} {
+    const steps = [
+        { id: "doh" as const, title: "Encrypted (DoH), as chosen above", on: true },
+        {
+            id: "servers" as const,
+            title: f.hasServers
+                ? "Your servers, in plain text"
+                : "The resolver each program asked, in plain text",
+            on: f.plain,
+        },
+        { id: "system" as const, title: "The system's own DNS, in plain text", on: f.system },
+    ];
+    if (!f.plain && !f.system)
+        return {
+            steps,
+            tone: "ok",
+            outcome:
+                "If encrypted DNS fails, the lookup fails. Nothing is ever sent in plain text.",
+        };
+    const names = steps.filter((x) => x.id !== "doh" && x.on).map((x) => x.title.toLowerCase());
+    return {
+        steps,
+        tone: "warn",
+        outcome: `If encrypted DNS fails, Gozargah tries ${names.join(", then ")}. Those lookups can be read by your network, and are counted as not encrypted.`,
+    };
 }

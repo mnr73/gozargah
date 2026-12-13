@@ -104,6 +104,14 @@ pub enum Request {
         name: String,
         qtype: Option<String>,
     },
+    /// Read a dnsmasq file (`address=`, `server=`). `replace` swaps the current lists, otherwise entries are added.
+    DnsImport {
+        text: String,
+        replace: bool,
+        dry_run: bool,
+    },
+    /// The upstreams, records and server rules as dnsmasq lines.
+    DnsExport,
     LeakTest,
     Why {
         id: u64,
@@ -255,6 +263,12 @@ pub async fn handle(app: &Arc<App>, req: Request) -> Reply {
                 serde_json::json!({"dns": s.dns, "features": s.features, "cache_ips": app.domains.len()}),
             )
         }
+        Request::DnsImport {
+            text,
+            replace,
+            dry_run,
+        } => res(app.dns_import(&text, replace, dry_run).await),
+        Request::DnsExport => ok(serde_json::json!({"text": app.dns_export()})),
         Request::DnsLog { limit } => ok(app.resolver.log(limit.unwrap_or(50).min(2000))),
         Request::DnsQuery { name, qtype } => {
             let t = match qtype
@@ -276,9 +290,17 @@ pub async fn handle(app: &Arc<App>, req: Request) -> Reply {
                 now_ms: crate::net::now_ms(),
                 exe: Some("gzg".into()),
                 pid: None,
-                asked: None,
-                // `gzg dns query` shows what the encrypted path returns
-                path: crate::engine::DnsPath::Encrypt,
+                // no program asked, so there is no "resolver the program asked": the system's own is the stand-in
+                asked: crate::dnsserver::current_system_resolver(),
+                // the SAME path a program's lookup takes (plain text when encryption is off, a bypass-list or
+                // scope decision otherwise), so the answer shown is the answer a program would get
+                path: crate::engine::dns_path(
+                    &cfg,
+                    crate::net::now_ms() / 1000,
+                    Some("gzg"),
+                    None,
+                    &name,
+                ),
             };
             let q = crate::dnswire::build_query(0x4747, &name, t);
             let a2 = app.clone();

@@ -30,6 +30,8 @@ export type Verified =
     | { state: "ok"; at_ms: number }
     | { state: "degraded"; reason: string; at_ms: number };
 
+export type ContainerMode = "tproxy" | "redirect";
+
 export interface Features {
     dns_redirect: boolean;
     dns_leak_guard: boolean;
@@ -38,6 +40,8 @@ export interface Features {
     kill_switch: boolean;
     ipv6_block: boolean;
     container_capture: boolean;
+    /** The container rule in the firewall is the REDIRECT one (TCP only), not TPROXY. */
+    container_redirect: boolean;
     dns_leak_packets: number;
     ipv6_block_packets: number;
     ks_packets: number;
@@ -79,11 +83,23 @@ export interface Status {
         provider: string;
         route: { type: string; proxy_id?: string };
         fallback_plain: boolean;
+        /** Last resort after your servers: the system resolver, in plain text. */
+        fallback_system: boolean;
+        /** The setting: DoH on. Off = plain text from `upstreams` (or the resolver the program asked). */
+        encrypt: boolean;
+        upstreams: string[];
+        /** How many records and server rules are switched on. */
+        records: number;
+        server_rules: number;
         stats: DnsStats;
     };
     kill_switch: "on" | "off";
     /** The setting; `features.container_capture` says whether the firewall really holds it. */
     capture_containers: boolean;
+    /** How containers are brought to the relay. */
+    container_mode: ContainerMode;
+    /** Set when container capture was asked for but cannot work as chosen here: why, and what to do. */
+    container_problem: string | null;
     leak_tests: LeakTest[];
     ipv6: "block" | "pass";
     proxies: ProxyStatus[];

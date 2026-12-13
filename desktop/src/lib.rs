@@ -82,7 +82,7 @@ fn describe_start_failure(code: Option<i32>, stderr: &str) -> String {
     let err = stderr.trim();
     match code {
         Some(126) => "The password request was cancelled or you are not allowed to do this.".into(),
-        Some(127) => "Authentication did not complete (no polkit agent answered).".into(),
+        Some(127) => "Authentication did not complete (no polkit agent answered). Use the terminal command shown below the button instead.".into(),
         _ if err.contains("not found") || err.contains("does not exist") => {
             "The Gozargah service is not installed on this computer. Install the Gozargah package first.".into()
         }
@@ -91,8 +91,22 @@ fn describe_start_failure(code: Option<i32>, stderr: &str) -> String {
     }
 }
 
+/// Run a command to completion, but give up after `limit`: `Ok(None)` then, and the process is killed (it must not
+/// linger behind a window nobody can answer).
+async fn run_within(
+    mut cmd: tokio::process::Command,
+    limit: std::time::Duration,
+) -> std::io::Result<Option<std::process::Output>> {
+    match tokio::time::timeout(limit, cmd.kill_on_drop(true).output()).await {
+        Ok(out) => out.map(Some),
+        Err(_) => Ok(None),
+    }
+}
+
 /// The packaged helper that polkit knows by path (ir.shivadev.gozargah.policy); it runs `systemctl enable --now gozargahd`.
 const SERVICE_HELPER: &str = "/usr/lib/gozargah/gozargah-service";
+/// How long the password window may stay unanswered before the button gives up.
+const START_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// Ask polkit to start the system service. The only privileged action of the shell, and it goes through pkexec, so the
 /// desktop's own authentication dialog decides. Waits until the daemon's socket answers, so "success" means it runs.
@@ -104,11 +118,21 @@ async fn start_service() -> Result<(), String> {
             "Unit gozargahd.service not found.",
         ));
     }
-    let out = tokio::process::Command::new("pkexec")
-        .args([SERVICE_HELPER, "start"])
-        .output()
-        .await
-        .map_err(|e| format!("Could not run pkexec: {e}"))?;
+    // pkexec waits for a polkit agent to show the password window; with no agent it never returns and never fails.
+    // A ceiling turns that into an answer.
+    let mut cmd = tokio::process::Command::new("pkexec");
+    cmd.args([SERVICE_HELPER, "start"]);
+    let out = match run_within(cmd, START_TIMEOUT).await {
+        Ok(Some(out)) => out,
+        Ok(None) => {
+            return Err(format!(
+                "No password window appeared within {} seconds (this desktop may have no polkit agent). \
+                 Use the terminal command shown below the button instead.",
+                START_TIMEOUT.as_secs()
+            ))
+        }
+        Err(e) => return Err(format!("Could not run pkexec: {e}")),
+    };
     if !out.status.success() {
         return Err(describe_start_failure(
             out.status.code(),
@@ -476,5 +500,29 @@ mod tests {
         let empty = describe_start_failure(Some(3), "  ");
         assert!(empty.contains("exit code 3"), "{empty}");
         assert!(describe_start_failure(None, "").contains("none"));
+    }
+
+    #[tokio::test]
+    async fn a_command_that_never_returns_is_given_up_on_and_killed() {
+        let mut sleeper = tokio::process::Command::new("sleep");
+        sleeper.arg("30");
+        let started = std::time::Instant::now();
+        let got = run_within(sleeper, std::time::Duration::from_millis(300))
+            .await
+            .unwrap();
+        assert!(got.is_none(), "a hung command must report 'no answer'");
+        assert!(
+            started.elapsed().as_secs() < 5,
+            "it must not wait for the command"
+        );
+        let mut quick = tokio::process::Command::new("true");
+        quick.arg("--version");
+        let done = run_within(quick, std::time::Duration::from_secs(5))
+            .await
+            .unwrap();
+        assert!(
+            done.is_some_and(|o| o.status.success()),
+            "a command that finishes is returned"
+        );
     }
 }

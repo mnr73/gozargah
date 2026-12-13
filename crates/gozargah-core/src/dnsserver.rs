@@ -4,7 +4,6 @@
 //! is simply unknown for UDP (we then use the system resolver address the app most likely used: not guessed, left None).
 
 use std::net::{IpAddr, SocketAddr, SocketAddrV4};
-use std::os::fd::AsRawFd;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,7 +14,7 @@ use tokio::task::JoinHandle;
 use crate::app::App;
 use crate::dnswire as w;
 use crate::model::Proto;
-use crate::net::now_ms;
+use crate::net::{now_ms, original_dst};
 use crate::resolver::Ctx;
 
 /// First non-loopback `nameserver` of a resolv.conf text. This is the plain-fallback target for UDP queries, where the
@@ -109,30 +108,6 @@ async fn serve_tcp(app: Arc<App>, mut s: TcpStream, from: SocketAddr) {
         if s.write_all(&out).await.is_err() {
             return;
         }
-    }
-}
-
-/// The address the application originally connected to, from the REDIRECT conntrack entry.
-fn original_dst(s: &TcpStream) -> Option<SocketAddr> {
-    // SAFETY: sockaddr_in is plain data; getsockopt writes at most `len` bytes into it.
-    unsafe {
-        let mut sa: libc::sockaddr_in = std::mem::zeroed();
-        let mut len = std::mem::size_of::<libc::sockaddr_in>() as libc::socklen_t;
-        const SO_ORIGINAL_DST: libc::c_int = 80;
-        if libc::getsockopt(
-            s.as_raw_fd(),
-            libc::SOL_IP,
-            SO_ORIGINAL_DST,
-            &mut sa as *mut _ as *mut _,
-            &mut len,
-        ) != 0
-        {
-            return None;
-        }
-        Some(SocketAddr::V4(SocketAddrV4::new(
-            sa.sin_addr.s_addr.to_ne_bytes().into(),
-            u16::from_be(sa.sin_port),
-        )))
     }
 }
 

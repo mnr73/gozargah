@@ -39,14 +39,14 @@ check "sniffer works (saw port-53 packets)" "$([ "$(c53)" -gt 0 ] && echo yes)" 
 
 echo "== 1. capture OFF: DNS protection is not active, whatever the switch says"
 out=$("$GZG" dns status)
-has "the setting is on" "$out" "set to on, NOT active"
+has "the setting is on" "$out" "set to answer, NOT active"
 check "no DNS listener while capture is off" "$(listening)" "0"
 check "status says active=false" "$("$GZG" --json dns status | python3 -c "import sys,json;print(json.load(sys.stdin)['dns']['active'])")" "False"
 
 echo "== 2. capture ON: active, verified from the firewall"
 "$GZG" enable >/dev/null
 out=$("$GZG" dns status)
-has "protection is ACTIVE" "$out" "ACTIVE (verified in the firewall)"
+has "protection is ACTIVE" "$out" "ACTIVE, encrypted (verified in the firewall)"
 check "the DNS listener is up" "$([ "$(listening)" -ge 1 ] && echo yes)" "yes"
 check "status says active=true" "$("$GZG" --json dns status | python3 -c "import sys,json;print(json.load(sys.stdin)['dns']['active'])")" "True"
 
@@ -119,7 +119,7 @@ check "the number of real attempts is far below the number of lookups (got $warn
 echo "== 7. capture OFF again: nothing is left of DNS protection"
 "$GZG" disable >/dev/null; sleep 0.3
 check "no DNS listener" "$(listening)" "0"
-out=$("$GZG" dns status); has "status: set to on, not active" "$out" "NOT active"
+out=$("$GZG" dns status); has "status: set to answer, not active" "$out" "NOT active"
 
 kill $DP $TD 2>/dev/null
 echo "== result: $fails failure(s)"

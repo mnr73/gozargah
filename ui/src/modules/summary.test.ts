@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { applyOpenBytes, bars, counts, mergeConnections, protection, windowed } from "./summary";
+import {
+    applyOpenBytes,
+    bars,
+    counts,
+    mergeConnections,
+    mergeDns,
+    protection,
+    windowed,
+} from "./summary";
 import type { Connection, Status } from "./types";
 
 const conn = (id: number, type: "proxy" | "direct" | "block", ended = false) =>
@@ -117,5 +125,25 @@ describe("fresh bytes of open connections", () => {
         const list = [row({ id: 1, bytes_up: 5 })];
         expect(applyOpenBytes(list, [row({ id: 1, bytes_up: 5 })])).toBe(list);
         expect(applyOpenBytes(list, [])).toBe(list);
+    });
+});
+
+describe("mergeDns", () => {
+    const e = (seq: number) => ({ seq, name: `n${seq}` });
+    it("puts what arrived in front, newest first", () => {
+        const got = mergeDns([e(2), e(1)], [e(3), e(4)], 10);
+        expect(got.map((x) => x.seq)).toEqual([4, 3, 2, 1]);
+    });
+    it("keeps one row for an entry the page fetched AND the live feed delivered", () => {
+        const held = [e(5), e(4), e(3)];
+        const got = mergeDns(held, [e(4), e(5), e(6)], 10);
+        expect(got.map((x) => x.seq)).toEqual([6, 5, 4, 3]);
+    });
+    it("a repeat delivery changes nothing", () => {
+        const held = [e(2), e(1)];
+        expect(mergeDns(held, [e(1), e(2)], 10).map((x) => x.seq)).toEqual([2, 1]);
+    });
+    it("honours the cap", () => {
+        expect(mergeDns([e(2), e(1)], [e(3)], 2).map((x) => x.seq)).toEqual([3, 2]);
     });
 });

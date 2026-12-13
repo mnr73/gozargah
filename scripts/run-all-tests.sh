@@ -22,6 +22,8 @@ echo "## e2e: block profile, rules made from blocked connections (domain / sub-d
 echo "## e2e: DNS scope, DNS follows capture, bypass list, no lookup storm"; mkdir -p "$T/r7"; GZG_LOG_DIR="$T/r7" run dnsscope scripts/netns-lab.sh crates/gozargahd/tests/e2e-dnsscope.sh
 echo "## e2e: virtual profiles (one-click proxy switch) and bulk rule import"; mkdir -p "$T/r8"; GZG_LOG_DIR="$T/r8" run virtual scripts/netns-lab.sh crates/gozargahd/tests/e2e-virtual.sh
 echo "## e2e: container capture (experimental)"; mkdir -p "$T/r9"; GZG_LOG_DIR="$T/r9" run containers scripts/netns-lab.sh crates/gozargahd/tests/e2e-containers.sh
+echo "## e2e: container capture modes (tproxy, redirect, br_netfilter)"; mkdir -p "$T/r13"; GZG_LOG_DIR="$T/r13" run container-modes scripts/netns-lab.sh crates/gozargahd/tests/e2e-container-modes.sh
+echo "## e2e: DNS records, server rules, plain servers, dnsmasq file, fallback chain"; mkdir -p "$T/r14"; GZG_LOG_DIR="$T/r14" run dns-servers scripts/netns-lab.sh crates/gozargahd/tests/e2e-dns-servers.sh
 echo "## e2e: who asked a DNS query (connected UDP, TCP, bypass list)"; mkdir -p "$T/r10"; GZG_LOG_DIR="$T/r10" run dns-asker scripts/netns-lab.sh crates/gozargahd/tests/e2e-dns-asker.sh
 echo "## e2e: a dead DoH server costs one wait, not one per lookup"; mkdir -p "$T/r11"; GZG_LOG_DIR="$T/r11" run dns-breaker scripts/netns-lab.sh crates/gozargahd/tests/e2e-dns-breaker.sh
 echo "## e2e: export a profile and import it on another machine"; mkdir -p "$T/r12"; GZG_LOG_DIR="$T/r12" run profile-io scripts/netns-lab.sh crates/gozargahd/tests/e2e-profile-io.sh

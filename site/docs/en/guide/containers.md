@@ -26,13 +26,39 @@ Containers depends on Capture: with Capture off your choice is saved and starts 
 
 | Traffic | What happens |
 |---|---|
-| Container TCP and UDP to the internet | goes through the rules |
+| Container TCP to the internet | goes through the rules |
+| Container UDP to the internet | goes through the rules, **in TPROXY mode only**; not captured in "TCP only" mode |
 | Container to container | untouched |
 | Container to this machine, and to the local network | untouched |
 | Published ports (`docker -p`) and their replies | untouched |
 | Container IPv6 | not covered |
 
 Docker and Podman networks are recognised by interface name (`docker0`, `br-*`, `podman*`), so a network you create later (for example with Compose) is covered without extra work. Gozargah never changes Docker's own tables; everything lives in its own `inet gozargah` table.
+
+## Two modes: TPROXY and "TCP only"
+
+Gozargah can catch containers in two ways. Choose in **Settings > How containers are captured** or with `gzg set container-mode tproxy|redirect`.
+
+| | **TPROXY** (default) | **redirect** ("TCP only") |
+|---|---|---|
+| Container TCP | captured | captured |
+| Container UDP (DNS sent straight to an outside resolver, NTP, QUIC) | captured | **not captured**, goes out the normal way |
+| With `br_netfilter` and `net.bridge.bridge-nf-call-iptables = 1` | **does not work** | works |
+
+**Why two modes?** On a machine with Docker, `net.bridge.bridge-nf-call-iptables` is usually `1` (the `br_netfilter` module, which Docker loads). With it, a container's packet passes through iptables before it reaches Gozargah and the kernel drops the TPROXY connection. The effect was that containers **could not reach any external service** (seen on a real server and reproduced in a VM with the same settings).
+
+**Gozargah detects this itself.** In TPROXY mode with that kernel setting on:
+
+- the container rule is **not installed** (installing it would only cut containers off while claiming "captured"),
+- the dashboard, `gzg status` and Settings show a red message: why, and that you should choose **redirect** mode. The "Switch to TCP only" button is right there,
+- the machine's own traffic is still captured and the overall state stays **VERIFIED**,
+- Gozargah never changes the mode silently. The choice is yours.
+
+If `br_netfilter` is loaded after Gozargah started (for example when Docker starts), the same check runs again within seconds.
+
+::: warning "TCP only" does not capture UDP
+`docker pull`, `apt`, `composer`, `npm`, `git`, APIs and email are all TCP and are fully captured. What is lost: **DNS that a container sends straight to an outside resolver** (Docker's usual DNS to `127.0.0.11` is not affected), **NTP**, and **QUIC / HTTP/3**. They do not go through the rules and do not appear in the monitor; a rule like "containers only through the proxy" has no effect on them. In redirect mode a container can still only be told apart by **destination**.
+:::
 
 ## Containers in the Traffic Monitor
 
@@ -61,7 +87,7 @@ They are all `docker-container`. Only domain, IP and port tell them apart.
 
 ## If Gozargah stops
 
-Container traffic is **cut off**, not sent out directly (the same "fail closed" rule). This is tested in the lab by killing the daemon (`kill -9`). Container to container, container to the machine and published ports keep working in that state.
+Container traffic is **cut off**, not sent out directly (the same "fail closed" rule). This is tested in the lab by killing the daemon (`kill -9`). In redirect mode the same holds for TCP (the container gets a reset, not a direct connection). Container to container, container to the machine and published ports keep working in that state.
 
 ## Limits
 

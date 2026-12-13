@@ -112,18 +112,67 @@ enum DnsCmd {
     },
     /// Where DoH requests travel: auto | direct | proxy:<id>
     Route { route: String },
-    /// Allow clear-text fallback when DoH fails (off by default; every use is counted).
+    /// Step 2 when DoH fails: ask the servers you listed (`dns upstream`), in plain text: on | off. Off by default;
+    /// every use is counted.
     Fallback { state: String },
+    /// Step 3, the last resort when the steps before it failed: ask the system's own resolver: on | off. Off by
+    /// default; every use is counted and shown as not encrypted.
+    FallbackSystem { state: String },
     /// Drop DNS-over-TLS (port 853): on | off
     BlockDot { state: String },
     /// Drop HTTPS to well-known public DoH resolvers: on | off
     BlockKnownDoh { state: String },
-    /// Encrypt DNS while capture is on: on | off. (Nothing is intercepted while capture is off.)
+    /// Whether Gozargah answers programs' DNS at all: on | off (alias of `dns mode`; nothing is caught while capture is off).
     Intercept { state: String },
     /// Which lookups are encrypted: all | proxied (only names a proxy rule may apply to)
     Scope { scope: String },
     /// PEM file with an extra trusted CA for the DoH server.
     Ca { path: String },
+    /// How DNS is handled, as one choice: encrypted (Gozargah answers over DoH, recommended) | plain (Gozargah
+    /// answers from your records and servers, nothing is encrypted) | off (programs ask their own servers).
+    Mode { mode: String },
+    /// Plain DNS servers used while encryption is off (ip or ip:port). With no address, shows the list.
+    Upstream {
+        #[arg(value_delimiter = ',')]
+        servers: Vec<String>,
+        /// Remove the listed servers instead of adding them.
+        #[arg(long)]
+        remove: bool,
+        /// Replace the whole list with these.
+        #[arg(long)]
+        set: bool,
+    },
+    /// Fixed answers (dnsmasq `address=`). `gzg dns record api.example.com 10.0.0.5`; no address blocks the name.
+    Record {
+        /// The name; its sub-domains are covered too. Without it the records are listed.
+        name: Option<String>,
+        #[arg(value_delimiter = ',')]
+        ips: Vec<std::net::IpAddr>,
+        /// Remove the record for this name.
+        #[arg(long)]
+        remove: bool,
+    },
+    /// A different set of plain servers for one domain (dnsmasq `server=/domain/ip`).
+    ServerRule {
+        /// The domain; its sub-domains are covered too. Without it the rules are listed.
+        domain: Option<String>,
+        #[arg(value_delimiter = ',')]
+        servers: Vec<String>,
+        /// Remove the rule for this domain.
+        #[arg(long)]
+        remove: bool,
+    },
+    /// Read a dnsmasq file (`address=`, `server=`); shows the lines it does not use. `--replace` swaps the lists.
+    Import {
+        path: String,
+        #[arg(long)]
+        replace: bool,
+        /// Only check: show what would happen, store nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Print the lists as dnsmasq lines.
+    Export,
 }
 
 #[derive(Subcommand)]
@@ -136,6 +185,8 @@ enum SetCmd {
     LanBypass { state: String },
     /// EXPERIMENTAL: also capture the traffic of Docker / Podman containers. on | off
     Containers { state: String },
+    /// How containers are captured: tproxy (TCP and UDP, does not work with br_netfilter) | redirect (TCP only)
+    ContainerMode { mode: String },
 }
 
 #[derive(Subcommand)]
@@ -402,6 +453,16 @@ fn print_status(d: &Value) {
             "disabled"
         }
     );
+    if let Some(why) = d["container_problem"].as_str() {
+        println!("containers: NOT CAPTURED. {why}");
+    } else if d["capture_containers"] == true && d["enabled"] == true {
+        let how = if d["features"]["container_redirect"] == true {
+            "redirect mode: TCP only, UDP of containers is not captured"
+        } else {
+            "tproxy mode: TCP and UDP"
+        };
+        println!("containers: captured ({how})");
+    }
     println!(
         "ipv6: {}   listen port: {}   connections in table: {}",
         s(d, "ipv6"),
@@ -569,6 +630,13 @@ async fn main() -> Result<()> {
                 }
                 SetCmd::LanBypass { state } => p.lan_bypass = Some(onoff(state)?),
                 SetCmd::Containers { state } => p.capture_containers = Some(onoff(state)?),
+                SetCmd::ContainerMode { mode } => {
+                    p.container_mode = Some(match mode.as_str() {
+                        "tproxy" => gozargah_core::model::ContainerMode::Tproxy,
+                        "redirect" => gozargah_core::model::ContainerMode::Redirect,
+                        o => bail!("mode must be tproxy or redirect, not {o:?}"),
+                    })
+                }
             }
             let d = ask(&cli, Request::Settings { patch: p }).await?;
             if !out(&cli, &d) {
@@ -591,11 +659,12 @@ async fn main() -> Result<()> {
                     if !out(&cli, &d) {
                         let (x, st, f) = (&d["dns"], &d["dns"]["stats"], &d["features"]);
                         println!(
-                            "DNS protection: {}   scope: {}   provider: {}   route: {}",
-                            match (x["enabled"] == true, x["active"] == true) {
-                                (_, true) => "ACTIVE (verified in the firewall)",
-                                (true, false) => "set to on, NOT active (capture is off)",
-                                (false, _) => "off",
+                            "DNS: {}   scope: {}   provider: {}   route: {}",
+                            match (x["enabled"] == true, x["active"] == true, x["encrypt"] != false) {
+                                (_, true, true) => "ACTIVE, encrypted (verified in the firewall)",
+                                (_, true, false) => "ACTIVE, PLAIN TEXT (verified in the firewall; nothing is encrypted)",
+                                (true, false, _) => "set to answer, NOT active (capture is off)",
+                                (false, _, _) => "off (programs ask their own servers)",
                             },
                             match x["scope"].as_str() {
                                 Some("proxied") => "only names that go through a proxy",
@@ -608,14 +677,54 @@ async fn main() -> Result<()> {
                                 None => "-".into(),
                             }
                         );
+                        if x["encrypt"] == false && x["enabled"] == true {
+                            println!(
+                                "PLAIN TEXT MODE: lookups are answered in plain text by {}",
+                                {
+                                    let u: Vec<&str> = x["upstreams"]
+                                        .as_array()
+                                        .into_iter()
+                                        .flatten()
+                                        .filter_map(|v| v.as_str())
+                                        .collect();
+                                    if u.is_empty() {
+                                        "the resolver the program asked".to_string()
+                                    } else {
+                                        u.join(", ")
+                                    }
+                                }
+                            );
+                        }
+                        println!(
+                            "records: {}   server rules: {}",
+                            s(x, "records"),
+                            s(x, "server_rules")
+                        );
+                        let count = |k: &str| x[k].as_u64().unwrap_or(0);
+                        let in_use = count("records") + count("server_rules") > 0
+                            || x["upstreams"].as_array().is_some_and(|u| !u.is_empty());
+                        if x["active"] != true && in_use {
+                            println!(
+                                "NOT IN EFFECT: {}. The records, server rules and servers are saved, but no program is using them.",
+                                if x["enabled"] == false {
+                                    "DNS is set to off (gzg dns mode encrypted)"
+                                } else {
+                                    "the port-53 redirect is not in the firewall (capture is off)"
+                                }
+                            );
+                        }
                         println!("upstream: {}", s(st, "upstream"));
                         println!("queries: {} (doh {}, cache {}, plain fallbacks {}, failures {})   encrypted: {}%", s(st, "total"), s(st, "doh"), s(st, "cache"), s(st, "plain_fallbacks"), s(st, "failures"), s(st, "encrypted_pct"));
+                        // the chain, in the order it is tried when DoH fails
+                        let step = |on: bool| if on { "ON (plain text)" } else { "off" };
                         println!(
-                            "fallback to clear text: {}",
-                            if x["fallback_plain"] == true {
-                                "ON (answers may be unencrypted)"
+                            "when DoH fails: 1. your servers: {}   2. the system resolver: {}{}",
+                            step(x["fallback_plain"] == true),
+                            step(x["fallback_system"] == true),
+                            if x["fallback_plain"] != true && x["fallback_system"] != true {
+                                "   (so the lookup fails, nothing is sent in plain text)"
                             } else {
-                                "off"
+                                ""
                             }
                         );
                         if !st["last_error"].is_null() {
@@ -714,6 +823,7 @@ async fn main() -> Result<()> {
                     });
                 }
                 DnsCmd::Fallback { state } => p.dns_fallback_plain = Some(onoff(state)?),
+                DnsCmd::FallbackSystem { state } => p.dns_fallback_system = Some(onoff(state)?),
                 DnsCmd::BlockDot { state } => p.dns_block_dot = Some(onoff(state)?),
                 DnsCmd::BlockKnownDoh { state } => p.dns_block_known_doh = Some(onoff(state)?),
                 DnsCmd::Intercept { state } => p.dns_enabled = Some(onoff(state)?),
@@ -726,6 +836,170 @@ async fn main() -> Result<()> {
                     });
                 }
                 DnsCmd::Ca { path } => p.dns_ca_file = Some(path.clone()),
+                DnsCmd::Mode { mode } => match mode.as_str() {
+                    "encrypted" => {
+                        p.dns_enabled = Some(true);
+                        p.dns_encrypt = Some(true);
+                    }
+                    "plain" => {
+                        p.dns_enabled = Some(true);
+                        p.dns_encrypt = Some(false);
+                    }
+                    "off" => p.dns_enabled = Some(false), // keeps the encrypted/plain choice for later
+                    o => bail!("mode must be encrypted, plain or off, not {o:?}"),
+                },
+                DnsCmd::Upstream {
+                    servers,
+                    remove,
+                    set,
+                } => {
+                    let d = ask(&cli, Request::ConfigShow).await?;
+                    let cur: Vec<String> = d["settings"]["dns"]["upstreams"]
+                        .as_array()
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|x| x.as_str().map(String::from))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    if servers.is_empty() && !*set {
+                        if !out(&cli, &d["settings"]["dns"]["upstreams"]) {
+                            for u in &cur {
+                                println!("{u}");
+                            }
+                            if cur.is_empty() {
+                                println!("(none: the resolver the program asked is used)");
+                            }
+                        }
+                        return Ok(());
+                    }
+                    let new: Vec<String> = if *set {
+                        servers.clone()
+                    } else if *remove {
+                        cur.into_iter().filter(|u| !servers.contains(u)).collect()
+                    } else {
+                        cur.into_iter().chain(servers.iter().cloned()).collect()
+                    };
+                    p.dns_upstreams = Some(new);
+                }
+                DnsCmd::Record { name, ips, remove } => {
+                    let d = ask(&cli, Request::ConfigShow).await?;
+                    let mut cur: Vec<gozargah_core::model::DnsRecord> =
+                        serde_json::from_value(d["settings"]["dns"]["records"].clone())
+                            .unwrap_or_default();
+                    let Some(name) = name else {
+                        if !out(&cli, &d["settings"]["dns"]["records"]) {
+                            for r in &cur {
+                                let ips: Vec<String> =
+                                    r.ips.iter().map(|i| i.to_string()).collect();
+                                println!(
+                                    "{:<40} {}{}",
+                                    r.name,
+                                    if ips.is_empty() {
+                                        "(blocked)".into()
+                                    } else {
+                                        ips.join(", ")
+                                    },
+                                    if r.enabled { "" } else { "   [off]" }
+                                );
+                            }
+                            if cur.is_empty() {
+                                println!("(no records)");
+                            }
+                        }
+                        return Ok(());
+                    };
+                    let key = gozargah_core::model::clean_dns_name(name)
+                        .ok_or_else(|| anyhow::anyhow!("{name:?} is not a valid domain name"))?;
+                    cur.retain(|r| r.name != key);
+                    if !*remove {
+                        cur.push(gozargah_core::model::DnsRecord {
+                            name: key,
+                            ips: ips.clone(),
+                            enabled: true,
+                        });
+                    }
+                    p.dns_records = Some(cur);
+                }
+                DnsCmd::ServerRule {
+                    domain,
+                    servers,
+                    remove,
+                } => {
+                    let d = ask(&cli, Request::ConfigShow).await?;
+                    let mut cur: Vec<gozargah_core::model::DnsServerRule> =
+                        serde_json::from_value(d["settings"]["dns"]["server_rules"].clone())
+                            .unwrap_or_default();
+                    let Some(domain) = domain else {
+                        if !out(&cli, &d["settings"]["dns"]["server_rules"]) {
+                            for r in &cur {
+                                println!(
+                                    "{:<40} {}{}",
+                                    r.domain,
+                                    r.servers.join(", "),
+                                    if r.enabled { "" } else { "   [off]" }
+                                );
+                            }
+                            if cur.is_empty() {
+                                println!("(no server rules)");
+                            }
+                        }
+                        return Ok(());
+                    };
+                    let key = gozargah_core::model::clean_dns_name(domain)
+                        .ok_or_else(|| anyhow::anyhow!("{domain:?} is not a valid domain name"))?;
+                    cur.retain(|r| r.domain != key);
+                    if !*remove {
+                        cur.push(gozargah_core::model::DnsServerRule {
+                            domain: key,
+                            servers: servers.clone(),
+                            enabled: true,
+                        });
+                    }
+                    p.dns_server_rules = Some(cur);
+                }
+                DnsCmd::Import {
+                    path,
+                    replace,
+                    dry_run,
+                } => {
+                    let text = std::fs::read_to_string(path)
+                        .map_err(|e| anyhow::anyhow!("cannot read {path}: {e}"))?;
+                    let d = ask(
+                        &cli,
+                        Request::DnsImport {
+                            text,
+                            replace: *replace,
+                            dry_run: *dry_run,
+                        },
+                    )
+                    .await?;
+                    if !out(&cli, &d) {
+                        println!(
+                            "{}: {} upstream(s), {} record(s), {} server rule(s)",
+                            if *dry_run { "would add" } else { "added" },
+                            s(&d, "upstreams"),
+                            s(&d, "records"),
+                            s(&d, "server_rules")
+                        );
+                        for k in d["skipped"].as_array().into_iter().flatten() {
+                            println!(
+                                "  not used, line {}: {}   ({})",
+                                s(k, "line"),
+                                s(k, "text"),
+                                s(k, "reason")
+                            );
+                        }
+                    }
+                    return Ok(());
+                }
+                DnsCmd::Export => {
+                    let d = ask(&cli, Request::DnsExport).await?;
+                    if !out(&cli, &d) {
+                        print!("{}", s(&d, "text"));
+                    }
+                    return Ok(());
+                }
             }
             let d = ask(&cli, Request::Settings { patch: p }).await?;
             if !out(&cli, &d) {

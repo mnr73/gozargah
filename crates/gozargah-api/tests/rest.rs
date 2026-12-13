@@ -407,3 +407,135 @@ async fn bodies_are_bounded_and_malformed_json_gets_the_api_error_shape() {
     let r = raw(&mut st, "POST", "/api/v1/proxies", "localhost", &[], None).await; // empty body = {} = missing fields
     assert_eq!((r.status, r.error_code().as_str()), (422, "invalid"));
 }
+
+#[tokio::test]
+async fn dns_records_servers_and_a_dnsmasq_file_over_the_api() {
+    let e = env();
+    let s = unix(&e).await;
+    let file = "cache-size=100000\ndnssec\naddress=/api.kavenegar.com/46.102.138.125\nserver=8.8.8.8\nserver=/corp.test/10.0.0.53\n";
+
+    // a dry run changes nothing but tells what would happen, and names the lines it does not use
+    let r = over_unix(
+        &s,
+        "POST",
+        "/api/v1/dns/import",
+        Some(json!({"text": file, "dry_run": true})),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let j = r.json();
+    assert_eq!(
+        (
+            j["upstreams"].as_u64(),
+            j["records"].as_u64(),
+            j["server_rules"].as_u64()
+        ),
+        (Some(1), Some(1), Some(1))
+    );
+    assert_eq!(j["skipped"].as_array().unwrap().len(), 2);
+    assert_eq!(j["skipped"][0]["line"], 1);
+    let st = over_unix(&s, "GET", "/api/v1/status", None).await.json();
+    assert_eq!(st["dns"]["records"], 0, "dry run stored nothing");
+
+    // the real import
+    let r = over_unix(
+        &s,
+        "POST",
+        "/api/v1/dns/import",
+        Some(json!({"text": file})),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let st = over_unix(&s, "GET", "/api/v1/status", None).await.json();
+    assert_eq!(
+        (
+            st["dns"]["records"].as_u64(),
+            st["dns"]["server_rules"].as_u64()
+        ),
+        (Some(1), Some(1))
+    );
+    assert_eq!(st["dns"]["upstreams"], json!(["8.8.8.8"]));
+    let set = over_unix(&s, "GET", "/api/v1/dns/settings", None)
+        .await
+        .json();
+    assert_eq!(set["settings"]["records"][0]["name"], "api.kavenegar.com");
+    assert_eq!(
+        set["settings"]["encrypt"], true,
+        "importing never changes whether DNS is encrypted"
+    );
+
+    // adding again keeps one entry per name; the new answer wins
+    over_unix(
+        &s,
+        "POST",
+        "/api/v1/dns/import",
+        Some(json!({"text": "address=/api.kavenegar.com/46.102.138.126\nserver=1.1.1.1\n"})),
+    )
+    .await;
+    let set = over_unix(&s, "GET", "/api/v1/dns/settings", None)
+        .await
+        .json();
+    assert_eq!(set["settings"]["records"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        set["settings"]["records"][0]["ips"],
+        json!(["46.102.138.126"])
+    );
+    assert_eq!(set["settings"]["upstreams"], json!(["8.8.8.8", "1.1.1.1"]));
+
+    // export is dnsmasq text again
+    let x = over_unix(&s, "GET", "/api/v1/dns/export", None)
+        .await
+        .json();
+    let text = x["text"].as_str().unwrap();
+    assert!(
+        text.contains("address=/api.kavenegar.com/46.102.138.126\n")
+            && text.contains("server=/corp.test/10.0.0.53\n"),
+        "{text}"
+    );
+
+    // replace swaps everything; a bad file is refused whole
+    over_unix(
+        &s,
+        "POST",
+        "/api/v1/dns/import",
+        Some(json!({"text": "server=9.9.9.9\n", "replace": true})),
+    )
+    .await;
+    let set = over_unix(&s, "GET", "/api/v1/dns/settings", None)
+        .await
+        .json();
+    assert_eq!(set["settings"]["upstreams"], json!(["9.9.9.9"]));
+    assert!(set["settings"]["records"].as_array().unwrap().is_empty());
+    let r = over_unix(&s, "POST", "/api/v1/dns/import", Some(json!({"text": "address=/a.test/1.1.1.1\naddress=/x.test/1.1.1.1\naddress=/a.test/2.2.2.2\nserver=/y.test/not-ip\n"}))).await;
+    assert_eq!(
+        r.status, 200,
+        "lines that are wrong are reported, not fatal: {}",
+        r.body
+    );
+    assert_eq!(r.json()["skipped"].as_array().unwrap().len(), 1);
+
+    // the patch refuses what the import would never produce
+    let r = over_unix(
+        &s,
+        "PATCH",
+        "/api/v1/settings",
+        Some(json!({"dns_upstreams": ["dns.google"]})),
+    )
+    .await;
+    assert_eq!(
+        (r.status, r.error_code().as_str()),
+        (422, "invalid"),
+        "{}",
+        r.body
+    );
+    let r = over_unix(
+        &s,
+        "PATCH",
+        "/api/v1/settings",
+        Some(json!({"dns_encrypt": false})),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let st = over_unix(&s, "GET", "/api/v1/status", None).await.json();
+    assert_eq!(st["dns"]["encrypt"], false);
+}

@@ -8,10 +8,12 @@ import Btn from "@/components/Btn.vue";
 import Card from "@/components/Card.vue";
 import Field from "@/components/Field.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import SelectInput from "@/components/SelectInput.vue";
 import Switch from "@/components/Switch.vue";
 import TextInput from "@/components/TextInput.vue";
 
 import { IconCopy } from "@/icons";
+import { CONTAINER_MODES } from "@/modules/capture";
 import { autostartGet, autostartSet } from "@/modules/desktop";
 import {
     bypassError,
@@ -23,7 +25,7 @@ import {
 } from "@/modules/settings";
 import { ApiError, api } from "@/modules/transport";
 import { isTauri } from "@/modules/transport-tauri";
-import type { Settings } from "@/modules/types";
+import type { ContainerMode, Settings } from "@/modules/types";
 import { useLiveStore } from "@/stores/live";
 import { useSessionStore } from "@/stores/session";
 
@@ -58,6 +60,15 @@ const totpPassword = ref("");
 const totpError = ref("");
 
 const bypassList = computed(() => parseBypass(bypassText.value));
+// containers: the mode is a setting; the problem comes from the daemon's own reading of this machine
+const containerMode = computed<ContainerMode>({
+    get: () => settings.value?.container_mode ?? "tproxy",
+    set: (v) => void patch({ container_mode: v }, "Saved."),
+});
+const containerHelp = computed(
+    () => CONTAINER_MODES.find((m) => m.value === containerMode.value)?.help ?? "",
+);
+const containerProblem = computed(() => live.status?.container_problem ?? null);
 const bypassErr = computed(() => bypassError(bypassList.value));
 const bypassDirty = computed(
     () => bypassList.value.join("\n") !== (settings.value?.bypass_exes ?? []).join("\n"),
@@ -276,6 +287,27 @@ async function disableTotp() {
                         instead of going out directly if Gozargah stops. IPv6 of containers is not
                         covered.
                     </div>
+                </div>
+            </div>
+            <Field
+                label="How containers are captured"
+                for="st-ct-mode"
+                hint="Only matters while Capture containers is on"
+            >
+                <SelectInput id="st-ct-mode" v-model="containerMode" :options="CONTAINER_MODES" />
+                <p class="m-0 mt-2 max-w-[68ch] text-xs leading-relaxed text-soft">
+                    {{ containerHelp }}
+                </p>
+            </Field>
+            <div
+                v-if="containerProblem"
+                role="alert"
+                class="flex flex-col gap-2 rounded-[10px] border border-block bg-[rgba(255,107,107,0.08)] p-3 text-xs leading-relaxed"
+            >
+                <div class="font-semibold text-block">Containers are not being captured</div>
+                <p class="m-0 max-w-[68ch]">{{ containerProblem }}</p>
+                <div>
+                    <Btn @click="containerMode = 'redirect'">Switch to TCP only</Btn>
                 </div>
             </div>
             <Field

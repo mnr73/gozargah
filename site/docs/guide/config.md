@@ -11,6 +11,7 @@
 | `listen_port` | `7890` | شنوندهٔ شفاف (TCP و UDP) |
 | `lan_bypass` | `true` | بازه‌های خصوصی و LAN بدون پرسیدن از قانون‌ها مستقیم می‌روند |
 | `capture_containers` | `false` | آزمایشی: ترافیک کانتینرهای Docker و Podman هم از قانون‌ها رد می‌شود (بخش «کانتینرها» در صفحهٔ محدودیت‌ها) |
+| `container_mode` | `tproxy` | روش گرفتن کانتینر: `tproxy` (TCP و UDP؛ با `br_netfilter` کار نمی‌کند) یا `redirect` (فقط TCP) |
 | `bypass_exes` | `[]` | برنامه‌هایی که هرگز capture نمی‌شوند (glob مسیر فایل اجرایی) |
 | `conn_log_size` | `5000` | اتصال‌هایی که در حافظه می‌مانند |
 | `health_interval_secs` | `30` | هر چند وقت پروکسی‌ها سنجیده می‌شوند |

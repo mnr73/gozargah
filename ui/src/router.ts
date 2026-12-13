@@ -38,6 +38,11 @@ export function createRouter() {
                     },
                     { path: "dns", name: "dns", component: () => import("@/pages/DnsPage.vue") },
                     {
+                        path: "dns-servers",
+                        name: "dns-servers",
+                        component: () => import("@/pages/DnsServersPage.vue"),
+                    },
+                    {
                         path: "security",
                         name: "security",
                         component: () => import("@/pages/SecurityPage.vue"),

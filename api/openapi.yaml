@@ -391,6 +391,30 @@ paths:
         - {name: since, in: query, schema: {type: integer, format: int64}, description: entries newer than this seq, oldest first}
       responses:
         "200": {description: ok, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/DnsLogEntry"}}}}}
+  /dns/import:
+    post:
+      tags: [dns]
+      operationId: importDns
+      summary: Read the `address=` and `server=` lines of a dnsmasq file
+      description: |
+        `address=/name/ip` becomes a record (a fixed answer for the name and its sub-domains; `address=/name/#` blocks
+        it), `server=ip` an upstream, `server=/domain/ip` a server rule. Lines that are anything else (`cache-size`,
+        `dnssec`, ...) are listed in `skipped` with their line number, never dropped silently. Without `replace` the
+        entries are added (a name already present takes the file's answer); with it the three lists are replaced.
+        All or nothing; with `dry_run` the same checks run and nothing is stored. Never changes `dns_encrypt`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [text], properties: {text: {type: string}, replace: {type: boolean}, dry_run: {type: boolean}}}}}
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/DnsImportResult"}}}}
+        "422": {$ref: "#/components/responses/Error"}
+  /dns/export:
+    get:
+      tags: [dns]
+      operationId: exportDns
+      summary: The upstreams, records and server rules as dnsmasq lines
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {type: object, required: [text], properties: {text: {type: string}}}}}}
   /dns/resolve:
     post:
       tags: [dns]
@@ -779,7 +803,7 @@ components:
         rcode: {type: integer}
         answers: {type: array, items: {type: string}}
         latency_ms: {type: integer}
-        source: {type: string}
+        source: {type: string, enum: [doh, cache, local, plain_fallback, failed, direct, record], description: "Who answered. direct = in plain text on purpose (encryption off, a server rule, the bypass list or the proxied-only scope); record = a record the user wrote, no network; plain_fallback = DoH failed and the user allowed plain text."}
         exe: {type: string, nullable: true}
         pid: {type: integer, nullable: true}
     NetAddress:
@@ -822,6 +846,7 @@ components:
         enabled: {type: boolean}
         lan_bypass: {type: boolean}
         capture_containers: {type: boolean, description: "EXPERIMENTAL. Also capture the traffic of Docker/Podman containers."}
+        container_mode: {type: string, enum: [tproxy, redirect], description: "How container traffic reaches the relay. tproxy = TCP and UDP, but it cannot work while net.bridge.bridge-nf-call-iptables is 1 (the rule is then not installed and Status.container_problem says so). redirect = TCP only; UDP of containers is not captured."}
         ipv6: {type: string, enum: [block, pass]}
         kill_switch: {type: string, enum: ["on", "off"]}
         listen_port: {type: integer}
@@ -832,6 +857,33 @@ components:
         leak_v6_target: {type: string}
         probe_target: {type: string}
         dns: {type: object}
+    DnsRecord:
+      type: object
+      required: [name, ips]
+      description: A name Gozargah answers by itself. It covers sub-domains too. No addresses means the name does not exist (blocked).
+      properties:
+        name: {type: string}
+        ips: {type: array, items: {type: string}}
+        enabled: {type: boolean, default: true}
+    DnsServerRule:
+      type: object
+      required: [domain, servers]
+      description: Plain DNS servers used for one domain and its sub-domains instead of the usual path.
+      properties:
+        domain: {type: string}
+        servers: {type: array, minItems: 1, items: {type: string, description: "ip or ip:port"}}
+        enabled: {type: boolean, default: true}
+    DnsImportResult:
+      type: object
+      required: [upstreams, records, server_rules, skipped, dry_run]
+      properties:
+        upstreams: {type: integer}
+        records: {type: integer}
+        server_rules: {type: integer}
+        skipped:
+          type: array
+          items: {type: object, required: [line, text, reason], properties: {line: {type: integer}, text: {type: string}, reason: {type: string}}}
+        dry_run: {type: boolean}
     DnsRoute:
       oneOf:
         - {type: object, required: [type], properties: {type: {type: string, enum: [auto]}}}
@@ -842,6 +894,7 @@ components:
       properties:
         lan_bypass: {type: boolean}
         capture_containers: {type: boolean, description: "EXPERIMENTAL. Also capture the traffic of Docker/Podman containers."}
+        container_mode: {type: string, enum: [tproxy, redirect], description: "How container traffic reaches the relay. tproxy = TCP and UDP, but it cannot work while net.bridge.bridge-nf-call-iptables is 1 (the rule is then not installed and Status.container_problem says so). redirect = TCP only; UDP of containers is not captured."}
         ipv6: {type: string, enum: [block, pass]}
         kill_switch: {type: string, enum: ["on", "off"]}
         listen_port: {type: integer}
@@ -851,14 +904,19 @@ components:
         dns_custom_url: {type: string}
         dns_bootstrap: {type: array, items: {type: string}}
         dns_route: {$ref: "#/components/schemas/DnsRoute"}
-        dns_fallback_plain: {type: boolean}
+        dns_fallback_plain: {type: boolean, description: "Step 2 when DoH fails: ask the servers in dns_upstreams (plain text). With none listed, the resolver the program asked."}
+        dns_fallback_system: {type: boolean, description: "Step 3, the last resort: ask the system resolver (/etc/resolv.conf) when everything before it failed. Plain text, counted and labelled as not encrypted. Off by default."}
         dns_block_dot: {type: boolean}
         dns_block_known_doh: {type: boolean}
         dns_ca_file: {type: string}
         dns_port: {type: integer}
+        dns_encrypt: {type: boolean, description: "Encrypt lookups over DoH. false = Gozargah still answers every lookup itself, in plain text, from dns_upstreams (or the resolver the program asked). Records and server rules work either way."}
+        dns_upstreams: {type: array, items: {type: string}, description: "Replaces the list. Plain DNS servers: ip or ip:port. Used when encryption is off, and by the plain fallback."}
+        dns_records: {type: array, items: {$ref: "#/components/schemas/DnsRecord"}, description: "Replaces the list. Answered first, before anything else."}
+        dns_server_rules: {type: array, items: {$ref: "#/components/schemas/DnsServerRule"}, description: "Replaces the list. A domain with its own servers; these are plain DNS, whatever dns_encrypt says."}
     Status:
       type: object
-      required: [enabled, active_profile, profile_name, listen_port, security, features, dns, kill_switch, capture_containers, leak_tests, ipv6, proxies, connections, version]
+      required: [enabled, active_profile, profile_name, listen_port, security, features, dns, kill_switch, capture_containers, container_mode, container_problem, leak_tests, ipv6, proxies, connections, version]
       description: Everything the dashboard needs. `security.state` is read back from the running firewall, never assumed.
       properties:
         enabled: {type: boolean}
@@ -870,6 +928,8 @@ components:
         dns: {type: object}
         kill_switch: {type: string}
         capture_containers: {type: boolean}
+        container_mode: {type: string, enum: [tproxy, redirect]}
+        container_problem: {type: [string, "null"], description: "Set when container capture was asked for but cannot work as chosen on this machine: why, and what to do."}
         leak_tests: {type: array, items: {type: object}}
         ipv6: {type: string}
         proxies: {type: array, items: {$ref: "#/components/schemas/ProxyStatus"}}

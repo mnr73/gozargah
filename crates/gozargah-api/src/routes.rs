@@ -808,6 +808,31 @@ async fn dns_resolve(
     reply(r)
 }
 
+#[derive(Deserialize)]
+struct DnsImportBody {
+    /// A dnsmasq configuration (or any part of one).
+    text: String,
+    /// Replace what is there; otherwise the file's entries are added.
+    #[serde(default)]
+    replace: bool,
+    #[serde(default)]
+    dry_run: bool,
+}
+
+/// `POST /dns/import`: read `address=` and `server=` lines of a dnsmasq file; say which lines were not used.
+async fn dns_import(
+    State(st): State<ApiState>,
+    ApiJson(b): ApiJson<DnsImportBody>,
+) -> ApiResult<Value> {
+    let r = st.app.dns_import(&b.text, b.replace, b.dry_run).await?;
+    Ok(Json(json!(r)))
+}
+
+/// `GET /dns/export`: the same lists as dnsmasq lines.
+async fn dns_export(State(st): State<ApiState>) -> Json<Value> {
+    Json(json!({"text": st.app.dns_export()}))
+}
+
 async fn leak_test(State(st): State<ApiState>) -> Json<Value> {
     Json(json!(st.app.run_leak_tests().await))
 }
@@ -835,7 +860,7 @@ async fn security_get(State(st): State<ApiState>) -> Json<Value> {
     Json(json!({
         "verified": s["security"], "features": s["features"], "leak_tests": s["leak_tests"],
         "settings": {
-            "ipv6": cfg.settings.ipv6, "kill_switch": cfg.settings.kill_switch, "lan_bypass": cfg.settings.lan_bypass, "capture_containers": cfg.settings.capture_containers,
+            "ipv6": cfg.settings.ipv6, "kill_switch": cfg.settings.kill_switch, "lan_bypass": cfg.settings.lan_bypass, "capture_containers": cfg.settings.capture_containers, "container_mode": cfg.settings.container_mode,
             "bypass_exes": cfg.settings.bypass_exes,
             "dns": {"block_dot": cfg.settings.dns.block_dot, "block_known_doh": cfg.settings.dns.block_known_doh, "fallback_plain": cfg.settings.dns.fallback_plain},
         },
@@ -933,6 +958,8 @@ pub fn router(st: ApiState) -> Router {
         .route("/dns/settings", get(dns_settings))
         .route("/dns/queries", get(dns_queries))
         .route("/dns/resolve", post(dns_resolve))
+        .route("/dns/import", post(dns_import))
+        .route("/dns/export", get(dns_export))
         .route("/dns/leak-test", post(leak_test).get(leak_results))
         .route("/security", get(security_get))
         .route("/security/verify", post(security_verify))

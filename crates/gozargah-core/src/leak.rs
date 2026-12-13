@@ -51,7 +51,7 @@ pub async fn dns_test(
         return res(
             KIND,
             Outcome::Unknown,
-            "DNS interception is off, so apps use their own resolvers",
+            "DNS is set to off, so apps use their own resolvers",
             now_ms,
         );
     }

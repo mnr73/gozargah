@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { captureView, containersView } from "./capture";
+import { CONTAINER_MODES, captureView, containersView } from "./capture";
 import type { Status } from "./types";
 
 function status(over: {
@@ -8,6 +8,8 @@ function status(over: {
     state?: "off" | "ok" | "degraded";
     asked?: boolean;
     real?: boolean;
+    redirect?: boolean;
+    problem?: string | null;
 }): Status {
     const security =
         over.state === "ok"
@@ -19,7 +21,11 @@ function status(over: {
         enabled: over.enabled ?? true,
         security,
         capture_containers: over.asked ?? false,
-        features: { container_capture: over.real ?? false },
+        container_problem: over.problem ?? null,
+        features: {
+            container_capture: over.real ?? false,
+            container_redirect: over.redirect ?? false,
+        },
     } as unknown as Status;
 }
 
@@ -57,5 +63,40 @@ describe("containers switch", () => {
     });
     it("is off when not asked for", () => {
         expect(containersView(status({ state: "ok" })).on).toBe(false);
+    });
+});
+
+describe("containers switch: modes and problems", () => {
+    it("says plainly that redirect mode is TCP only, when it is really in the firewall", () => {
+        const v = containersView(status({ state: "ok", asked: true, real: true, redirect: true }));
+        expect(v.tone).toBe("ok");
+        expect(v.line).toContain("TCP only");
+        expect(v.line).toContain("UDP");
+    });
+    it("does not mention TCP-only in tproxy mode", () => {
+        const v = containersView(status({ state: "ok", asked: true, real: true }));
+        expect(v.line).not.toContain("TCP only");
+    });
+    it("is red, never green, when asked for but the machine cannot do it", () => {
+        const v = containersView(
+            status({ state: "ok", asked: true, real: false, problem: "cannot work here" }),
+        );
+        expect([v.on, v.tone]).toEqual([true, "bad"]);
+        expect(v.line).toContain("Not capturing");
+    });
+    it("shows the problem even while capture itself is off", () => {
+        const v = containersView(
+            status({ enabled: false, asked: true, problem: "cannot work here" }),
+        );
+        expect(v.tone).toBe("bad");
+    });
+    it("shows no problem when container capture is not asked for", () => {
+        expect(containersView(status({ state: "ok", asked: false })).tone).toBe("off");
+    });
+    it("explains both modes, and the TCP-only one names what is lost", () => {
+        const redirect = CONTAINER_MODES.find((m) => m.value === "redirect")!;
+        expect(redirect.help).toContain("UDP");
+        expect(redirect.help).toContain("DNS");
+        expect(CONTAINER_MODES.map((m) => m.value)).toEqual(["tproxy", "redirect"]);
     });
 });

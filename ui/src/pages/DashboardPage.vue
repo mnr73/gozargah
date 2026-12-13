@@ -124,7 +124,8 @@ const stateTone = { up: "ok", degraded: "warn", down: "bad", unknown: "off" } as
                 <template #badge><Badge tone="warn">Experimental</Badge></template>
                 <p class="m-0 mt-2 text-xs text-soft">
                     Docker and Podman. Shown as <span class="font-mono">docker-container</span> in
-                    Traffic. IPv6 and DNS encryption are not covered.
+                    Traffic. IPv6 and DNS encryption are not covered. The mode (TCP and UDP, or TCP
+                    only) is chosen in Settings.
                 </p>
             </CaptureSwitch>
         </div>

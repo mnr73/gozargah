@@ -161,6 +161,31 @@ pub fn recv_orig_dst(fd: i32, buf: &mut [u8]) -> io::Result<(usize, SocketAddrV4
     }
 }
 
+/// The address the application originally connected to, from the REDIRECT conntrack entry (`SO_ORIGINAL_DST`).
+/// IPv4 only. Fails (None) on a socket that was not redirected by nat: for a TPROXY socket use `local_addr` instead.
+pub fn original_dst(s: &TcpStream) -> Option<SocketAddr> {
+    // SAFETY: sockaddr_in is plain data; getsockopt writes at most `len` bytes into it.
+    unsafe {
+        let mut sa: libc::sockaddr_in = std::mem::zeroed();
+        let mut len = std::mem::size_of::<libc::sockaddr_in>() as libc::socklen_t;
+        const SO_ORIGINAL_DST: libc::c_int = 80;
+        if libc::getsockopt(
+            s.as_raw_fd(),
+            libc::SOL_IP,
+            SO_ORIGINAL_DST,
+            &mut sa as *mut _ as *mut _,
+            &mut len,
+        ) != 0
+        {
+            return None;
+        }
+        Some(SocketAddr::V4(SocketAddrV4::new(
+            sa.sin_addr.s_addr.to_ne_bytes().into(),
+            u16::from_be(sa.sin_port),
+        )))
+    }
+}
+
 pub fn now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

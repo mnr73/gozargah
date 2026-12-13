@@ -18,7 +18,7 @@ use crate::engine::{ConnFacts, Decision};
 use crate::events::Event;
 use crate::model::{Action, Proto, ProxyKind, UdpMode};
 use crate::net::{
-    connect_marked, now_ms, recv_orig_dst, spoof_udp_socket, tproxy_tcp_listener,
+    connect_marked, now_ms, original_dst, recv_orig_dst, spoof_udp_socket, tproxy_tcp_listener,
     tproxy_udp_listener, udp_marked,
 };
 use crate::procmon::ProcInfo;
@@ -174,7 +174,15 @@ async fn sniff_domain(client: &TcpStream) -> Option<String> {
 }
 
 async fn handle_tcp(app: Arc<App>, client: TcpStream, peer: SocketAddr) {
-    let Ok(dst) = client.local_addr() else { return };
+    let Ok(local) = client.local_addr() else {
+        return;
+    };
+    // TPROXY keeps the destination the client chose as the local address. A nat REDIRECT (container capture in
+    // redirect mode) changes it to our own address: the real one is then in the conntrack entry.
+    let dst = match original_dst(&client) {
+        Some(o) if o != local => o,
+        _ => local,
+    };
     let (Some(src4), Some(dst4)) = (v4(peer), v4(dst)) else {
         return;
     };

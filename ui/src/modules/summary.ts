@@ -87,6 +87,17 @@ export function windowed(list: Connection[], max: number): Connection[] {
     return [...head, ...list.slice(max).filter((c) => c.ended_ms == null && !kept.has(c.id))];
 }
 
+/**
+ * Put DNS entries that just arrived (oldest first, as the daemon sends them) in front of the list the page holds
+ * (newest first). An entry the page already holds, because the page fetched it AND the live feed delivered it, is
+ * kept once: `seq` is the daemon's own number for it, so a repeat is never a second lookup.
+ */
+export function mergeDns<T extends { seq?: number }>(held: T[], arrived: T[], cap: number): T[] {
+    const seen = new Set(held.map((e) => e.seq).filter((n): n is number => n !== undefined));
+    const fresh = arrived.filter((e) => e.seq === undefined || !seen.has(e.seq));
+    return [...fresh.reverse(), ...held].slice(0, cap);
+}
+
 /** Merge two lists by id (the first wins), newest first. */
 export function mergeConnections(a: Connection[], b: Connection[]): Connection[] {
     const seen = new Set(a.map((c) => c.id));

@@ -34,6 +34,86 @@ pub enum AppError {
     System(String),
 }
 
+/// Check a list of plain DNS servers and write each in one canonical form (`ip` or `ip:port`, the port 53 dropped).
+fn clean_servers(list: Vec<String>, what: &str) -> Result<Vec<String>, AppError> {
+    let mut out: Vec<String> = vec![];
+    for v in list {
+        let sa = crate::model::parse_upstream(&v).ok_or_else(|| {
+            AppError::Invalid(format!(
+                "{what} {:?} is not an IP address (optionally with :port)",
+                v.trim()
+            ))
+        })?;
+        let text = match (sa.port(), sa.ip()) {
+            (53, ip) => ip.to_string(),
+            _ => sa.to_string(),
+        };
+        if !out.contains(&text) {
+            out.push(text);
+        }
+    }
+    Ok(out)
+}
+
+const MAX_DNS_ENTRIES: usize = 5000;
+
+fn clean_records(
+    list: Vec<crate::model::DnsRecord>,
+) -> Result<Vec<crate::model::DnsRecord>, AppError> {
+    if list.len() > MAX_DNS_ENTRIES {
+        return Err(AppError::Invalid(format!(
+            "at most {MAX_DNS_ENTRIES} DNS records"
+        )));
+    }
+    let mut out: Vec<crate::model::DnsRecord> = vec![];
+    for mut r in list {
+        r.name = crate::model::clean_dns_name(&r.name).ok_or_else(|| {
+            AppError::Invalid(format!("{:?} is not a valid domain name", r.name.trim()))
+        })?;
+        if r.name
+            .ends_with(crate::resolver::CANARY_SUFFIX.trim_start_matches('.'))
+        {
+            return Err(AppError::Invalid(format!(
+                "{} is reserved for the leak test",
+                r.name
+            )));
+        }
+        if out.iter().any(|o| o.name == r.name) {
+            return Err(AppError::Invalid(format!("{} is listed twice", r.name)));
+        }
+        out.push(r);
+    }
+    Ok(out)
+}
+
+fn clean_server_rules(
+    list: Vec<crate::model::DnsServerRule>,
+) -> Result<Vec<crate::model::DnsServerRule>, AppError> {
+    if list.len() > MAX_DNS_ENTRIES {
+        return Err(AppError::Invalid(format!(
+            "at most {MAX_DNS_ENTRIES} DNS server rules"
+        )));
+    }
+    let mut out: Vec<crate::model::DnsServerRule> = vec![];
+    for mut r in list {
+        r.domain = crate::model::clean_dns_name(&r.domain).ok_or_else(|| {
+            AppError::Invalid(format!("{:?} is not a valid domain name", r.domain.trim()))
+        })?;
+        if r.servers.is_empty() {
+            return Err(AppError::Invalid(format!(
+                "the rule for {} needs at least one server",
+                r.domain
+            )));
+        }
+        r.servers = clean_servers(r.servers, "server")?;
+        if out.iter().any(|o| o.domain == r.domain) {
+            return Err(AppError::Invalid(format!("{} is listed twice", r.domain)));
+        }
+        out.push(r);
+    }
+    Ok(out)
+}
+
 fn profile_io_error(e: crate::profile_io::IoError) -> AppError {
     match e {
         crate::profile_io::IoError::Invalid(m) => AppError::Invalid(m),
@@ -52,6 +132,7 @@ struct Serving {
 pub struct SettingsPatch {
     pub lan_bypass: Option<bool>,
     pub capture_containers: Option<bool>,
+    pub container_mode: Option<crate::model::ContainerMode>,
     pub ipv6: Option<crate::model::Ipv6Mode>,
     pub kill_switch: Option<crate::model::KillSwitch>,
     pub listen_port: Option<u16>,
@@ -62,10 +143,18 @@ pub struct SettingsPatch {
     pub dns_bootstrap: Option<Vec<std::net::IpAddr>>,
     pub dns_route: Option<crate::model::DnsRoute>,
     pub dns_fallback_plain: Option<bool>,
+    pub dns_fallback_system: Option<bool>,
     pub dns_block_dot: Option<bool>,
     pub dns_block_known_doh: Option<bool>,
     pub dns_ca_file: Option<String>,
     pub dns_port: Option<u16>,
+    pub dns_encrypt: Option<bool>,
+    /// Replaces the whole list. Plain servers: `ip` or `ip:port`.
+    pub dns_upstreams: Option<Vec<String>>,
+    /// Replaces the whole list.
+    pub dns_records: Option<Vec<crate::model::DnsRecord>>,
+    /// Replaces the whole list.
+    pub dns_server_rules: Option<Vec<crate::model::DnsServerRule>>,
 }
 
 pub struct App {
@@ -115,11 +204,32 @@ pub struct Status {
     pub kill_switch: crate::model::KillSwitch,
     /// The setting. Whether it is really in the firewall is `features.container_capture`.
     pub capture_containers: bool,
+    /// How container traffic is brought to the relay (the setting).
+    pub container_mode: crate::model::ContainerMode,
+    /// Set when container capture was asked for but cannot work as chosen on this machine, with the reason and what
+    /// to do. `None` when everything asked for is possible.
+    pub container_problem: Option<String>,
     pub leak_tests: Vec<TestResult>,
     pub ipv6: crate::model::Ipv6Mode,
     pub proxies: Vec<ProxyStatus>,
     pub connections: usize,
     pub version: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DnsImportSkipped {
+    pub line: usize,
+    pub text: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DnsImportResult {
+    pub upstreams: usize,
+    pub records: usize,
+    pub server_rules: usize,
+    pub skipped: Vec<DnsImportSkipped>,
+    pub dry_run: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -133,6 +243,13 @@ pub struct DnsStatus {
     pub provider: String,
     pub route: crate::model::DnsRoute,
     pub fallback_plain: bool,
+    pub fallback_system: bool,
+    /// The SETTING: DoH on. Off means Gozargah answers in plain text from `upstreams` (or the resolver asked).
+    pub encrypt: bool,
+    pub upstreams: Vec<String>,
+    /// How many records and server rules are switched on.
+    pub records: usize,
+    pub server_rules: usize,
     pub stats: DnsStats,
 }
 
@@ -222,10 +339,32 @@ impl App {
                 provider: cfg.settings.dns.provider.clone(),
                 route: cfg.settings.dns.route.clone(),
                 fallback_plain: cfg.settings.dns.fallback_plain,
+                fallback_system: cfg.settings.dns.fallback_system,
+                encrypt: cfg.settings.dns.encrypt,
+                upstreams: cfg.settings.dns.upstreams.clone(),
+                records: cfg
+                    .settings
+                    .dns
+                    .records
+                    .iter()
+                    .filter(|r| r.enabled)
+                    .count(),
+                server_rules: cfg
+                    .settings
+                    .dns
+                    .server_rules
+                    .iter()
+                    .filter(|r| r.enabled)
+                    .count(),
                 stats: self.resolver.stats(),
             },
             kill_switch: cfg.settings.kill_switch,
             capture_containers: cfg.settings.capture_containers,
+            container_mode: cfg.settings.container_mode,
+            container_problem: crate::guard::container_problem(
+                &cfg.settings,
+                &crate::guard::HostFacts::read(),
+            ),
             leak_tests: self.leak_results(),
             ipv6: cfg.settings.ipv6,
             proxies: cfg
@@ -634,6 +773,71 @@ impl App {
     // ---------------------------------------------------------------- settings
 
     /// Apply a partial settings change, then re-apply the system rules if capture is on.
+    /// Bring a dnsmasq file in (see `dnsmasq::parse`). `replace` swaps the three lists for the file's; otherwise the
+    /// file's entries are added (a name that is already there takes the file's answer). All or nothing; with
+    /// `dry_run` nothing is stored. The result says what came in and which lines were not understood.
+    pub async fn dns_import(
+        self: &Arc<Self>,
+        text: &str,
+        replace: bool,
+        dry_run: bool,
+    ) -> Result<DnsImportResult, AppError> {
+        let got = crate::dnsmasq::parse(text);
+        let cur = self.cfg().settings.dns.clone();
+        let (mut ups, mut recs, mut rules) = if replace {
+            (vec![], vec![], vec![])
+        } else {
+            (
+                cur.upstreams.clone(),
+                cur.records.clone(),
+                cur.server_rules.clone(),
+            )
+        };
+        ups.extend(got.upstreams.iter().cloned());
+        for r in &got.records {
+            recs.retain(|o| o.name != r.name);
+            recs.push(r.clone());
+        }
+        for r in &got.server_rules {
+            rules.retain(|o| o.domain != r.domain);
+            rules.push(r.clone());
+        }
+        let ups = clean_servers(ups, "upstream")?;
+        let recs = clean_records(recs)?;
+        let rules = clean_server_rules(rules)?;
+        let result = DnsImportResult {
+            upstreams: got.upstreams.len(),
+            records: got.records.len(),
+            server_rules: got.server_rules.len(),
+            skipped: got
+                .skipped
+                .iter()
+                .map(|(n, l, why)| DnsImportSkipped {
+                    line: *n,
+                    text: l.clone(),
+                    reason: why.clone(),
+                })
+                .collect(),
+            dry_run,
+        };
+        if !dry_run {
+            self.settings_set(SettingsPatch {
+                dns_upstreams: Some(ups),
+                dns_records: Some(recs),
+                dns_server_rules: Some(rules),
+                ..Default::default()
+            })
+            .await?;
+        }
+        Ok(result)
+    }
+
+    /// The upstreams, records and server rules in dnsmasq's own words.
+    pub fn dns_export(&self) -> String {
+        let d = self.cfg().settings.dns.clone();
+        crate::dnsmasq::render(&d.upstreams, &d.records, &d.server_rules)
+    }
+
     pub async fn settings_set(self: &Arc<Self>, p: SettingsPatch) -> Result<(), AppError> {
         self.mutate(|c| {
             let s = &mut c.settings;
@@ -642,6 +846,9 @@ impl App {
             }
             if let Some(v) = p.capture_containers {
                 s.capture_containers = v;
+            }
+            if let Some(v) = p.container_mode {
+                s.container_mode = v;
             }
             if let Some(v) = p.ipv6 {
                 s.ipv6 = v;
@@ -673,6 +880,9 @@ impl App {
             if let Some(v) = p.dns_fallback_plain {
                 s.dns.fallback_plain = v;
             }
+            if let Some(v) = p.dns_fallback_system {
+                s.dns.fallback_system = v;
+            }
             if let Some(v) = p.dns_block_dot {
                 s.dns.block_dot = v;
             }
@@ -684,6 +894,18 @@ impl App {
             }
             if let Some(v) = p.dns_port {
                 s.dns.port = v;
+            }
+            if let Some(v) = p.dns_encrypt {
+                s.dns.encrypt = v;
+            }
+            if let Some(v) = p.dns_upstreams {
+                s.dns.upstreams = clean_servers(v, "upstream")?;
+            }
+            if let Some(v) = p.dns_records {
+                s.dns.records = clean_records(v)?;
+            }
+            if let Some(v) = p.dns_server_rules {
+                s.dns.server_rules = clean_server_rules(v)?;
             }
             Ok(())
         })?;
@@ -830,6 +1052,12 @@ impl App {
             return;
         }
         let _g = self.sys.lock().await;
+        // `br_netfilter` can be loaded (or removed) while we run, e.g. by starting Docker: that decides whether the
+        // container rule may be TPROXY. Re-apply when the plan that fits now is not the one in the firewall.
+        if self.guard.plan_is_stale(&self.cfg().settings) {
+            tracing::info!("the container capture plan changed with the machine; re-applying");
+            let _ = self.guard.apply(&self.cfg().settings).await;
+        }
         let (mut v, mut f) = self.guard.verify(now_ms()).await;
         if let Verified::Degraded { reason, .. } = &v {
             tracing::warn!("capture degraded ({reason}); re-applying");
@@ -1320,6 +1548,88 @@ mod tests {
         // the destination cannot be deleted while rules point at it
         let e = a.profile_rm(&dest).unwrap_err().to_string();
         assert!(e.contains("3 rule(s)"), "{e}");
+    }
+
+    #[tokio::test]
+    async fn dns_servers_and_records_are_checked_and_saved_in_one_form() {
+        use crate::model::{DnsRecord, DnsServerRule};
+        let a = app("dns-own-settings");
+        let rec = |n: &str, ips: &[&str]| DnsRecord {
+            name: n.into(),
+            ips: ips.iter().map(|i| i.parse().unwrap()).collect(),
+            enabled: true,
+        };
+        a.settings_set(SettingsPatch {
+            dns_upstreams: Some(vec![
+                "8.8.8.8:53".into(),
+                " 1.1.1.1 ".into(),
+                "8.8.8.8".into(),
+                "9.9.9.9:5353".into(),
+            ]),
+            dns_records: Some(vec![rec("*.API.Kavenegar.com.", &["46.102.138.125"])]),
+            dns_server_rules: Some(vec![DnsServerRule {
+                domain: ".corp.test".into(),
+                servers: vec!["10.0.0.53".into()],
+                enabled: true,
+            }]),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        let d = a.cfg().settings.dns.clone();
+        assert_eq!(
+            d.upstreams,
+            vec!["8.8.8.8", "1.1.1.1", "9.9.9.9:5353"],
+            "port 53 is implied, duplicates dropped"
+        );
+        assert_eq!(d.records[0].name, "api.kavenegar.com");
+        assert_eq!(d.server_rules[0].domain, "corp.test");
+        let st = a.status().dns;
+        assert_eq!((st.records, st.server_rules, st.encrypt), (1, 1, true));
+
+        let bad = |p: SettingsPatch| {
+            let a = a.clone();
+            async move { a.settings_set(p).await.unwrap_err().to_string() }
+        };
+        let e = bad(SettingsPatch {
+            dns_upstreams: Some(vec!["dns.google".into()]),
+            ..Default::default()
+        })
+        .await;
+        assert!(e.contains("not an IP address"), "{e}");
+        let e = bad(SettingsPatch {
+            dns_records: Some(vec![rec("a b", &[])]),
+            ..Default::default()
+        })
+        .await;
+        assert!(e.contains("not a valid domain"), "{e}");
+        let e = bad(SettingsPatch {
+            dns_records: Some(vec![rec("x.test", &[]), rec("X.test", &[])]),
+            ..Default::default()
+        })
+        .await;
+        assert!(e.contains("listed twice"), "{e}");
+        let e = bad(SettingsPatch {
+            dns_records: Some(vec![rec("a.canary.gozargah.test", &["1.1.1.1"])]),
+            ..Default::default()
+        })
+        .await;
+        assert!(e.contains("reserved"), "{e}");
+        let e = bad(SettingsPatch {
+            dns_server_rules: Some(vec![DnsServerRule {
+                domain: "x.test".into(),
+                servers: vec![],
+                enabled: true,
+            }]),
+            ..Default::default()
+        })
+        .await;
+        assert!(e.contains("at least one server"), "{e}");
+        assert_eq!(
+            a.cfg().settings.dns.records.len(),
+            1,
+            "a refused change leaves the saved list as it was"
+        );
     }
 
     #[test]

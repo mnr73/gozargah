@@ -17,7 +17,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
 use crate::doh::KNOWN_DOH_IPS;
-use crate::model::{Ipv6Mode, KillSwitch, Settings};
+use crate::model::{ContainerMode, Ipv6Mode, KillSwitch, Settings};
 use crate::net::{BYPASS_MARK, CAPTURE_MARK};
 
 pub const TABLE: &str = "gozargah";
@@ -41,8 +41,70 @@ const CT_IFACES: &str = r#"{ "docker0", "br-*", "podman*", "cni-podman*" }"#;
 const CT_LOCAL4: &str =
     "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255";
 
-/// The complete nft script for the given settings. Pure: tested without root.
+/// What the machine tells us that changes which rules can work. Read from the system, passed in, so rendering stays pure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct HostFacts {
+    /// `net.bridge.bridge-nf-call-iptables` is 1: the kernel sends bridged packets (every container packet) through
+    /// iptables first. TPROXY of container traffic does not work then (measured on a real Docker host and in a VM).
+    pub bridge_nf_iptables: bool,
+}
+
+const BRIDGE_NF_PATH: &str = "/proc/sys/net/bridge/bridge-nf-call-iptables";
+
+impl HostFacts {
+    pub fn read() -> Self {
+        // `GOZARGAH_BRIDGE_NF_FILE` points the check at another file: the lab cannot load `br_netfilter`
+        let path =
+            std::env::var("GOZARGAH_BRIDGE_NF_FILE").unwrap_or_else(|_| BRIDGE_NF_PATH.into());
+        let on = std::fs::read_to_string(path)
+            .map(|t| t.trim() == "1")
+            .unwrap_or(false); // no such file = the module is not loaded = nothing to worry about
+        Self {
+            bridge_nf_iptables: on,
+        }
+    }
+}
+
+/// How container traffic is handled with these settings on this machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContainerPlan {
+    /// Not asked for.
+    Off,
+    /// TPROXY in `prerouting` (TCP and UDP).
+    Tproxy,
+    /// nat REDIRECT in `prerouting` (TCP only).
+    Redirect,
+    /// Asked for in TPROXY mode, but the kernel would drop those connections: no rule is installed.
+    Blocked,
+}
+
+pub fn container_plan(s: &Settings, f: &HostFacts) -> ContainerPlan {
+    match (s.capture_containers, s.container_mode) {
+        (false, _) => ContainerPlan::Off,
+        (true, ContainerMode::Redirect) => ContainerPlan::Redirect,
+        (true, ContainerMode::Tproxy) if f.bridge_nf_iptables => ContainerPlan::Blocked,
+        (true, ContainerMode::Tproxy) => ContainerPlan::Tproxy,
+    }
+}
+
+/// The sentence shown to the user when container capture was asked for but cannot work as chosen.
+pub fn container_problem(s: &Settings, f: &HostFacts) -> Option<String> {
+    (container_plan(s, f) == ContainerPlan::Blocked).then(|| {
+        "Container capture in TPROXY mode cannot work on this machine: the kernel passes the packets of containers \
+         through iptables first (net.bridge.bridge-nf-call-iptables is 1, usually because of Docker), and such \
+         connections never reach Gozargah. The container rule was NOT installed, so container traffic is NOT \
+         captured. To capture containers here, switch to redirect mode. Redirect mode captures TCP only: UDP of \
+         containers (DNS sent straight to an outside resolver, NTP, QUIC) is not captured and goes out the normal way."
+            .to_string()
+    })
+}
+
+/// The complete nft script for the given settings, as if the machine had no special facts. Pure: tested without root.
 pub fn render_ruleset(s: &Settings) -> String {
+    render_ruleset_with(s, &HostFacts::default())
+}
+
+pub fn render_ruleset_with(s: &Settings, facts: &HostFacts) -> String {
     let (byp, cap) = (format!("0x{BYPASS_MARK:x}"), format!("0x{CAPTURE_MARK:x}"));
     let dns = s.dns.enabled;
     let lan_return = if s.lan_bypass {
@@ -58,8 +120,10 @@ pub fn render_ruleset(s: &Settings) -> String {
         port = s.listen_port,
     );
 
-    if s.capture_containers {
-        out.push_str(&container_chains(s));
+    match container_plan(s, facts) {
+        ContainerPlan::Tproxy => out.push_str(&container_chains(s)),
+        ContainerPlan::Redirect => out.push_str(&container_redirect_chain(s)),
+        ContainerPlan::Off | ContainerPlan::Blocked => {}
     }
 
     if dns {
@@ -129,6 +193,29 @@ fn container_chains(s: &Settings) -> String {
     )
 }
 
+/// The container chain of REDIRECT mode: a nat rule in `prerouting`, TCP only. The connection is accepted by our
+/// relay on the bridge address; the destination the container asked for is read with `SO_ORIGINAL_DST`.
+///
+/// Unlike TPROXY it does not depend on how the kernel treats bridged packets, so it works with `br_netfilter`.
+/// A nat chain only sees the FIRST packet of a flow, so there is no `ct direction reply` exemption to write: replies
+/// of published ports and connections that were open before the switch are never touched.
+///
+/// UDP is not captured in this mode (the original destination of a redirected datagram is not available to the
+/// receiver), so it leaves the machine the normal way. Fail-closed for TCP: with the daemon gone nothing listens on
+/// the port and the container gets a reset instead of a direct connection.
+fn container_redirect_chain(s: &Settings) -> String {
+    let byp = format!("0x{BYPASS_MARK:x}");
+    let local = if s.lan_bypass {
+        CT_LOCAL4
+    } else {
+        "127.0.0.0/8"
+    };
+    format!(
+        "  chain ctnat {{\n    type nat hook prerouting priority dstnat - 5; policy accept;\n    iifname != {CT_IFACES} return\n    meta mark {byp} return\n    ip daddr {{ {local} }} return\n    fib daddr type local return\n    meta l4proto tcp counter redirect to :{port} comment \"{C_CT}\"\n  }}\n",
+        port = s.listen_port,
+    )
+}
+
 /// Replace `packets N bytes M` so two listings of the same rules compare equal while traffic flows.
 pub fn normalize_listing(t: &str) -> String {
     let mut out = String::with_capacity(t.len());
@@ -173,6 +260,8 @@ pub struct Features {
     pub ipv6_block: bool,
     /// Container traffic is caught (`prerouting` chain present) and cut off when the daemon is gone.
     pub container_capture: bool,
+    /// The container rule is the REDIRECT one (TCP only), not TPROXY.
+    pub container_redirect: bool,
     pub dns_leak_packets: u64,
     pub ipv6_block_packets: u64,
     pub ks_packets: u64,
@@ -188,6 +277,7 @@ pub fn features_from(listing: &str) -> Features {
         kill_switch: has(C_KS),
         ipv6_block: has(C_V6),
         container_capture: has(C_CT),
+        container_redirect: listing.contains("chain ctnat"),
         dns_leak_packets: counter_for(listing, C_DNS_LEAK),
         ipv6_block_packets: counter_for(listing, C_V6),
         ks_packets: counter_for(listing, C_KS),
@@ -209,6 +299,8 @@ pub struct Guard {
     nft: String,
     ip: String,
     baseline: tokio::sync::Mutex<Option<String>>,
+    /// The container plan the applied ruleset was built for.
+    plan: std::sync::Mutex<ContainerPlan>,
 }
 
 impl Guard {
@@ -217,7 +309,19 @@ impl Guard {
             nft: "nft".into(),
             ip: "ip".into(),
             baseline: Default::default(),
+            plan: std::sync::Mutex::new(ContainerPlan::Off),
         }
+    }
+
+    /// The container plan the running ruleset was built for.
+    pub fn applied_plan(&self) -> ContainerPlan {
+        *self.plan.lock().unwrap()
+    }
+
+    /// True when the machine changed in a way that selects another container plan than the applied one (the kernel
+    /// module `br_netfilter` was loaded after we started, or unloaded): the ruleset must be applied again.
+    pub fn plan_is_stale(&self, s: &Settings) -> bool {
+        container_plan(s, &HostFacts::read()) != self.applied_plan()
     }
 
     async fn run(
@@ -274,8 +378,13 @@ impl Guard {
 
     /// Install (or atomically replace) the capture rules and policy routing, then record the baseline.
     pub async fn apply(&self, s: &Settings) -> io::Result<()> {
+        let facts = HostFacts::read();
         let (ok, t) = self
-            .run(&self.nft, &["-f", "-"], Some(&render_ruleset(s)))
+            .run(
+                &self.nft,
+                &["-f", "-"],
+                Some(&render_ruleset_with(s, &facts)),
+            )
             .await?;
         if !ok {
             return Err(io::Error::other(format!(
@@ -332,6 +441,7 @@ impl Guard {
             )));
         }
         *self.baseline.lock().await = Some(normalize_listing(&self.listing().await?));
+        *self.plan.lock().unwrap() = container_plan(s, &facts);
         Ok(())
     }
 
@@ -385,6 +495,7 @@ impl Guard {
     /// Remove everything we installed. Idempotent; the same steps as `scripts/panic-reset.sh`.
     pub async fn remove(&self) -> io::Result<()> {
         *self.baseline.lock().await = None;
+        *self.plan.lock().unwrap() = ContainerPlan::Off;
         let _ = self
             .run(&self.nft, &["delete", "table", "inet", TABLE], None)
             .await;
@@ -459,6 +570,111 @@ mod tests {
             .nth(1)
             .unwrap()
             .contains("172.16.0.0/12"));
+    }
+
+    fn ct(mode: ContainerMode) -> Settings {
+        Settings {
+            capture_containers: true,
+            container_mode: mode,
+            ..s()
+        }
+    }
+    const BRIDGE_NF: HostFacts = HostFacts {
+        bridge_nf_iptables: true,
+    };
+
+    #[test]
+    fn tproxy_is_the_default_and_redirect_has_to_be_chosen() {
+        assert_eq!(ContainerMode::default(), ContainerMode::Tproxy);
+        assert_eq!(Settings::default().container_mode, ContainerMode::Tproxy);
+    }
+
+    #[test]
+    fn tproxy_mode_is_refused_when_the_kernel_runs_bridged_packets_through_iptables() {
+        // measured on a real Docker host and in a VM: the connection never reaches the relay, so installing the rule
+        // would cut containers off while the status said "captured"
+        let on = ct(ContainerMode::Tproxy);
+        assert_eq!(
+            container_plan(&on, &HostFacts::default()),
+            ContainerPlan::Tproxy
+        );
+        assert_eq!(container_plan(&on, &BRIDGE_NF), ContainerPlan::Blocked);
+        let t = render_ruleset_with(&on, &BRIDGE_NF);
+        assert!(
+            !t.contains("chain ctpre"),
+            "no TPROXY rule when it cannot work"
+        );
+        assert!(
+            !t.contains("chain ctnat"),
+            "and no silent switch to redirect"
+        );
+        // the user is told why, what to do, and what redirect does not cover
+        let why = container_problem(&on, &BRIDGE_NF).expect("a message");
+        assert!(why.contains("bridge-nf-call-iptables"));
+        assert!(why.contains("redirect mode"));
+        assert!(why.contains("UDP"));
+        assert!(container_problem(&on, &HostFacts::default()).is_none());
+    }
+
+    #[test]
+    fn redirect_mode_works_with_or_without_br_netfilter_and_is_tcp_only() {
+        let on = ct(ContainerMode::Redirect);
+        for f in [HostFacts::default(), BRIDGE_NF] {
+            assert_eq!(container_plan(&on, &f), ContainerPlan::Redirect);
+            assert!(container_problem(&on, &f).is_none());
+            let t = render_ruleset_with(&on, &f);
+            let chain = t.split("chain ctnat").nth(1).expect("ctnat chain");
+            let chain = chain.split("\n  }").next().unwrap();
+            assert!(chain.contains("type nat hook prerouting"));
+            assert!(chain.contains("iifname != { \"docker0\", \"br-*\"")); // only bridges
+            assert!(chain.contains("meta mark 0x475a return")); // our own sockets
+            assert!(chain.contains("fib daddr type local return")); // the host itself
+            assert!(chain.contains("172.16.0.0/12")); // container to container and LAN are left alone
+            assert!(chain.contains("meta l4proto tcp counter redirect to :7890"));
+            assert!(!chain.contains("udp"), "UDP is not captured in this mode");
+            assert!(!t.contains("chain ctpre"), "never both");
+            assert!(t.contains("\"gzg-ct\"")); // the feature is read back from this comment
+        }
+    }
+
+    #[test]
+    fn nothing_changes_when_container_capture_is_off_whatever_the_mode() {
+        for mode in [ContainerMode::Tproxy, ContainerMode::Redirect] {
+            let off = Settings {
+                capture_containers: false,
+                container_mode: mode,
+                ..s()
+            };
+            for f in [HostFacts::default(), BRIDGE_NF] {
+                assert_eq!(container_plan(&off, &f), ContainerPlan::Off);
+                let t = render_ruleset_with(&off, &f);
+                assert!(!t.contains("ctpre") && !t.contains("ctnat"));
+                assert!(container_problem(&off, &f).is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn the_redirect_chain_leaves_the_private_ranges_alone_only_while_lan_bypass_is_on() {
+        let strict = render_ruleset(&Settings {
+            lan_bypass: false,
+            ..ct(ContainerMode::Redirect)
+        });
+        assert!(!strict
+            .split("chain ctnat")
+            .nth(1)
+            .unwrap()
+            .contains("172.16.0.0/12"));
+    }
+
+    #[test]
+    fn the_listing_tells_which_container_rule_is_in_the_firewall() {
+        let tp = features_from(&render_ruleset(&ct(ContainerMode::Tproxy)));
+        assert!(tp.container_capture && !tp.container_redirect);
+        let rd = features_from(&render_ruleset(&ct(ContainerMode::Redirect)));
+        assert!(rd.container_capture && rd.container_redirect);
+        let none = features_from(&render_ruleset_with(&ct(ContainerMode::Tproxy), &BRIDGE_NF));
+        assert!(!none.container_capture && !none.container_redirect);
     }
 
     #[test]

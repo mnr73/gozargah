@@ -246,6 +246,35 @@ pub fn a_reply(q: &[u8], ip: std::net::Ipv4Addr, ttl: u32) -> Vec<u8> {
     r
 }
 
+/// A reply that carries `ips` as A (type 1) or AAAA (type 28) records, whichever the question asked for. Addresses of
+/// the other family are left out; when none is left the reply is NOERROR with no records ("this name has no such
+/// address"), which is what a resolver says for a type it has nothing for.
+pub fn ip_reply(q: &[u8], qtype: u16, ips: &[std::net::IpAddr], ttl: u32) -> Vec<u8> {
+    let mut r = empty_reply(q, RCODE_NOERROR);
+    let mut n: u16 = 0;
+    for ip in ips {
+        let (rtype, data): (u16, Vec<u8>) = match (qtype, ip) {
+            (TYPE_A, IpAddr::V4(v)) => (TYPE_A, v.octets().to_vec()),
+            (TYPE_AAAA, IpAddr::V6(v)) => (TYPE_AAAA, v.octets().to_vec()),
+            _ => continue,
+        };
+        r.extend_from_slice(&[0xC0, 0x0C]);
+        r.extend_from_slice(&rtype.to_be_bytes());
+        r.extend_from_slice(&CLASS_IN.to_be_bytes());
+        r.extend_from_slice(&ttl.to_be_bytes());
+        r.extend_from_slice(&(data.len() as u16).to_be_bytes());
+        r.extend_from_slice(&data);
+        n += 1;
+    }
+    r[6..8].copy_from_slice(&n.to_be_bytes());
+    r
+}
+
+/// Did the server cut this reply short (TC bit)? The client is meant to ask again over TCP.
+pub fn is_truncated(m: &[u8]) -> bool {
+    m.get(2).is_some_and(|b| b & 0x02 != 0)
+}
+
 /// Set the TC bit and cut the reply down to header + question (the client retries over TCP).
 pub fn truncate_reply(r: &[u8]) -> Vec<u8> {
     let end = parse_query(r)

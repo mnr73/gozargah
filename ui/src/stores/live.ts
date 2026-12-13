@@ -10,7 +10,7 @@ import { computed, ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
 
 import { type Lookup, proxyName } from "@/modules/names";
-import { applyOpenBytes, mergeConnections, windowed } from "@/modules/summary";
+import { applyOpenBytes, mergeConnections, mergeDns, windowed } from "@/modules/summary";
 import { ApiError, api, openEvents } from "@/modules/transport";
 import type {
     Connection,
@@ -157,7 +157,7 @@ export const useLiveStore = defineStore("live", () => {
             case "dns": {
                 const entries = (m.entries as DnsLogEntry[]) ?? [];
                 if (entries.length && !paused.value) {
-                    dns.value = [...entries.reverse(), ...dns.value].slice(0, MAX_DNS);
+                    dns.value = mergeDns(dns.value, entries, MAX_DNS);
                     dnsSeq = Math.max(dnsSeq, ...entries.map((e) => e.seq ?? 0));
                 }
                 break;

@@ -21,6 +21,8 @@ use crate::model::{DnsRoute, DnsSettings, Proxy};
 
 pub const CANARY_SUFFIX: &str = ".canary.gozargah.test";
 const NEG_TTL: u32 = 30;
+/// TTL of an answer built from a user record: short, so an edit reaches programs quickly.
+const RECORD_TTL: u32 = 60;
 const MAX_TTL: u32 = 6 * 3600;
 const MIN_TTL: u32 = 5;
 const LOG_CAP: usize = 2000;
@@ -62,6 +64,8 @@ pub enum Source {
     /// Deliberately NOT encrypted: the asker is on the bypass list, or the DNS scope is "proxied only" and no rule
     /// sends this name through a proxy. Answered by the system resolver.
     Direct,
+    /// Answered from a record the user wrote (`address=` in dnsmasq): no network at all.
+    Record,
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -88,7 +92,7 @@ const BREAKER_OPEN: Duration = Duration::from_secs(30);
 /// "Is DoH working at all right now?" One failed lookup used to say nothing about the next: with the plain
 /// fallback on, every lookup of every name waited out the full 6 s DoH timeout before the fallback answered (for
 /// 8 names that is 48 s of a program's resolver waiting, and a proxy core that cannot resolve its own server's name
-/// cannot bring the proxy up, which DoH itself needs). Only used while `fallback_plain` is on: without it a failed
+/// cannot bring the proxy up, which DoH itself needs). Only used while a fallback step exists: without one a failed
 /// lookup stays a failure, and DoH is still tried every time.
 #[derive(Default)]
 struct Breaker {
@@ -120,6 +124,8 @@ struct CacheEntry {
     reply: Vec<u8>,
     stored: Instant,
     ttl: u32,
+    /// Came from a plain (unencrypted) server: a hit must not be counted as encrypted.
+    plain: bool,
 }
 
 pub struct Resolver {
@@ -244,10 +250,13 @@ impl Resolver {
         self.breaker.lock().unwrap().success();
     }
 
+    /// Called when a setting changed: nothing remembered about the old settings applies any more. That includes the
+    /// breaker: it says "this DoH server is down", and the server may just have been replaced by one that works.
     pub fn clear_cache(&self) {
         self.cache.lock().unwrap().clear();
         self.order.lock().unwrap().clear();
         self.fails.lock().unwrap().clear();
+        self.breaker.lock().unwrap().success();
         self.client.drop_idle();
     }
 
@@ -277,7 +286,7 @@ impl Resolver {
                 Source::PlainFallback => s.plain_fallbacks += 1,
                 Source::Failed => s.failures += 1,
                 Source::Direct => s.direct += 1,
-                Source::Local => {}
+                Source::Local | Source::Record => {}
             }
             if err.is_some() {
                 s.last_error = err;
@@ -299,6 +308,11 @@ impl Resolver {
     }
 
     fn cache_get(&self, key: &(String, u16), id_from: &[u8]) -> Option<Vec<u8>> {
+        self.cache_lookup(key, id_from).map(|(r, _)| r)
+    }
+
+    /// The cached reply and whether it came from a plain server.
+    fn cache_lookup(&self, key: &(String, u16), id_from: &[u8]) -> Option<(Vec<u8>, bool)> {
         let mut c = self.cache.lock().unwrap();
         let e = c.get(key)?;
         let age = e.stored.elapsed().as_secs() as u32;
@@ -309,10 +323,14 @@ impl Resolver {
         let mut r = e.reply.clone();
         w::age_ttls(&mut r, age)?;
         r[..2].copy_from_slice(&id_from[..2]);
-        Some(r)
+        Some((r, e.plain))
     }
 
     fn cache_put(&self, key: (String, u16), reply: &[u8], cap: usize) {
+        self.cache_store(key, reply, cap, false);
+    }
+
+    fn cache_store(&self, key: (String, u16), reply: &[u8], cap: usize, plain: bool) {
         let rc = w::rcode(reply).unwrap_or(w::RCODE_SERVFAIL);
         let ttl = match rc {
             w::RCODE_NOERROR => w::min_ttl(reply).unwrap_or(NEG_TTL), // NODATA has an authority SOA with a TTL
@@ -331,6 +349,7 @@ impl Resolver {
                 reply: reply.to_vec(),
                 stored: Instant::now(),
                 ttl,
+                plain,
             },
         );
         while c.len() > cap {
@@ -399,12 +418,30 @@ impl Resolver {
             return r;
         }
 
-        let key = (q.name.clone(), q.qtype);
-        if let Some(r) = self.cache_get(&key, query) {
+        // a record of the user's own: answered here, whatever the internet says
+        if let Some(rec) = ctx.dns.record_for(&q.name) {
+            let r = if rec.ips.is_empty() {
+                w::empty_reply(query, w::RCODE_NXDOMAIN)
+            } else {
+                w::ip_reply(query, q.qtype, &rec.ips, RECORD_TTL)
+            };
             self.learn(&r, learn);
             self.record(
-                entry(w::rcode(&r).unwrap_or(0), summarize(&r), Source::Cache),
-                Source::Cache,
+                entry(w::rcode(&r).unwrap_or(0), summarize(&r), Source::Record),
+                Source::Record,
+                None,
+                None,
+            );
+            return r;
+        }
+
+        let key = (q.name.clone(), q.qtype);
+        if let Some((r, plain)) = self.cache_lookup(&key, query) {
+            let src = if plain { Source::Direct } else { Source::Cache };
+            self.learn(&r, learn);
+            self.record(
+                entry(w::rcode(&r).unwrap_or(0), summarize(&r), src),
+                src,
                 None,
                 None,
             );
@@ -412,9 +449,46 @@ impl Resolver {
         }
 
         // not encrypted on purpose: the system resolver answers (never cached here; the system resolver caches)
-        if let DnsPath::Direct(why) = ctx.path {
+        if let Some(rule) = ctx.dns.server_rule_for(&q.name) {
+            let servers = parse_servers(&rule.servers);
+            if servers.is_empty() {
+                return self.fail(
+                    query,
+                    &q,
+                    ctx,
+                    started,
+                    format!("the server rule for {} has no usable server", rule.domain),
+                    None,
+                );
+            }
             return self
-                .answer_direct(query, &q, ctx, started, why, learn)
+                .answer_direct(
+                    query,
+                    &q,
+                    ctx,
+                    started,
+                    &format!("server rule {}", rule.domain),
+                    &servers,
+                    Some(key),
+                    learn,
+                )
+                .await;
+        }
+        if let DnsPath::Direct(why) = ctx.path {
+            // answers are kept only when the user chose the servers: the system resolver caches for itself
+            let servers = parse_servers(&ctx.dns.upstreams);
+            let keep = (!servers.is_empty()).then_some(key);
+            return self
+                .answer_direct(
+                    query,
+                    &q,
+                    ctx,
+                    started,
+                    &format!("{why:?}"),
+                    &servers,
+                    keep,
+                    learn,
+                )
                 .await;
         }
 
@@ -529,8 +603,7 @@ impl Resolver {
             Err(e) => return self.fail(query, q, ctx, started, e, None),
         };
         let upstream = server.label();
-        if ctx.dns.fallback_plain
-            && ctx.asked.is_some()
+        if !Self::fallback_steps(ctx).is_empty()
             && self.breaker.lock().unwrap().is_open(Instant::now())
         {
             // DoH has just failed several times in a row: do not make this lookup wait for a fourth timeout
@@ -601,18 +674,28 @@ impl Resolver {
         }
     }
 
-    /// Answer through the system resolver. Needs an address to ask: the one the program asked (TCP), or the
-    /// system's own non-loopback resolver. Never silent: logged as `direct` and counted.
+    /// Answer without DoH. `servers` are the plain servers the user chose (all of them are tried, the first one
+    /// first); with none, the resolver the program asked answers. Never silent: logged as `direct` and counted.
+    /// `keep` is the cache key to store a good answer under (plain answers are marked so they never count as
+    /// encrypted).
+    #[allow(clippy::too_many_arguments)]
     async fn answer_direct(
         &self,
         query: &[u8],
         q: &w::Query,
         ctx: &Ctx<'_>,
         started: Instant,
-        why: crate::engine::DirectWhy,
+        why: &str,
+        servers: &[SocketAddr],
+        keep: Option<(String, u16)>,
         learn: &(dyn Fn(IpAddr, &str, u32) + Sync),
     ) -> Vec<u8> {
-        let Some(to) = ctx.asked else {
+        let to: Vec<SocketAddr> = if servers.is_empty() {
+            ctx.asked.into_iter().collect()
+        } else {
+            servers.to_vec()
+        };
+        if to.is_empty() {
             // nowhere to send it (a loopback stub such as systemd-resolved's 127.0.0.53 was the only resolver): fail
             // loudly rather than falling back to DoH, which the user's own setting said not to use here
             return self.fail(
@@ -620,12 +703,15 @@ impl Resolver {
                 q,
                 ctx,
                 started,
-                format!("{why:?}: no system resolver address to ask (only a loopback stub is configured)"),
+                format!("{why}: no DNS server to ask (the system has only a loopback stub; add a DNS server in Gozargah)"),
                 None,
             );
-        };
-        match plain_query(to, query).await {
-            Ok(r) if w::parse_query(&r).is_some() && w::is_response(&r) => {
+        }
+        match plain_race(&to, query).await {
+            Ok((r, from)) => {
+                if let Some(k) = keep {
+                    self.cache_store(k, &r, ctx.dns.cache_size, true);
+                }
                 self.learn(&r, learn);
                 self.record(
                     LogEntry {
@@ -642,26 +728,11 @@ impl Resolver {
                     },
                     Source::Direct,
                     None,
-                    None,
+                    Some(from.to_string()),
                 );
                 r
             }
-            Ok(_) => self.fail(
-                query,
-                q,
-                ctx,
-                started,
-                "malformed reply from the system resolver".into(),
-                None,
-            ),
-            Err(e) => self.fail(
-                query,
-                q,
-                ctx,
-                started,
-                format!("system resolver {to}: {e}"),
-                None,
-            ),
+            Err(e) => self.fail(query, q, ctx, started, format!("{why}: {e}"), None),
         }
     }
 
@@ -732,6 +803,35 @@ impl Resolver {
         w::empty_reply(query, w::RCODE_SERVFAIL)
     }
 
+    /// Where a lookup may go when DoH failed, in order. Each step is its own opt-in:
+    ///   1. `fallback_plain`: the servers the user listed (plain text);
+    ///   2. `fallback_system`: the system's own resolver, the last resort.
+    ///
+    /// `fallback_plain` with no server listed keeps its old meaning (the resolver the program asked), so a config
+    /// written before the servers list existed behaves as it did.
+    fn fallback_steps(ctx: &Ctx<'_>) -> Vec<(&'static str, Vec<SocketAddr>)> {
+        let listed = if ctx.dns.fallback_plain {
+            parse_servers(&ctx.dns.upstreams)
+        } else {
+            vec![]
+        };
+        let mut steps = vec![];
+        if !listed.is_empty() {
+            steps.push(("your servers", listed.clone()));
+        }
+        let system = if ctx.dns.fallback_system {
+            ctx.asked.or_else(crate::dnsserver::current_system_resolver)
+        } else if ctx.dns.fallback_plain && listed.is_empty() {
+            ctx.asked
+        } else {
+            None
+        };
+        if let Some(sys) = system.filter(|s| !listed.contains(s)) {
+            steps.push(("the system resolver", vec![sys]));
+        }
+        steps
+    }
+
     #[allow(clippy::too_many_arguments)]
     async fn fail_or_fallback(
         &self,
@@ -743,25 +843,26 @@ impl Resolver {
         upstream: Option<String>,
         remember: Option<(String, u16)>,
     ) -> Vec<u8> {
-        if ctx.dns.fallback_plain {
-            if let Some(asked) = ctx.asked {
-                if let Ok(r) = plain_query(asked, query).await {
-                    tracing::warn!("dns {}: DoH failed ({err}); answered in CLEAR TEXT by {asked} (fallback_plain is on)", q.name);
-                    let e = LogEntry {
-                        seq: 0,
-                        at_ms: ctx.now_ms,
-                        name: q.name.clone(),
-                        qtype: q.qtype,
-                        rcode: w::rcode(&r).unwrap_or(0),
-                        answers: summarize(&r),
-                        latency_ms: started.elapsed().as_millis() as u64,
-                        source: Source::PlainFallback,
-                        exe: ctx.exe.clone(),
-                        pid: ctx.pid,
-                    };
-                    self.record(e, Source::PlainFallback, Some(err), upstream);
-                    return r;
-                }
+        for (who, to) in Self::fallback_steps(ctx) {
+            if let Ok((r, asked)) = plain_race(&to, query).await {
+                tracing::warn!(
+                    "dns {}: DoH failed ({err}); answered in CLEAR TEXT by {who} ({asked})",
+                    q.name
+                );
+                let e = LogEntry {
+                    seq: 0,
+                    at_ms: ctx.now_ms,
+                    name: q.name.clone(),
+                    qtype: q.qtype,
+                    rcode: w::rcode(&r).unwrap_or(0),
+                    answers: summarize(&r),
+                    latency_ms: started.elapsed().as_millis() as u64,
+                    source: Source::PlainFallback,
+                    exe: ctx.exe.clone(),
+                    pid: ctx.pid,
+                };
+                self.record(e, Source::PlainFallback, Some(err), upstream);
+                return r;
             }
         }
         if let Some(k) = remember {
@@ -799,6 +900,74 @@ async fn plain_query(to: SocketAddr, q: &[u8]) -> std::io::Result<Vec<u8>> {
     }
     buf.truncate(n);
     Ok(buf)
+}
+
+/// Parse the configured server strings; a bad one is skipped (settings are validated when they are saved).
+pub fn parse_servers(list: &[String]) -> Vec<SocketAddr> {
+    list.iter()
+        .filter_map(|v| crate::model::parse_upstream(v))
+        .collect()
+}
+
+/// One plain query over TCP (2-byte length prefix), for a reply the server had to cut short over UDP.
+async fn plain_tcp_query(to: SocketAddr, q: &[u8]) -> std::io::Result<Vec<u8>> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut s = crate::net::connect_marked(to, Duration::from_secs(3)).await?;
+    let mut framed = (q.len() as u16).to_be_bytes().to_vec();
+    framed.extend_from_slice(q);
+    s.write_all(&framed).await?;
+    let work = async {
+        let mut len = [0u8; 2];
+        s.read_exact(&mut len).await?;
+        let mut buf = vec![0u8; u16::from_be_bytes(len) as usize];
+        s.read_exact(&mut buf).await?;
+        Ok::<_, std::io::Error>(buf)
+    };
+    tokio::time::timeout(Duration::from_secs(3), work)
+        .await
+        .map_err(|_| {
+            std::io::Error::new(std::io::ErrorKind::TimedOut, "plain DNS over TCP timed out")
+        })?
+}
+
+/// Ask one server: UDP first, TCP when the answer does not fit.
+async fn plain_ask(to: SocketAddr, q: &[u8]) -> std::io::Result<Vec<u8>> {
+    let r = plain_query(to, q).await?;
+    if w::is_response(&r) && w::is_truncated(&r) {
+        return plain_tcp_query(to, q).await;
+    }
+    Ok(r)
+}
+
+/// How long the next server waits before it is asked too: the first one gets a head start, a slow or dead one does
+/// not hold the lookup back.
+const STAGGER: Duration = Duration::from_millis(250);
+
+/// Ask the servers (the first at once, each next one a little later) and take the first usable answer. NOERROR and
+/// NXDOMAIN are answers; SERVFAIL/REFUSED from one server only makes the others count.
+async fn plain_race(servers: &[SocketAddr], q: &[u8]) -> Result<(Vec<u8>, SocketAddr), String> {
+    let mut set = tokio::task::JoinSet::new();
+    for (i, &to) in servers.iter().enumerate() {
+        let q = q.to_vec();
+        set.spawn(async move {
+            tokio::time::sleep(STAGGER * i as u32).await;
+            (to, plain_ask(to, &q).await)
+        });
+    }
+    let mut weak: Option<(Vec<u8>, SocketAddr)> = None;
+    let mut errors: Vec<String> = vec![];
+    while let Some(done) = set.join_next().await {
+        let Ok((to, res)) = done else { continue };
+        match res {
+            Ok(r) if w::parse_query(&r).is_some() && w::is_response(&r) => match w::rcode(&r) {
+                Some(w::RCODE_NOERROR | w::RCODE_NXDOMAIN) => return Ok((r, to)),
+                _ => weak = weak.or(Some((r, to))),
+            },
+            Ok(_) => errors.push(format!("{to}: malformed reply")),
+            Err(e) => errors.push(format!("{to}: {e}")),
+        }
+    }
+    weak.ok_or_else(|| format!("no DNS server answered ({})", errors.join("; ")))
 }
 
 pub fn server_label(d: &DnsSettings) -> Option<String> {
@@ -1240,7 +1409,7 @@ mod tests {
         assert_eq!(w::rcode(&a), Some(w::RCODE_SERVFAIL));
         let s = r.stats();
         assert_eq!((s.doh, s.direct, s.failures), (0, 0, 1));
-        assert!(s.last_error.unwrap().contains("no system resolver"));
+        assert!(s.last_error.unwrap().contains("no DNS server to ask"));
     }
 
     #[tokio::test]
@@ -1286,5 +1455,483 @@ mod tests {
             "a direct answer is not counted as encrypted"
         );
         assert_eq!(r.log(1)[0].source, Source::Direct);
+    }
+
+    // ---------------------------------------------------------------- own records, server rules, plain upstreams
+
+    /// A plain DNS server on loopback that answers every A query with `ip`; `hits` counts what it received.
+    async fn plain_server(ip: Ipv4Addr) -> (SocketAddr, std::sync::Arc<AtomicU64>) {
+        let srv = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let addr = srv.local_addr().unwrap();
+        let hits = std::sync::Arc::new(AtomicU64::new(0));
+        let h = hits.clone();
+        tokio::spawn(async move {
+            let mut b = vec![0u8; 512];
+            while let Ok((n, from)) = srv.recv_from(&mut b).await {
+                h.fetch_add(1, Ordering::Relaxed);
+                let _ = srv.send_to(&w::a_reply(&b[..n], ip, 300), from).await;
+            }
+        });
+        (addr, hits)
+    }
+
+    fn rec(name: &str, ips: &[&str]) -> crate::model::DnsRecord {
+        crate::model::DnsRecord {
+            name: name.into(),
+            ips: ips.iter().map(|i| i.parse().unwrap()).collect(),
+            enabled: true,
+        }
+    }
+
+    async fn ask(r: &Resolver, c: &Ctx<'_>, name: &str, qtype: u16) -> Vec<u8> {
+        r.handle(&w::build_query(9, name, qtype), c, &|_, _, _| {})
+            .await
+    }
+
+    fn first_ip(a: &[u8]) -> Option<IpAddr> {
+        w::answers(a).and_then(|v| v.first().and_then(|x| x.ip))
+    }
+
+    #[tokio::test]
+    async fn a_record_answers_its_name_and_everything_under_it_without_any_network() {
+        let r = Resolver::new();
+        let mut d = dns();
+        d.records = vec![rec(
+            "api.kavenegar.com",
+            &["46.102.138.125", "46.102.138.126"],
+        )];
+        let down = HashSet::new();
+        let c = ctx(&d, &down); // path Encrypt, nothing configured to reach: any network use would fail
+        let a = ask(&r, &c, "api.kavenegar.com", w::TYPE_A).await;
+        let ips: Vec<_> = w::answers(&a)
+            .unwrap()
+            .into_iter()
+            .filter_map(|x| x.ip)
+            .collect();
+        assert_eq!(
+            ips,
+            vec![
+                "46.102.138.125".parse::<IpAddr>().unwrap(),
+                "46.102.138.126".parse().unwrap()
+            ]
+        );
+        let sub = ask(&r, &c, "v2.api.kavenegar.com", w::TYPE_A).await;
+        assert_eq!(
+            first_ip(&sub),
+            Some("46.102.138.125".parse().unwrap()),
+            "a sub-domain is covered too"
+        );
+        let other = ask(&r, &c, "notkavenegar.com", w::TYPE_A).await;
+        assert_ne!(
+            first_ip(&other),
+            Some("46.102.138.125".parse().unwrap()),
+            "only whole labels match"
+        );
+        let l = r.log(10);
+        assert_eq!(l.iter().filter(|e| e.source == Source::Record).count(), 2);
+        assert_eq!(r.stats().doh, 0);
+    }
+
+    #[tokio::test]
+    async fn a_record_has_no_answer_for_a_family_it_has_no_address_in_and_says_so_cleanly() {
+        let r = Resolver::new();
+        let mut d = dns();
+        d.records = vec![rec("v4only.test", &["192.0.2.7"])];
+        let down = HashSet::new();
+        let a = ask(&r, &ctx(&d, &down), "v4only.test", w::TYPE_AAAA).await;
+        assert_eq!(w::rcode(&a), Some(w::RCODE_NOERROR));
+        assert!(
+            w::answers(&a).unwrap().is_empty(),
+            "NOERROR with nothing in it, not NXDOMAIN and not a leak to DoH"
+        );
+        d.records = vec![rec("both.test", &["192.0.2.7", "2001:db8::7"])];
+        let a6 = ask(&r, &ctx(&d, &down), "both.test", w::TYPE_AAAA).await;
+        assert_eq!(first_ip(&a6), Some("2001:db8::7".parse().unwrap()));
+    }
+
+    #[tokio::test]
+    async fn a_record_without_addresses_blocks_the_name() {
+        let r = Resolver::new();
+        let mut d = dns();
+        d.records = vec![rec("ads.test", &[])];
+        let down = HashSet::new();
+        let a = ask(&r, &ctx(&d, &down), "x.ads.test", w::TYPE_A).await;
+        assert_eq!(w::rcode(&a), Some(w::RCODE_NXDOMAIN));
+    }
+
+    #[tokio::test]
+    async fn the_most_specific_record_wins_and_a_disabled_one_is_ignored() {
+        let r = Resolver::new();
+        let mut d = dns();
+        let mut off = rec("deep.a.test", &["192.0.2.3"]);
+        off.enabled = false;
+        d.records = vec![
+            rec("a.test", &["192.0.2.1"]),
+            rec("b.a.test", &["192.0.2.2"]),
+            off,
+        ];
+        let down = HashSet::new();
+        let c = ctx(&d, &down);
+        assert_eq!(
+            first_ip(&ask(&r, &c, "x.b.a.test", w::TYPE_A).await),
+            Some("192.0.2.2".parse().unwrap())
+        );
+        assert_eq!(
+            first_ip(&ask(&r, &c, "deep.a.test", w::TYPE_A).await),
+            Some("192.0.2.1".parse().unwrap())
+        );
+    }
+
+    #[tokio::test]
+    async fn plain_upstreams_answer_when_encryption_is_off_and_are_never_counted_as_encrypted() {
+        let (srv, hits) = plain_server(Ipv4Addr::new(203, 0, 113, 50)).await;
+        let r = Resolver::new();
+        let mut d = dns();
+        d.encrypt = false;
+        d.upstreams = vec![srv.to_string()];
+        let down = HashSet::new();
+        let mut c = ctx(&d, &down);
+        c.path = DnsPath::Direct(crate::engine::DirectWhy::Disabled);
+        let a = ask(&r, &c, "site.test", w::TYPE_A).await;
+        assert_eq!(first_ip(&a), Some("203.0.113.50".parse().unwrap()));
+        let again = ask(&r, &c, "site.test", w::TYPE_A).await;
+        assert_eq!(first_ip(&again), Some("203.0.113.50".parse().unwrap()));
+        assert_eq!(
+            hits.load(Ordering::Relaxed),
+            1,
+            "the second lookup is kept by our own cache"
+        );
+        let s = r.stats();
+        assert_eq!(
+            (s.doh, s.direct, s.cache, s.failures),
+            (0, 2, 0, 0),
+            "a cache hit of a plain answer is still plain"
+        );
+        assert_eq!(s.encrypted_pct, 0);
+        assert!(r.log(5).iter().all(|e| e.source == Source::Direct));
+        assert_eq!(s.upstream.as_deref(), Some(srv.to_string().as_str()));
+    }
+
+    #[tokio::test]
+    async fn the_first_upstream_may_be_dead_the_next_one_answers() {
+        let dead = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap(); // never answers
+        let (good, _) = plain_server(Ipv4Addr::new(203, 0, 113, 51)).await;
+        let r = Resolver::new();
+        let mut d = dns();
+        d.upstreams = vec![dead.local_addr().unwrap().to_string(), good.to_string()];
+        let down = HashSet::new();
+        let mut c = ctx(&d, &down);
+        c.path = DnsPath::Direct(crate::engine::DirectWhy::Disabled);
+        let t = Instant::now();
+        let a = ask(&r, &c, "slow.test", w::TYPE_A).await;
+        assert_eq!(first_ip(&a), Some("203.0.113.51".parse().unwrap()));
+        assert!(
+            t.elapsed() < Duration::from_secs(2),
+            "a dead server must not hold the lookup for its full timeout"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_server_rule_sends_one_domain_to_its_own_server_and_the_rest_the_usual_way() {
+        let (special, special_hits) = plain_server(Ipv4Addr::new(10, 9, 8, 7)).await;
+        let (usual, usual_hits) = plain_server(Ipv4Addr::new(203, 0, 113, 52)).await;
+        let r = Resolver::new();
+        let mut d = dns();
+        d.encrypt = false;
+        d.upstreams = vec![usual.to_string()];
+        d.server_rules = vec![crate::model::DnsServerRule {
+            domain: "corp.test".into(),
+            servers: vec![special.to_string()],
+            enabled: true,
+        }];
+        let down = HashSet::new();
+        let mut c = ctx(&d, &down);
+        c.path = DnsPath::Direct(crate::engine::DirectWhy::Disabled);
+        assert_eq!(
+            first_ip(&ask(&r, &c, "git.corp.test", w::TYPE_A).await),
+            Some("10.9.8.7".parse().unwrap())
+        );
+        assert_eq!(
+            first_ip(&ask(&r, &c, "example.org", w::TYPE_A).await),
+            Some("203.0.113.52".parse().unwrap())
+        );
+        assert_eq!(
+            (
+                special_hits.load(Ordering::Relaxed),
+                usual_hits.load(Ordering::Relaxed)
+            ),
+            (1, 1)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_server_rule_applies_even_when_the_rest_of_dns_is_encrypted() {
+        let (special, _) = plain_server(Ipv4Addr::new(10, 9, 8, 6)).await;
+        let r = Resolver::new();
+        let mut d = dns();
+        d.server_rules = vec![crate::model::DnsServerRule {
+            domain: "corp.test".into(),
+            servers: vec![special.to_string()],
+            enabled: true,
+        }];
+        let down = HashSet::new();
+        let c = ctx(&d, &down); // path Encrypt
+        assert_eq!(
+            first_ip(&ask(&r, &c, "a.corp.test", w::TYPE_A).await),
+            Some("10.9.8.6".parse().unwrap())
+        );
+        assert_eq!(
+            r.log(1)[0].source,
+            Source::Direct,
+            "the log says plainly that this one was not encrypted"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_reply_cut_short_over_udp_is_fetched_again_over_tcp() {
+        // one port, UDP says "truncated", TCP carries the real answer
+        let tcp = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = tcp.local_addr().unwrap();
+        let udp = tokio::net::UdpSocket::bind(addr).await.unwrap();
+        tokio::spawn(async move {
+            let mut b = vec![0u8; 512];
+            while let Ok((n, from)) = udp.recv_from(&mut b).await {
+                let _ = udp
+                    .send_to(
+                        &w::truncate_reply(&w::a_reply(&b[..n], Ipv4Addr::new(1, 1, 1, 1), 5)),
+                        from,
+                    )
+                    .await;
+            }
+        });
+        tokio::spawn(async move {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            while let Ok((mut s, _)) = tcp.accept().await {
+                let mut len = [0u8; 2];
+                s.read_exact(&mut len).await.unwrap();
+                let mut q = vec![0u8; u16::from_be_bytes(len) as usize];
+                s.read_exact(&mut q).await.unwrap();
+                let a = w::a_reply(&q, Ipv4Addr::new(203, 0, 113, 53), 60);
+                s.write_all(&(a.len() as u16).to_be_bytes()).await.unwrap();
+                s.write_all(&a).await.unwrap();
+            }
+        });
+        let r = Resolver::new();
+        let mut d = dns();
+        d.upstreams = vec![addr.to_string()];
+        let down = HashSet::new();
+        let mut c = ctx(&d, &down);
+        c.path = DnsPath::Direct(crate::engine::DirectWhy::Disabled);
+        let a = ask(&r, &c, "big.test", w::TYPE_A).await;
+        assert_eq!(first_ip(&a), Some("203.0.113.53".parse().unwrap()));
+    }
+
+    #[tokio::test]
+    async fn nothing_to_ask_is_a_visible_failure_not_a_silent_doh_lookup() {
+        let r = Resolver::new();
+        let mut d = dns();
+        d.encrypt = false;
+        let down = HashSet::new();
+        let mut c = ctx(&d, &down);
+        c.path = DnsPath::Direct(crate::engine::DirectWhy::Disabled);
+        let a = ask(&r, &c, "x.test", w::TYPE_A).await;
+        assert_eq!(w::rcode(&a), Some(w::RCODE_SERVFAIL));
+        assert!(r.stats().last_error.unwrap().contains("add a DNS server"));
+        assert_eq!(r.stats().doh, 0);
+    }
+
+    #[tokio::test]
+    async fn the_plain_fallback_uses_the_servers_the_user_listed() {
+        let (srv, hits) = plain_server(Ipv4Addr::new(203, 0, 113, 54)).await;
+        let r = Resolver::new();
+        let mut d = dns();
+        d.fallback_plain = true;
+        d.provider = "custom".into();
+        d.custom_url = Some("https://127.0.0.1:1/dns-query".into()); // refuses at once
+        d.upstreams = vec![srv.to_string()];
+        let down = HashSet::new();
+        let mut c = ctx(&d, &down);
+        c.asked = None; // the program's own resolver is unknown (loopback stub): the listed server is the only way
+        let a = ask(&r, &c, "fb.test", w::TYPE_A).await;
+        assert_eq!(first_ip(&a), Some("203.0.113.54".parse().unwrap()));
+        assert_eq!(hits.load(Ordering::Relaxed), 1);
+        assert_eq!(r.stats().plain_fallbacks, 1);
+    }
+
+    // ---------------------------------------------------------------- the fallback chain: DoH, your servers, system
+
+    /// A DoH setup that refuses at once, so every lookup falls through to the next step.
+    fn dead_doh() -> DnsSettings {
+        let mut d = dns();
+        d.provider = "custom".into();
+        d.custom_url = Some("https://127.0.0.1:1/dns-query".into());
+        d
+    }
+
+    #[tokio::test]
+    async fn the_chain_goes_doh_then_your_servers_then_the_system_and_stops_at_the_first_answer() {
+        let (mine, mine_hits) = plain_server(Ipv4Addr::new(203, 0, 113, 61)).await;
+        let (sys, sys_hits) = plain_server(Ipv4Addr::new(203, 0, 113, 62)).await;
+        let r = Resolver::new();
+        let mut d = dead_doh();
+        d.fallback_plain = true;
+        d.fallback_system = true;
+        d.upstreams = vec![mine.to_string()];
+        let down = HashSet::new();
+        let mut c = ctx(&d, &down);
+        c.asked = Some(sys);
+        let a = ask(&r, &c, "chain.test", w::TYPE_A).await;
+        assert_eq!(
+            first_ip(&a),
+            Some("203.0.113.61".parse().unwrap()),
+            "your servers answer before the system"
+        );
+        assert_eq!(
+            (
+                mine_hits.load(Ordering::Relaxed),
+                sys_hits.load(Ordering::Relaxed)
+            ),
+            (1, 0)
+        );
+        assert_eq!(r.stats().plain_fallbacks, 1);
+    }
+
+    #[tokio::test]
+    async fn when_your_servers_do_not_answer_the_system_resolver_is_the_last_resort() {
+        let dead = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap(); // never answers
+        let (sys, sys_hits) = plain_server(Ipv4Addr::new(203, 0, 113, 62)).await;
+        let r = Resolver::new();
+        let mut d = dead_doh();
+        d.fallback_plain = true;
+        d.fallback_system = true;
+        d.upstreams = vec![dead.local_addr().unwrap().to_string()];
+        let down = HashSet::new();
+        let mut c = ctx(&d, &down);
+        c.asked = Some(sys);
+        let a = ask(&r, &c, "last.test", w::TYPE_A).await;
+        assert_eq!(first_ip(&a), Some("203.0.113.62".parse().unwrap()));
+        assert_eq!(sys_hits.load(Ordering::Relaxed), 1);
+        assert_eq!(
+            r.log(1)[0].source,
+            Source::PlainFallback,
+            "labelled as not encrypted"
+        );
+        assert_eq!(r.stats().encrypted_pct, 0);
+    }
+
+    #[tokio::test]
+    async fn the_system_step_is_its_own_choice_and_stays_closed_when_it_is_off() {
+        let dead = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let (sys, sys_hits) = plain_server(Ipv4Addr::new(203, 0, 113, 62)).await;
+        let r = Resolver::new();
+        let mut d = dead_doh();
+        d.fallback_plain = true; // your servers: on
+        d.fallback_system = false; // system: off
+        d.upstreams = vec![dead.local_addr().unwrap().to_string()];
+        let down = HashSet::new();
+        let mut c = ctx(&d, &down);
+        c.asked = Some(sys);
+        let a = ask(&r, &c, "closed.test", w::TYPE_A).await;
+        assert_eq!(
+            w::rcode(&a),
+            Some(w::RCODE_SERVFAIL),
+            "no step is left, so it fails visibly"
+        );
+        assert_eq!(
+            sys_hits.load(Ordering::Relaxed),
+            0,
+            "the system resolver was never asked"
+        );
+        assert_eq!(r.stats().plain_fallbacks, 0);
+    }
+
+    #[tokio::test]
+    async fn the_system_step_alone_works_without_any_server_of_yours() {
+        let (sys, sys_hits) = plain_server(Ipv4Addr::new(203, 0, 113, 62)).await;
+        let r = Resolver::new();
+        let mut d = dead_doh();
+        d.fallback_system = true; // your servers: off
+        let down = HashSet::new();
+        let mut c = ctx(&d, &down);
+        c.asked = Some(sys);
+        let a = ask(&r, &c, "solo.test", w::TYPE_A).await;
+        assert_eq!(first_ip(&a), Some("203.0.113.62".parse().unwrap()));
+        assert_eq!(sys_hits.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
+    async fn your_servers_step_does_not_secretly_include_the_system() {
+        let (mine, mine_hits) = plain_server(Ipv4Addr::new(203, 0, 113, 61)).await;
+        let (sys, sys_hits) = plain_server(Ipv4Addr::new(203, 0, 113, 62)).await;
+        let r = Resolver::new();
+        let mut d = dead_doh();
+        d.fallback_plain = true;
+        d.upstreams = vec![mine.to_string()];
+        let down = HashSet::new();
+        let mut c = ctx(&d, &down);
+        c.asked = Some(sys);
+        ask(&r, &c, "only-mine.test", w::TYPE_A).await;
+        assert_eq!(
+            (
+                mine_hits.load(Ordering::Relaxed),
+                sys_hits.load(Ordering::Relaxed)
+            ),
+            (1, 0)
+        );
+    }
+
+    #[tokio::test]
+    async fn with_no_fallback_a_doh_failure_is_a_failure_and_nothing_is_asked() {
+        let (sys, sys_hits) = plain_server(Ipv4Addr::new(203, 0, 113, 62)).await;
+        let r = Resolver::new();
+        let d = dead_doh(); // both fallbacks off: the default
+        let down = HashSet::new();
+        let mut c = ctx(&d, &down);
+        c.asked = Some(sys);
+        let a = ask(&r, &c, "strict.test", w::TYPE_A).await;
+        assert_eq!(w::rcode(&a), Some(w::RCODE_SERVFAIL));
+        assert_eq!(sys_hits.load(Ordering::Relaxed), 0);
+        assert!(
+            !d.fallback_plain && !d.fallback_system,
+            "both are off by default"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_config_from_before_the_servers_list_keeps_its_old_plain_fallback() {
+        // fallback_plain on, nothing listed: the resolver the program asked answers, exactly as it used to
+        let (sys, sys_hits) = plain_server(Ipv4Addr::new(203, 0, 113, 62)).await;
+        let r = Resolver::new();
+        let mut d = dead_doh();
+        d.fallback_plain = true;
+        let down = HashSet::new();
+        let mut c = ctx(&d, &down);
+        c.asked = Some(sys);
+        let a = ask(&r, &c, "old.test", w::TYPE_A).await;
+        assert_eq!(first_ip(&a), Some("203.0.113.62".parse().unwrap()));
+        assert_eq!(sys_hits.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
+    async fn changing_a_setting_forgets_that_doh_was_down_so_the_new_server_is_tried_at_once() {
+        let (mine, _) = plain_server(Ipv4Addr::new(203, 0, 113, 61)).await;
+        let r = Resolver::new();
+        let mut d = dead_doh();
+        d.fallback_plain = true;
+        d.upstreams = vec![mine.to_string()];
+        let down = HashSet::new();
+        let c = ctx(&d, &down);
+        for i in 0..BREAKER_AFTER + 1 {
+            ask(&r, &c, &format!("trip{i}.test"), w::TYPE_A).await;
+        }
+        assert!(
+            r.breaker.lock().unwrap().is_open(Instant::now()),
+            "the breaker opened after repeated failures"
+        );
+        r.clear_cache(); // what saving a setting does
+        assert!(
+            !r.breaker.lock().unwrap().is_open(Instant::now()),
+            "a changed setting must not leave DoH marked as down"
+        );
     }
 }

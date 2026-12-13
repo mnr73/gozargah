@@ -248,6 +248,11 @@ pub struct DnsSettings {
     /// failure is a SERVFAIL, never a silent downgrade. Every fallback is counted and shown.
     #[serde(default)]
     pub fallback_plain: bool,
+    /// The last step when everything before it failed: ask the system's own resolver (`/etc/resolv.conf`). OFF by
+    /// default and separate from `fallback_plain`, so each step down the chain is its own decision. Like the plain
+    /// step, every answer it gives is counted and labelled as not encrypted.
+    #[serde(default)]
+    pub fallback_system: bool,
     /// Drop DNS-over-TLS / QUIC (port 853) so apps cannot reach an unmanaged encrypted resolver.
     #[serde(default = "yes")]
     pub block_dot: bool,
@@ -262,6 +267,97 @@ pub struct DnsSettings {
     /// Local port of the internal resolver (127.0.0.1, UDP and TCP). Port 53 traffic is redirected here.
     #[serde(default = "default_dns_port")]
     pub port: u16,
+    /// Encrypt lookups over DoH (the default). Off: Gozargah still answers every lookup itself, but asks the plain
+    /// `upstreams` (or, when there are none, the resolver the program asked). Nothing is encrypted then, and the
+    /// status and the log say so.
+    #[serde(default = "yes")]
+    pub encrypt: bool,
+    /// Plain DNS servers for lookups that are not encrypted: `ip` or `ip:port` (`[v6]:port`). Tried together, the
+    /// first listed one first. They are reached directly, never through a proxy.
+    #[serde(default)]
+    pub upstreams: Vec<String>,
+    /// Fixed answers for a name and everything under it (dnsmasq `address=/name/ip`). Checked first.
+    #[serde(default)]
+    pub records: Vec<DnsRecord>,
+    /// A different set of plain servers for one domain and everything under it (dnsmasq `server=/domain/ip`).
+    #[serde(default)]
+    pub server_rules: Vec<DnsServerRule>,
+}
+
+/// A name that Gozargah answers by itself, whatever the internet says. The name covers its sub-domains.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DnsRecord {
+    pub name: String,
+    /// Addresses to give. Empty: the name does not exist (NXDOMAIN), which is how a name is blocked.
+    #[serde(default)]
+    pub ips: Vec<IpAddr>,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+}
+
+/// Ask these plain servers, not the usual path, for one domain (and its sub-domains).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DnsServerRule {
+    pub domain: String,
+    /// `ip` or `ip:port`.
+    pub servers: Vec<String>,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+}
+
+impl DnsSettings {
+    /// The record that answers `name` (lower-case, no trailing dot): the most specific enabled one wins.
+    pub fn record_for(&self, name: &str) -> Option<&DnsRecord> {
+        self.records
+            .iter()
+            .filter(|r| r.enabled && dns_covers(&r.name, name))
+            .max_by_key(|r| r.name.len())
+    }
+
+    /// The per-domain server rule for `name`: the most specific enabled one wins.
+    pub fn server_rule_for(&self, name: &str) -> Option<&DnsServerRule> {
+        self.server_rules
+            .iter()
+            .filter(|r| r.enabled && dns_covers(&r.domain, name))
+            .max_by_key(|r| r.domain.len())
+    }
+}
+
+/// Parse `1.2.3.4`, `1.2.3.4:5353`, `::1` or `[::1]:5353` as a DNS server address (port 53 when absent).
+pub fn parse_upstream(v: &str) -> Option<std::net::SocketAddr> {
+    let v = v.trim();
+    if let Ok(sa) = v.parse::<std::net::SocketAddr>() {
+        return (sa.port() != 0).then_some(sa);
+    }
+    v.parse::<IpAddr>()
+        .ok()
+        .map(|ip| std::net::SocketAddr::new(ip, 53))
+}
+
+/// Lower-case a DNS name pattern and strip what dnsmasq users write around it (`*.`, leading and trailing dots).
+/// `None` when it is not a valid name.
+pub fn clean_dns_name(v: &str) -> Option<String> {
+    let v = v.trim().trim_start_matches("*.").trim_matches('.');
+    let v = v.to_ascii_lowercase();
+    let ok = !v.is_empty()
+        && v.len() <= 253
+        && v.split('.').all(|l| {
+            !l.is_empty()
+                && l.len() <= 63
+                && !l.starts_with('-')
+                && !l.ends_with('-')
+                && l.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        });
+    ok.then_some(v)
+}
+
+/// Does `pattern` (already cleaned) cover `name` (lower-case, no trailing dot)? The name itself and anything under it.
+pub fn dns_covers(pattern: &str, name: &str) -> bool {
+    name == pattern
+        || (name.len() > pattern.len()
+            && name.ends_with(pattern)
+            && name.as_bytes()[name.len() - pattern.len() - 1] == b'.')
 }
 
 fn default_dns_port() -> u16 {
@@ -285,13 +381,32 @@ impl Default for DnsSettings {
             route: DnsRoute::Auto,
             scope: DnsScope::All,
             fallback_plain: false,
+            fallback_system: false,
             block_dot: true,
             block_known_doh: false,
             ca_file: None,
             cache_size: default_cache(),
             port: default_dns_port(),
+            encrypt: true,
+            upstreams: vec![],
+            records: vec![],
+            server_rules: vec![],
         }
     }
+}
+
+/// How the traffic of containers is brought to the relay (only used while `capture_containers` is on).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContainerMode {
+    /// TPROXY in `prerouting`: TCP and UDP keep their original destination. Does NOT work while the kernel sends
+    /// bridged packets through iptables (`net.bridge.bridge-nf-call-iptables=1`, which Docker setups usually have):
+    /// the connection never reaches the relay. Then the rule is not installed and the status says why.
+    #[default]
+    Tproxy,
+    /// nat REDIRECT of TCP only. Works with `br_netfilter`. UDP of containers (DNS to an outside resolver, NTP, QUIC)
+    /// is NOT captured and goes out the normal way.
+    Redirect,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -333,6 +448,9 @@ pub struct Settings {
     /// a bridge). Off by default: it changes how packets of other network namespaces are routed.
     #[serde(default)]
     pub capture_containers: bool,
+    /// How container traffic reaches the relay. See [`ContainerMode`].
+    #[serde(default)]
+    pub container_mode: ContainerMode,
     /// Processes whose traffic is never captured (e.g. the v2rayN/sing-box core): exe globs.
     /// Needed to avoid routing loops; matched by executable, NOT by uid.
     #[serde(default)]
@@ -379,6 +497,7 @@ impl Default for Settings {
             listen_port: default_listen_port(),
             lan_bypass: true,
             capture_containers: false,
+            container_mode: ContainerMode::default(),
             bypass_exes: vec![],
             conn_log_size: default_conn_log(),
             health_interval_secs: default_health_secs(),
@@ -841,5 +960,46 @@ mod tests {
         assert!(check_id("a b", "x").is_err());
         assert!(check_id("", "x").is_err());
         assert!(check_id("اب", "x").is_err());
+    }
+
+    #[test]
+    fn dns_names_and_servers_are_read_the_way_dnsmasq_users_write_them() {
+        assert_eq!(clean_dns_name("*.Example.COM."), Some("example.com".into()));
+        assert_eq!(clean_dns_name(" .corp.test "), Some("corp.test".into()));
+        for bad in [
+            "",
+            "a..b",
+            "-a.test",
+            "a_b c.test",
+            "a/b.test",
+            &"x".repeat(64),
+        ] {
+            assert_eq!(clean_dns_name(bad), None, "{bad:?}");
+        }
+        assert!(dns_covers("a.test", "a.test") && dns_covers("a.test", "x.y.a.test"));
+        assert!(!dns_covers("a.test", "ba.test") && !dns_covers("a.test", "a.test.evil"));
+        assert_eq!(
+            parse_upstream("8.8.8.8"),
+            Some("8.8.8.8:53".parse().unwrap())
+        );
+        assert_eq!(
+            parse_upstream("8.8.8.8:5353"),
+            Some("8.8.8.8:5353".parse().unwrap())
+        );
+        assert_eq!(parse_upstream("::1"), Some("[::1]:53".parse().unwrap()));
+        assert_eq!(
+            parse_upstream("[::1]:5353"),
+            Some("[::1]:5353".parse().unwrap())
+        );
+        for bad in ["", "dns.google", "8.8.8.8:0", "8.8.8.8:x", "1.2.3"] {
+            assert_eq!(parse_upstream(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn an_old_config_without_the_new_dns_fields_still_loads_with_encryption_on() {
+        let d: DnsSettings = serde_json::from_str("{}").unwrap();
+        assert!(d.encrypt, "an upgrade must never switch encryption off");
+        assert!(d.upstreams.is_empty() && d.records.is_empty() && d.server_rules.is_empty());
     }
 }

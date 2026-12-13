@@ -13,6 +13,7 @@ export { default as IconTraffic } from "~icons/hugeicons/activity-01";
 export { default as IconRules } from "~icons/hugeicons/route-01";
 export { default as IconProxies } from "~icons/hugeicons/plug-socket";
 export { default as IconDns } from "~icons/hugeicons/global";
+export { default as IconDnsServers } from "~icons/hugeicons/server-stack-01";
 export { default as IconSecurity } from "~icons/hugeicons/shield-01";
 export { default as IconNetwork } from "~icons/hugeicons/wifi-01";
 export { default as IconProfiles } from "~icons/hugeicons/user-group";

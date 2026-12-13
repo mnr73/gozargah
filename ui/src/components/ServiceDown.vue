@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 
+import { useClipboard } from "@vueuse/core";
+
 import Btn from "@/components/Btn.vue";
 
-import { IconOffline } from "@/icons";
+import { IconCheck, IconCopy, IconOffline } from "@/icons";
 import { serviceCheck, startService } from "@/modules/desktop";
 import { useLiveStore } from "@/stores/live";
 
@@ -11,6 +13,10 @@ const live = useLiveStore();
 const busy = ref(false);
 const error = ref("");
 const installed = ref<boolean | null>(null); // null while we ask
+const { copy, copied } = useClipboard({ copiedDuring: 2000 });
+
+/** What the button runs, written out for desktops that cannot show a password window. */
+const START_COMMAND = "sudo systemctl enable --now gozargahd";
 
 onMounted(async () => {
     installed.value =
@@ -70,6 +76,25 @@ async function start() {
                     also starts at boot.
                 </p>
             </template>
+            <div v-if="installed === true" class="w-full">
+                <p class="mt-0 mb-1.5 text-xs text-muted">
+                    No password window on this desktop? Run this in a terminal instead:
+                </p>
+                <div
+                    class="flex items-center gap-2 rounded-lg border border-line bg-page p-2 pl-3"
+                    dir="ltr"
+                >
+                    <code class="min-w-0 flex-1 truncate font-mono text-xs">{{
+                        START_COMMAND
+                    }}</code>
+                    <Btn
+                        size="sm"
+                        :icon="copied ? IconCheck : IconCopy"
+                        @click="copy(START_COMMAND)"
+                        >{{ copied ? "Copied" : "Copy" }}</Btn
+                    >
+                </div>
+            </div>
             <p v-if="error" role="alert" class="m-0 text-sm break-words text-block">{{ error }}</p>
         </div>
     </div>

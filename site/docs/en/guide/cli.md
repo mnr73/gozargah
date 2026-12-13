@@ -20,8 +20,8 @@ to any command for machine-readable output.
 | `gzg bypass [paths…]` | programs that are never captured (replaces the list) |
 | `gzg conns [--limit N]` | recent connections |
 | `gzg why <id>` | why a connection got its decision |
-| `gzg dns status \| log \| query \| provider \| route \| fallback \| scope \| block-dot \| block-known-doh \| intercept \| ca` | DNS |
-| `gzg set ipv6 block\|pass` / `kill-switch on\|off` / `lan-bypass on\|off` / `containers on\|off` | security switches |
+| `gzg dns status \| log \| query \| provider \| route \| fallback \| fallback-system \| scope \| block-dot \| block-known-doh \| mode \| intercept \| upstream \| record \| server-rule \| import \| export \| ca` | DNS |
+| `gzg set ipv6 block\|pass` / `kill-switch on\|off` / `lan-bypass on\|off` / `containers on\|off` / `container-mode tproxy\|redirect` | security switches |
 | `gzg leak-test` | run the leak tests |
 | `gzg auth info \| set-password \| totp-enroll \| totp-confirm \| totp-disable` | web / API sign-in |
 | `gzg config` | the whole config as JSON |

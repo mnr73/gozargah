@@ -35,6 +35,8 @@ pub struct Snapshot {
     /// The DNS setting (what the toggle changes) and whether the daemon read the redirect back from the firewall.
     pub dns_enabled: bool,
     pub dns_active: bool,
+    /// DoH on. False = Gozargah answers in plain text. An old daemon without the field means DoH.
+    pub dns_encrypt: bool,
     pub proxies: Vec<ProxyInfo>,
     /// kind -> detail of every leak test that currently FAILS (unknown is not a failure).
     pub failed_leaks: BTreeMap<String, String>,
@@ -48,6 +50,7 @@ pub fn offline() -> Snapshot {
         profile_name: String::new(),
         dns_enabled: false,
         dns_active: false,
+        dns_encrypt: true,
         proxies: Vec::new(),
         failed_leaks: BTreeMap::new(),
     }
@@ -117,6 +120,11 @@ pub fn snapshot_from_status(data: &Value) -> Option<Snapshot> {
             .and_then(|d| d.get("active"))
             .and_then(Value::as_bool)
             .unwrap_or(false),
+        dns_encrypt: data
+            .get("dns")
+            .and_then(|d| d.get("encrypt"))
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
         proxies,
         failed_leaks,
     })
@@ -139,10 +147,12 @@ pub fn tooltip(s: &Snapshot) -> String {
 /// The label of the DNS item in the tray menu. It states the REAL state first: the switch can be on while nothing is
 /// intercepted (capture off), and the tray must not call that protection.
 pub fn dns_label(s: &Snapshot) -> String {
-    match (s.dns_enabled, s.dns_active) {
-        (_, true) => "✓ Encrypted DNS: active (turn off)".into(),
-        (true, false) => "Encrypted DNS: on, starts with capture (turn off)".into(),
-        (false, _) => "Encrypted DNS: off (turn on)".into(),
+    match (s.dns_enabled, s.dns_active, s.dns_encrypt) {
+        (_, true, true) => "✓ DNS: active, encrypted (turn off)".into(),
+        // answering is not protecting: no tick when the lookups are plain text
+        (_, true, false) => "DNS: active, plain text (turn off)".into(),
+        (true, false, _) => "DNS: on, starts with capture (turn off)".into(),
+        (false, _, _) => "DNS: off (turn on)".into(),
     }
 }
 
@@ -321,6 +331,12 @@ mod tests {
         assert!(dns_label(&s).contains("active"));
         v["dns"] = json!({"enabled": false, "active": false});
         assert!(dns_label(&snapshot_from_status(&v).unwrap()).contains("off (turn on)"));
+        // answering in plain text is shown as such, and gets no tick
+        v["dns"] = json!({"enabled": true, "active": true, "encrypt": false});
+        let l = dns_label(&snapshot_from_status(&v).unwrap());
+        assert!(l.contains("plain text") && !l.contains('✓'), "{l}");
+        v["dns"] = json!({"enabled": true, "active": true, "encrypt": true});
+        assert!(dns_label(&snapshot_from_status(&v).unwrap()).contains("✓"));
         // an old daemon without the field: nothing is claimed
         v["dns"] = json!({});
         let s = snapshot_from_status(&v).unwrap();
