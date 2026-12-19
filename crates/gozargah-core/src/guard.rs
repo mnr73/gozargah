@@ -36,7 +36,11 @@ pub const C_CT: &str = "gzg-ct";
 
 /// Interfaces that carry container traffic: the default Docker / Podman bridge and user-defined networks
 /// (`br-<hash>`, Compose). Matched by name, so a network created later is covered without re-applying.
-const CT_IFACES: &str = r#"{ "docker0", "br-*", "podman*", "cni-podman*" }"#;
+/// Bridges that container engines create, by interface name: Docker (`docker0`, `br-*`), Podman, Waydroid
+/// (`waydroid0`), and the LXC family (`lxcbr0`, LXD's `lxdbr0`, Incus's `incusbr0`). Virtual machines (libvirt's
+/// `virbr*`) are NOT here on purpose: they are not containers, and sending a VM's traffic through the proxy is a
+/// different decision.
+const CT_IFACES: &str = r#"{ "docker0", "br-*", "podman*", "cni-podman*", "waydroid*", "lxcbr*", "lxdbr*", "incusbr*" }"#;
 /// Destinations a container must be able to reach WITHOUT the proxy: other containers, the host, the LAN.
 const CT_LOCAL4: &str =
     "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255";
@@ -556,6 +560,22 @@ mod tests {
         assert!(chain.contains("hook prerouting"));
         assert!(chain.contains("iifname != { \"docker0\", \"br-*\"")); // only bridges
         assert!(chain.contains("ct direction reply return")); // docker -p answers
+        for engine in [
+            "\"waydroid*\"",
+            "\"lxcbr*\"",
+            "\"lxdbr*\"",
+            "\"incusbr*\"",
+            "\"podman*\"",
+        ] {
+            assert!(
+                chain.contains(engine),
+                "{engine} must be a container interface"
+            );
+        }
+        assert!(
+            !chain.contains("virbr"),
+            "virtual machines are not containers"
+        );
         assert!(chain.contains("fib daddr type local return")); // the host itself
         assert!(chain.contains("tproxy ip to :7890"));
         // the private ranges are left alone only while lan_bypass is on

@@ -10,11 +10,14 @@ has()   { case "$2" in *"$3"*) echo "PASS  $1";; *) echo "FAIL  $1  (no [$3] in 
 # ---- a Docker-like host: two bridges, MASQUERADE for both, a published port by DNAT
 ip link add docker0 type bridge; ip addr add 172.17.0.1/16 dev docker0; ip link set docker0 up
 ip link add br-a1b2c3 type bridge; ip addr add 172.19.0.1/16 dev br-a1b2c3; ip link set br-a1b2c3 up
+# Waydroid keeps its own bridge (waydroid0, 192.168.240.1/24) and its own MASQUERADE: not a Docker name
+ip link add waydroid0 type bridge; ip addr add 172.20.0.1/16 dev waydroid0; ip link set waydroid0 up
 sysctl -qw net.ipv4.ip_forward=1
 nft add table ip fake_docker
 nft "add chain ip fake_docker post { type nat hook postrouting priority srcnat; }"
 nft "add rule ip fake_docker post ip saddr 172.17.0.0/16 oifname != \"docker0\" masquerade"
 nft "add rule ip fake_docker post ip saddr 172.19.0.0/16 oifname != \"br-a1b2c3\" masquerade"
+nft "add rule ip fake_docker post ip saddr 172.20.0.0/16 oifname != \"waydroid0\" masquerade"
 nft "add chain ip fake_docker dn { type nat hook prerouting priority dstnat; }"
 nft "add rule ip fake_docker dn iifname != \"docker0\" tcp dport 9300 dnat to 172.17.0.5:9300"
 mk() { # name ip bridge
@@ -24,7 +27,8 @@ mk() { # name ip bridge
     eval "P_$1=$P"
 }
 mk a 172.17.0.5 docker0; mk b 172.17.0.6 docker0; mk c 172.19.0.5 br-a1b2c3
-CA="nsenter -t $P_a -n"; CB="nsenter -t $P_b -n"; CC="nsenter -t $P_c -n"
+mk w 172.20.0.5 waydroid0
+CA="nsenter -t $P_a -n"; CB="nsenter -t $P_b -n"; CC="nsenter -t $P_c -n"; CW="nsenter -t $P_w -n"
 srv() { # <runner> <port> <text>
     $1 python3 -c "
 import socket
@@ -55,6 +59,7 @@ echo "== 0. controls: capture ON but containers OFF (the default)"
 "$G" enable >/dev/null
 check "host is proxied" "$(curl -s -m 4 http://198.51.100.5/ | sed -n 's/^src=\([0-9.]*\).*/\1/p')" 192.0.2.1
 check "a container is NOT proxied by default (goes out through NAT as the host's address)" "$(src "$CA")" 10.0.0.1
+check "control: a Waydroid container is not proxied by default either (NAT address)" "$(src "$CW")" 10.0.0.1
 check "no container chain exists" "$(nft list table inet gozargah | grep -cE 'chain (ctpre|ctdns|ctguard)')" 0
 has "status does not claim container capture" "$($G --json status | python3 -c "import sys,json; print(json.load(sys.stdin)['features']['container_capture'])")" False
 
@@ -65,6 +70,7 @@ check "feature read back from the firewall" "$($G --json status | python3 -c "im
 check "container a (docker0) is proxied" "$(src "$CA")" 192.0.2.1
 check "container b (docker0) is proxied" "$(src "$CB")" 192.0.2.1
 check "container c on a SECOND bridge (br-*) is proxied" "$(src "$CC")" 192.0.2.1
+check "a Waydroid container (its own bridge, waydroid0) is proxied" "$(src "$CW")" 192.0.2.1
 check "the host is still proxied" "$(curl -s -m 4 http://198.51.100.5/ | sed -n 's/^src=\([0-9.]*\).*/\1/p')" 192.0.2.1
 
 echo "== 1b. containers are named, not 'unknown'"

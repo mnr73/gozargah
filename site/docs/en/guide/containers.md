@@ -1,4 +1,4 @@
-# Containers (Docker and Podman)
+# Containers (Docker, Podman, Waydroid, LXC)
 
 ::: warning Experimental
 Off by default. It was tested in a lab with a Docker-like network, not against every Docker version on every distribution. If something goes wrong: `gzg set containers off` or `sudo /usr/lib/gozargah/panic-reset.sh`.
@@ -33,7 +33,7 @@ Containers depends on Capture: with Capture off your choice is saved and starts 
 | Published ports (`docker -p`) and their replies | untouched |
 | Container IPv6 | not covered |
 
-Docker and Podman networks are recognised by interface name (`docker0`, `br-*`, `podman*`), so a network you create later (for example with Compose) is covered without extra work. Gozargah never changes Docker's own tables; everything lives in its own `inet gozargah` table.
+Container networks are recognised by interface name: Docker (`docker0`, `br-*`), Podman (`podman*`, `cni-podman*`), Waydroid (`waydroid*`) and LXC / LXD / Incus (`lxcbr*`, `lxdbr*`, `incusbr*`). A network you create later (for example with Compose) is covered without extra work. Virtual machines (libvirt's `virbr*`) are **not** covered: they are not containers. Traffic of Waydroid shows up in the Traffic Monitor as `docker-container` (the name stands for "a container of any kind"). Gozargah never changes Docker's own tables; everything lives in its own `inet gozargah` table.
 
 ## Two modes: TPROXY and "TCP only"
 
